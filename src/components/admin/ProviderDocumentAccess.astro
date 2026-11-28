@@ -1,5 +1,6 @@
 ---
 import Button from "@/components/ui/Button.astro"
+import { ArrowRight, ExternalLink, Eye, FolderOpen } from "@lucide/astro"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 interface Props {
 	document: ProviderDocumentRecord
@@ -14,27 +15,31 @@ const related = cases.find(
 
 <div class="mt-3 space-y-2" data-document-access>
 	{doc.reviewNotes && <p class="text-sm text-slate-600">{doc.reviewNotes}</p>}
-	<div class="flex flex-wrap gap-3">
+	<div class="flex flex-wrap items-center gap-2">
+		{
+			related && (
+				<Button variant="primary" size="sm" href={`/admin/cases/${related.id}`}>
+					<FolderOpen size={16} aria-hidden="true" />
+					Ver expediente
+					<ArrowRight size={14} aria-hidden="true" />
+				</Button>
+			)
+		}
 		{
 			canPreview && doc.fileUrl && (
 				<Button
 					variant="secondary"
 					size="sm"
+					type="button"
+					title="Consultar el archivo en una pestaña nueva; acceso protegido"
+					aria-label={`Abrir documento: ${doc.typeLabel} (pestaña nueva)`}
 					data-document-open={doc.id}
 					data-document-provider={doc.providerId}
 				>
+					<Eye size={16} aria-hidden="true" />
 					Abrir documento
+					<ExternalLink size={14} aria-hidden="true" />
 				</Button>
-			)
-		}
-		{
-			related && (
-				<a
-					class="text-sm font-semibold underline underline-offset-4"
-					href={`/admin/cases/${related.id}`}
-				>
-					Ver expediente
-				</a>
 			)
 		}
 	</div>

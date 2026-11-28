@@ -57,3 +57,44 @@ it("maps document cases to their functional area without rewriting persisted dom
 		)
 	).toBeNull()
 })
+
+it("keeps existence and representation current despite sharing the same file type", () => {
+	const existence = {
+		id: "existence",
+		type: "business_registration",
+		status: "verified",
+		typeLabel: "Registro mercantil",
+	} as ProviderDocumentRecord
+	const representation = { ...existence, id: "representation" }
+	const legacy = { ...existence, id: "legacy" }
+	const policyModel = {
+		...model,
+		kycSlots: [{ type: "business_registration", documentId: "representation" }],
+		accountPolicyEvidence: {
+			items: [
+				{
+					key: "existence",
+					policyVersionId: "policy",
+					area: "business",
+					label: "Existencia de la entidad titular",
+					documents: [existence],
+				},
+				{
+					key: "representation",
+					policyVersionId: "policy",
+					area: "business",
+					label: "Representación vigente de la entidad",
+					documents: [representation],
+				},
+			],
+		},
+	} as unknown as ProviderVerificationWorkspaceModel
+	const result = areaDocumentGroups([representation, existence, legacy], "business", policyModel)
+	expect(result.current.map((doc) => doc.id)).toEqual(["representation", "existence"])
+	expect(result.current.map((doc) => doc.typeLabel)).toEqual([
+		"Representación vigente de la entidad",
+		"Existencia de la entidad titular",
+	])
+	expect(result.history.map((doc) => doc.id)).toEqual(["legacy"])
+	expect(existence.typeLabel).toBe("Registro mercantil")
+})

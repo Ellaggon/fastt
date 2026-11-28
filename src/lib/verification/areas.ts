@@ -42,20 +42,33 @@ export function areaDocumentGroups(
 ) {
 	const matching = documents.filter((doc) => documentVerificationArea(doc, model) === area)
 	const selectedIds = new Set(model.kycSlots.map((slot) => slot.documentId).filter(Boolean))
+	const requirements = model.accountPolicyEvidence?.items.filter((item) => item.area === area) ?? []
+	const requirementFor = (id: string) =>
+		requirements.find((item) => item.documents.some((doc) => doc.id === id))
+	const policyDocumentTypes = new Set(
+		requirements.flatMap((item) => item.documents.map((doc) => doc.type))
+	)
 	const groups = new Map<string, ProviderDocumentRecord[]>()
 	for (const doc of matching) {
-		const key = ["government_id", "business_registration", "tax_document"].includes(doc.type)
-			? doc.type
-			: `${doc.definitionVersionId ?? doc.type}:${doc.subjectType ?? ""}:${doc.subjectReference ?? ""}`
+		const requirement = requirementFor(doc.id)
+		const key = requirement
+			? `requirement:${requirement.policyVersionId}:${requirement.key}`
+			: ["government_id", "business_registration", "tax_document"].includes(doc.type)
+				? doc.type
+				: `${doc.definitionVersionId ?? doc.type}:${doc.subjectType ?? ""}:${doc.subjectReference ?? ""}`
 		const group = groups.get(key) ?? []
 		group.push(doc)
 		groups.set(key, group)
 	}
 	const current = [...groups.values()].flatMap((group) => {
+		// Generic legacy files are history once exact policy-backed evidence exists.
+		if (!requirementFor(group[0].id) && policyDocumentTypes.has(group[0].type)) return []
 		const selected =
 			group.find((doc) => selectedIds.has(doc.id)) ??
 			group.find((doc) => doc.status !== "superseded")
-		return selected ? [selected] : []
+		if (!selected) return []
+		const requirement = requirementFor(selected.id)
+		return [{ ...selected, typeLabel: requirement?.label ?? selected.typeLabel }]
 	})
 	const currentIds = new Set(current.map((doc) => doc.id))
 	return { current, history: matching.filter((doc) => !currentIds.has(doc.id)) }
