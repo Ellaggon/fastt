@@ -159,6 +159,9 @@ export const databaseTablesByDomain = {
 	],
 	booking: ["Booking", "BookingVoucher", "BookingLineItem", "BookingPolicySnapshot"],
 	financial: [
+		"CommercialAgreementTemplate",
+		"CommercialAgreementTemplateApproval",
+		"CommercialAgreementSignerAuthorization",
 		"FinancialExceptionRecord",
 		"FinancialReference",
 		"RefundHandoffRecord",

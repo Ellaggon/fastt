@@ -130,6 +130,11 @@ export const ProviderCommercialLine = pgTable(
 			{ onDelete: "set null" }
 		),
 		collectionDeclaredAt: ts("collectionDeclaredAt"),
+		agreementPreparationEnabledAt: ts("agreementPreparationEnabledAt"),
+		agreementPreparationEnabledByUserId: txtOpt("agreementPreparationEnabledByUserId").references(
+			(): AnyPgColumn => User.id,
+			{ onDelete: "set null" }
+		),
 		originProductId: txtOpt("originProductId").references((): AnyPgColumn => Product.id, {
 			onDelete: "set null",
 		}),
@@ -154,6 +159,65 @@ export const ProviderCommercialLine = pgTable(
 			"ProviderCommercialLine_collectionModel_check",
 			sql`${table.collectionModel} IN ('undecided', 'property_collect', 'platform_collect')`
 		),
+	]
+)
+
+/** Reusable commercial terms; not a provider offer or evidence of consent. */
+export const CommercialAgreementTemplate = pgTable(
+	"CommercialAgreementTemplate",
+	{
+		id: pk(),
+		key: txt("key"),
+		version: int("version"),
+		revision: intDefault("revision", 1),
+		status: text("status").default("draft").notNull(),
+		payloadJson: jsonb("payloadJson").notNull(),
+		createdByUserId: txt("createdByUserId").references((): AnyPgColumn => User.id),
+		updatedByUserId: txt("updatedByUserId").references((): AnyPgColumn => User.id),
+		createdAt: now("createdAt"),
+		updatedAt: now("updatedAt"),
+	},
+	(table) => [
+		uniqueIndex("CommercialAgreementTemplate_version_unique").on(table.key, table.version),
+		index("CommercialAgreementTemplate_status_idx").on(table.status),
+		check(
+			"CommercialAgreementTemplate_version_check",
+			sql`${table.version} > 0 AND ${table.revision} > 0`
+		),
+		check(
+			"CommercialAgreementTemplate_status_check",
+			sql`${table.status} IN ('draft','published','retired')`
+		),
+		check(
+			"CommercialAgreementTemplate_payload_check",
+			sql`COALESCE(jsonb_typeof(${table.payloadJson}) = 'object' AND ${table.payloadJson}->>'key' = ${table.key} AND (${table.payloadJson}->>'version')::integer = ${table.version} AND ${table.payloadJson}->>'status' = ${table.status}, false)`
+		),
+	]
+)
+
+export const CommercialAgreementTemplateApproval = pgTable(
+	"CommercialAgreementTemplateApproval",
+	{
+		id: pk(),
+		templateId: txt("templateId").references(() => CommercialAgreementTemplate.id),
+		revision: int("revision"),
+		area: txt("area"),
+		payloadHash: txt("payloadHash"),
+		actorUserId: txt("actorUserId").references((): AnyPgColumn => User.id),
+		reference: txt("reference"),
+		createdAt: now("createdAt"),
+	},
+	(table) => [
+		uniqueIndex("CommercialAgreementTemplateApproval_area_unique").on(
+			table.templateId,
+			table.revision,
+			table.area
+		),
+		check(
+			"CommercialAgreementTemplateApproval_area_check",
+			sql`${table.area} IN ('policy','finance','tour_operations')`
+		),
+		check("CommercialAgreementTemplateApproval_revision_check", sql`${table.revision} > 0`),
 	]
 )
 
@@ -213,6 +277,42 @@ export const ProviderCommercialAgreement = pgTable(
 )
 
 /** Provider-initiated support stays separate from compliance decisions and their reconciler. */
+export const CommercialAgreementSignerAuthorization = pgTable(
+	"CommercialAgreementSignerAuthorization",
+	{
+		id: pk(),
+		providerId: txt("providerId").references(() => Provider.id),
+		signerUserId: txt("signerUserId").references((): AnyPgColumn => User.id),
+		documentId: txt("documentId").references((): AnyPgColumn => ProviderDocument.id),
+		documentHash: txt("documentHash"),
+		kind: txt("kind"),
+		reviewedByUserId: txt("reviewedByUserId").references((): AnyPgColumn => User.id),
+		reviewReference: txt("reviewReference"),
+		validUntil: tsReq("validUntil"),
+		createdAt: now("createdAt"),
+		revokedAt: ts("revokedAt"),
+		revokedByUserId: txtOpt("revokedByUserId").references((): AnyPgColumn => User.id),
+	},
+	(table) => [
+		index("CommercialAgreementSignerAuthorization_provider_idx").on(
+			table.providerId,
+			table.signerUserId
+		),
+		check(
+			"CommercialAgreementSignerAuthorization_kind_check",
+			sql`${table.kind} IN ('personal_holder','entity_representative')`
+		),
+		check(
+			"CommercialAgreementSignerAuthorization_validity_check",
+			sql`${table.validUntil} > ${table.createdAt}`
+		),
+		check(
+			"CommercialAgreementSignerAuthorization_revocation_check",
+			sql`(${table.revokedAt} IS NULL) = (${table.revokedByUserId} IS NULL)`
+		),
+	]
+)
+
 export const ProviderSupportRequest = pgTable(
 	"ProviderSupportRequest",
 	{
