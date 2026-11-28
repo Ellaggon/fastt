@@ -19,7 +19,11 @@ import {
 	CaseActivityEvent,
 } from "@/shared/infrastructure/db/compat"
 import { ProviderCommercialAgreement } from "@/shared/infrastructure/db/schema/tables"
-import { commercialAgreementRollout } from "../../commercial-agreement-rollout"
+import { commercialAgreementAccess } from "../../commercial-agreement-preparation"
+import {
+	readStandardAgreementSource,
+	standardAgreementGenerationAvailable,
+} from "../../domain/standard-agreement-snapshot"
 import {
 	agreementTermsSchema,
 	agreementValidity,
@@ -33,6 +37,7 @@ export type OfferedTerms = AgreementTerms & {
 	identityHash: string
 	collectionModel: "property_collect"
 	timeZone: string
+	signingAuthorizationId?: string
 }
 export class AgreementError extends Error {
 	constructor(
@@ -43,13 +48,13 @@ export class AgreementError extends Error {
 	}
 }
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex")
-function assertAgreementRelease(providerId: string) {
-	if (!commercialAgreementRollout(providerId).enabled)
+async function assertAgreementRelease(providerId: string) {
+	if (!(await commercialAgreementAccess(providerId)).enabled)
 		throw new AgreementError("commercial_agreements_disabled", 404)
 }
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
-async function identity(tx: Tx, providerId: string) {
+export async function readCommercialAgreementIdentity(tx: Tx, providerId: string) {
 	const [provider] = await tx.select().from(Provider).where(eq(Provider.id, providerId))
 	const [profile] = await tx
 		.select({ timezone: ProviderProfile.timezone })
@@ -88,6 +93,7 @@ async function identity(tx: Tx, providerId: string) {
 		verification,
 	}
 }
+const identity = readCommercialAgreementIdentity
 async function lock(tx: Tx, providerId: string) {
 	await tx.execute(
 		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`commercial-agreement:${providerId}:tour`}, 0))`
@@ -138,7 +144,7 @@ async function audit(
 		})
 }
 export async function listCommercialAgreements(providerId: string) {
-	if (!commercialAgreementRollout(providerId).enabled) return []
+	if (!(await commercialAgreementAccess(providerId)).enabled) return []
 	return db
 		.select()
 		.from(ProviderCommercialAgreement)
@@ -146,7 +152,7 @@ export async function listCommercialAgreements(providerId: string) {
 		.orderBy(desc(ProviderCommercialAgreement.version))
 }
 export async function requestCommercialAgreement(providerId: string, userId: string) {
-	assertAgreementRelease(providerId)
+	await assertAgreementRelease(providerId)
 	return db.transaction(async (tx) => {
 		await lock(tx, providerId)
 		const [line] = await tx
@@ -219,7 +225,7 @@ export async function offerCommercialAgreement(input: {
 	signerUserId: string
 	representationReference: string
 }) {
-	assertAgreementRelease(input.providerId)
+	await assertAgreementRelease(input.providerId)
 	const terms = agreementTermsSchema.parse(input.terms)
 	if (input.representationReference.trim().length < 8)
 		throw new AgreementError("representation_required", 422)
@@ -235,6 +241,8 @@ export async function offerCommercialAgreement(input: {
 				)
 			)
 		if (!row || row.status !== "requested") throw new AgreementError("proposal_obsolete")
+		if (readStandardAgreementSource(row))
+			throw new AgreementError("standard_offer_requires_autoservice")
 		const current = await identity(tx, input.providerId)
 		const [line] = await tx
 			.select()
@@ -264,6 +272,15 @@ export async function offerCommercialAgreement(input: {
 				)
 			)
 		if (!signer) throw new AgreementError("signer_not_member", 422)
+		if (standardAgreementGenerationAvailable()) {
+			const { verifySigningAuthorization } = await import("./CommercialAgreementSignerRepository")
+			await verifySigningAuthorization(
+				tx,
+				input.providerId,
+				input.signerUserId,
+				input.representationReference.trim()
+			)
+		}
 		const offered: OfferedTerms = {
 			...terms,
 			sellerName: current.sellerName,
@@ -271,6 +288,9 @@ export async function offerCommercialAgreement(input: {
 			identityHash: current.hash,
 			collectionModel: "property_collect",
 			timeZone: current.timeZone,
+			...(standardAgreementGenerationAvailable()
+				? { signingAuthorizationId: input.representationReference.trim() }
+				: {}),
 		}
 		const [updated] = await tx
 			.update(ProviderCommercialAgreement)
@@ -313,8 +333,10 @@ export async function acceptCommercialAgreement(input: {
 	agreementId: string
 	termsHash: string
 	consent: boolean
+	/** Server-only proof flag; supplied only after the standard API verifies session MFA. */
+	standardAcceptanceMfaVerified?: boolean
 }) {
-	assertAgreementRelease(input.providerId)
+	await assertAgreementRelease(input.providerId)
 	if (!input.consent) throw new AgreementError("consent_required", 422)
 	return db.transaction(async (tx) => {
 		await lock(tx, input.providerId)
@@ -332,6 +354,22 @@ export async function acceptCommercialAgreement(input: {
 			throw new AgreementError("authorized_signer_required", 403)
 		if (row.status === "accepted") return row
 		if (row.status !== "offered") throw new AgreementError("proposal_obsolete")
+		const signingAuthorizationId = (row.termsJson as OfferedTerms | null)?.signingAuthorizationId
+		if (signingAuthorizationId) {
+			if (!standardAgreementGenerationAvailable())
+				throw new AgreementError("commercial_agreements_disabled", 404)
+			if (!input.standardAcceptanceMfaVerified)
+				throw new AgreementError("reauthentication_required", 401)
+			const { verifySigningAuthorization } = await import("./CommercialAgreementSignerRepository")
+			await verifySigningAuthorization(tx, input.providerId, input.userId, signingAuthorizationId)
+		}
+		if (readStandardAgreementSource(row)) {
+			if (!input.standardAcceptanceMfaVerified)
+				throw new AgreementError("reauthentication_required", 401)
+			const { revalidateStandardCommercialAgreement } =
+				await import("./StandardCommercialAgreementRepository")
+			await revalidateStandardCommercialAgreement(tx, row)
+		}
 		const current = await identity(tx, input.providerId)
 		const terms = row.termsJson as OfferedTerms
 		const [line] = await tx
@@ -397,9 +435,12 @@ export async function acceptCommercialAgreement(input: {
 export async function withdrawCommercialAgreement(
 	providerId: string,
 	agreementId: string,
-	actorUserId: string
+	actorUserId: string,
+	options?: { intent: "legacy_transition" }
 ) {
-	assertAgreementRelease(providerId)
+	await assertAgreementRelease(providerId)
+	if (options?.intent === "legacy_transition" && !standardAgreementGenerationAvailable())
+		throw new AgreementError("standard_agreement_generation_disabled", 404)
 	return db.transaction(async (tx) => {
 		await lock(tx, providerId)
 		const [row] = await tx
@@ -411,6 +452,19 @@ export async function withdrawCommercialAgreement(
 					eq(ProviderCommercialAgreement.providerId, providerId)
 				)
 			)
+		if (options?.intent === "legacy_transition") {
+			if (
+				!row ||
+				row.line !== "tour" ||
+				!["requested", "withdrawn"].includes(row.status) ||
+				row.termsJson ||
+				row.termsHash ||
+				row.offeredAt ||
+				row.acceptedAt
+			)
+				throw new AgreementError("legacy_transition_not_allowed", 422)
+			if (row.status === "withdrawn") return
+		}
 		if (!row || !["requested", "offered"].includes(row.status))
 			throw new AgreementError("proposal_obsolete")
 		await tx
@@ -436,7 +490,7 @@ export async function withdrawCommercialAgreement(
 			tx,
 			providerId,
 			actorUserId,
-			"withdrawn",
+			options?.intent === "legacy_transition" ? "legacy_request_closed" : "withdrawn",
 			{ status: row.status },
 			{ status: "withdrawn" },
 			row.id
@@ -444,7 +498,7 @@ export async function withdrawCommercialAgreement(
 	})
 }
 export async function commercialAgreementStatus(providerId: string) {
-	if (!commercialAgreementRollout(providerId).enabled)
+	if (!(await commercialAgreementAccess(providerId)).enabled)
 		return { state: "disabled" as const, agreement: null }
 	return db.transaction(async (tx) => {
 		const accepted = await tx
@@ -513,7 +567,7 @@ export async function requestCommercialAgreementCorrection(
 	actorUserId: string,
 	reason: string
 ) {
-	assertAgreementRelease(providerId)
+	await assertAgreementRelease(providerId)
 	if (reason.trim().length < 12 || reason.length > 2000)
 		throw new AgreementError("correction_reason_required", 422)
 	return db.transaction(async (tx) => {
