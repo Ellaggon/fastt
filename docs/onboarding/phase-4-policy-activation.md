@@ -3,7 +3,7 @@
 Status: active
 Document type: runbook
 Owner: Provider Policy / Finance / Tours
-Last verified: 2026-11-10
+Last verified: 2026-11-25
 Scope: ratificación, activación controlada y reversión de políticas comerciales de tours BO v1
 Source of truth: `CompliancePolicyVersion`, `CommercialPolicyApproval` y la [matriz BO v1](../domains/tours/policy-annex.md)
 Related code/tests: `src/lib/commercial-policy/ratification.ts`, `src/pages/api/admin/commercial-policies/[versionId]/approvals.ts`, `db/migrations/2026-11-08_commercial_tour_policy_ratification.sql`, `tests/unit/commercial-policy-evaluate.test.ts`
@@ -70,6 +70,33 @@ comprueba la referencia y se conserva en el desglose de la reserva. Esto no acre
 cobros ni genera por sí solo una comisión cobrable.
 
 ## Transición del acuerdo versionado
+
+### Catálogo y autoservicio desactivados por defecto
+
+Antes de habilitar el catálogo o la generación estándar, certificar en una base aislada las
+migraciones `2026-11-25_commercial_agreement_templates.sql`,
+`2026-11-25_standard_agreement_generation.sql` y
+`2026-11-25_agreement_template_approvals.sql`, en ese orden. La procedencia se conserva en el
+JSON existente. No migrar una base alojada sin identificar y autorizar el destino.
+
+Mantener `FASTT_AGREEMENT_TEMPLATE_CATALOG_ENABLED=false` y
+`FASTT_AGREEMENT_AUTOGENERATION_ENABLED=false` hasta certificar el entorno. Activarlas no amplía
+la cohorte ni activa `enforce`, cobros o aceptación. La plantilla exige condiciones completas,
+tres aprobaciones de la revisión exacta y publicación explícita; el firmante, evidencia vigente.
+MFA no acepta automáticamente. Decisiones estructurales: ADR 0007.
+
+### Preparación anterior y cohorte
+
+En un despliegue autorizado en modo `prepare`, Administración → Acuerdos permite seleccionar
+un proveedor y confirmar «Habilitar preparación». Requiere permiso financiero acotado al
+proveedor, MFA reciente y confirmación explícita. Persiste fecha y administrador en
+`ProviderCommercialLine` junto con auditoría, sin aceptar contratos ni activar `enforce`.
+La operación es idempotente. Las autorizaciones por configuración anteriores siguen siendo
+compatibles; el interruptor `off` prevalece sobre las habilitaciones persistidas.
+La migración aditiva es `2026-11-24_commercial_agreement_preparation.sql`; aplicarla por
+separado al destino aprobado antes de desplegar el código que consume sus columnas.
+La lista de proveedores de `enforce` sigue siendo independiente: una habilitación de
+preparación no incorpora proveedores a esa lista ni altera reservas, firmas o cobros.
 
 Responsable de decisión y rollout: `adm1n`. La asignación no habilita a firmar por un proveedor
 ni firma por un proveedor. La politica general conserva tres revisiones por area,

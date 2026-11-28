@@ -77,7 +77,7 @@ describe("financial commercial presentation", () => {
 			{ collectionModel: "undecided" }
 		)
 		expect(result.status).toBe("unsupported")
-		expect(result.primaryAction?.href).toContain("/provider/settings/payments")
+		expect(result.primaryAction?.href).toContain("/provider/settings/commercial-agreement")
 	})
 	it("only a submitted review is shown as in review", () => {
 		const missing = {

@@ -1,7 +1,7 @@
 Status: accepted
 Document type: decision
 Owner: adm1n (Finance decision, Tours Operations and Engineering rollout)
-Last verified: 2026-10-25
+Last verified: 2026-11-25
 Scope: Approve versioned provider commercial agreements as a pre-launch exception, merged disabled by default without a parallel booking or payment path
 Source of truth: `docs/domains/tours/commercial-terms.md` and the existing Provider → Hold → Booking spine
 Related code/tests: `src/modules/financial/commercial-agreement-rollout.ts`, `src/modules/booking/infrastructure/repositories/BookingFromHoldRepository.ts`, `tests/unit/commercial-agreement-rollout.test.ts`, `tests/unit/commercial-agreement-disabled.test.ts`, `tests/integration/tour-booking-e2e.test.ts`
@@ -48,6 +48,7 @@ The approved exception allows additive persistence definitions and dark-deployed
 
 - Default `FASTT_TOUR_AGREEMENT_MODE=off`: no agreement-table reads, writes or new booking/publication requirement.
 - `prepare` requires a nonempty approval reference and an explicit provider allowlist. It exposes agreement workflows without gating sales. Wildcard cohorts are rejected.
+- Preparation may also be granted per Tours commercial line through the administrative UI in an approved `prepare` deployment. The project owner authorized this persistent administrative workflow on 2026-11-24. The grant stores its timestamp and administrator, requires scoped financial permission, recent MFA, explicit confirmation and transactional audit, and never extends the independent enforcement cohort. The environment-level `off` switch remains authoritative. Legacy environment allowlists remain compatible.
 - `enforce` applies only to that approved cohort after migrations, real acceptance and certification. Existing holds without an agreement snapshot retain their original terms and normal expiry; historical bookings are never rewritten.
 - The environment switch is not a substitute for ADR approval, schema verification or policy ratification. Missing schema in an enabled environment is an operational error, never inferred acceptance.
 - Rollback returns to `off`, retains agreement/booking evidence and does not drop tables or alter historical terms.
@@ -56,6 +57,32 @@ The approved exception allows additive persistence definitions and dark-deployed
 The repeatable activation and rollback sequence is maintained in [the commercial activation runbook](../../onboarding/phase-4-policy-activation.md#transición-del-acuerdo-versionado). The project owner's approval establishes this decision; implementation tests establish only the technical behavior exercised in their stated environment.
 
 ## Schema sketch
+
+### Standard self-service
+
+Use reusable templates for Tours, Bolivia, Spanish and direct supplier collection; contract
+country does not expand operational admission. Explicit economics require commercial approval.
+The domain contract is `src/modules/financial/domain/commercial-agreement-template.ts`.
+
+Template edits use optimistic revisions and transactional audit. Three area approvals bind the
+exact revision/hash; publication rejects overlapping coverage. Published content, retired history
+and signer evidence remain immutable. Account membership is not signing authority.
+
+Generation retains template and reviewed signer provenance in the existing terms JSON, reuses
+retries and creates no routine manual case. `requested` distinguishes manual intake from a prepared
+snapshot through provenance; neither is acceptance. Offer and acceptance revalidate evidence,
+identity, scope and dates. Acceptance requires explicit consent and session MFA, never auto-submit
+on return. Commands live under `src/modules/financial/infrastructure/repositories/`.
+
+The supplier page `/provider/settings/commercial-agreement` preserves old payment links. Its
+read-only diagnosis separates disabled rollout, missing coverage, verification, signer and legacy
+transition; disabled is not empty, and accepted is not necessarily active. Opening it makes no offer.
+Admin separates templates, agreements and signers. Existing cohorts and deployment flags remain
+authoritative; rollout operations are in the linked runbook, not implicit in UI or tests.
+
+Full journey closure still requires legacy-request transition, signer linkage integrated into
+verification and desktop/mobile end-to-end certification. Technical schemas and synthetic evidence
+are not approved commercial terms or operational activation.
 
 `ProviderCommercialAgreement` holds one version per provider and line, with request/offer/acceptance metadata, immutable terms and hashes, reviewed signer and representation reference, and an optional link to the related compliance case. Foreign keys are:
 
