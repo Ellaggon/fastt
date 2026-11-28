@@ -291,6 +291,25 @@ logRoutePerformance({
 		</Card>
 	</section>
 
+	<section
+		aria-labelledby="settings-agreement-title"
+		class="flex flex-col gap-3 border-y border-slate-700 py-5 sm:flex-row sm:items-center sm:justify-between"
+	>
+		<div>
+			<h2 id="settings-agreement-title" class="text-base font-semibold text-white">
+				Acuerdo comercial
+			</h2>
+			<p class="mt-1 text-sm text-slate-300">
+				Consulta condiciones, firmante y el siguiente paso. Su estado es independiente de los
+				documentos del negocio.
+			</p>
+		</div>
+		<Button
+			href={routes.providerSettingsCommercialAgreement()}
+			variant="onDark"
+			class="shrink-0 self-start"><FileText size={16} aria-hidden="true" />Revisar acuerdo</Button
+		>
+	</section>
 	<section id="estado-cuenta" class="scroll-mt-24" data-settings-estado-min>
 		<Card variant="flush" className="overflow-hidden" data-settings-readiness>
 			{

@@ -1,0 +1,542 @@
+---
+import CommercialAgreementTabs from "@/components/admin/CommercialAgreementTabs.astro"
+import Button from "@/components/ui/Button.astro"
+import Card from "@/components/ui/Card.astro"
+import Checkbox from "@/components/ui/Checkbox.astro"
+import FormField from "@/components/ui/FormField.astro"
+import Input from "@/components/ui/Input.astro"
+import Notice from "@/components/ui/Notice.astro"
+import Select from "@/components/ui/Select.astro"
+import Textarea from "@/components/ui/Textarea.astro"
+import InternalAdminLayout from "@/layouts/InternalAdminLayout.astro"
+import {
+	principalHasPermission,
+	requireInternalPermission,
+} from "@/lib/auth/internal-authorization"
+import {
+	agreementTemplateCatalogueSchema,
+	listAgreementTemplates,
+} from "@/modules/financial/commercial-agreements"
+import { and, db, desc, eq } from "@/shared/infrastructure/db/compat"
+import {
+	CommercialAgreementTemplate,
+	CommercialAgreementTemplateApproval,
+} from "@/shared/infrastructure/db/schema/tables"
+import { Archive, ArrowLeft, Check, Copy, Plus, Save, Upload } from "@lucide/astro"
+let principal
+try {
+	principal = await requireInternalPermission(Astro.request, "provider.compliance.read", {
+		type: "global",
+	})
+} catch (error) {
+	if (error instanceof Response) return error
+	throw error
+}
+const enabled = process.env.FASTT_AGREEMENT_TEMPLATE_CATALOG_ENABLED === "true"
+const canEdit = principalHasPermission(principal, "commercial_policy.finance.approve", {
+	type: "global",
+})
+const page = Math.max(1, Number(Astro.url.searchParams.get("page")) || 1)
+const catalogue = enabled
+	? await listAgreementTemplates(page)
+	: { items: [], page: 1, hasMore: false }
+const id = Astro.url.searchParams.get("templateId") ?? Astro.url.searchParams.get("baseId")
+const [selected] =
+	enabled && id
+		? await db
+				.select()
+				.from(CommercialAgreementTemplate)
+				.where(eq(CommercialAgreementTemplate.id, id))
+		: []
+const base = selected ? agreementTemplateCatalogueSchema.parse([selected.payloadJson])[0] : null
+const isNewVersion = Boolean(
+	Astro.url.searchParams.has("baseId") && selected && selected.status !== "draft"
+)
+const [latest] = isNewVersion
+	? await db
+			.select({ version: CommercialAgreementTemplate.version })
+			.from(CommercialAgreementTemplate)
+			.where(eq(CommercialAgreementTemplate.key, selected.key))
+			.orderBy(desc(CommercialAgreementTemplate.version))
+			.limit(1)
+	: []
+const editing = enabled && (Astro.url.searchParams.has("new") || Boolean(base))
+const readonly = !canEdit || Boolean(base && base.status !== "draft" && !isNewVersion)
+const version = isNewVersion ? latest.version + 1 : (base?.version ?? 1)
+const terms = base?.terms ?? {}
+const approvals =
+	enabled && selected && !isNewVersion
+		? await db
+				.select()
+				.from(CommercialAgreementTemplateApproval)
+				.where(
+					and(
+						eq(CommercialAgreementTemplateApproval.templateId, selected.id),
+						eq(CommercialAgreementTemplateApproval.revision, selected.revision)
+					)
+				)
+		: []
+const areas = [
+	{ key: "policy", label: "Políticas", permission: "commercial_policy.policy.approve" },
+	{ key: "finance", label: "Finanzas", permission: "commercial_policy.finance.approve" },
+	{
+		key: "tour_operations",
+		label: "Operaciones Tours",
+		permission: "commercial_policy.tour_operations.approve",
+	},
+] as const
+const labels: Record<string, string> = {
+	draft: "Borrador",
+	published: "Publicada",
+	retired: "Retirada",
+}
+const notice = Astro.url.searchParams.get("notice")
+const notices: Record<string, string> = {
+	saved: "Borrador guardado. No se publicó ni se modificaron acuerdos existentes.",
+	approve: "Aprobación registrada para esta revisión exacta.",
+	publish: "Plantilla publicada. No se aceptó ningún acuerdo por el proveedor.",
+	retire: "Plantilla retirada del catálogo. Los acuerdos históricos se conservan.",
+}
+---
+
+<InternalAdminLayout title="Plantillas de acuerdos" wide>
+	<div class="space-y-6">
+		<CommercialAgreementTabs />
+		<header class="flex flex-wrap items-start justify-between gap-4">
+			<div>
+				<p class="text-sm text-slate-400">Tours · Bolivia · Cobro directo</p><h1
+					class="mt-1 text-2xl font-semibold"
+				>
+					{
+						editing
+							? `${isNewVersion ? "Nueva versión" : base ? base.label : "Nueva plantilla"} · ${version}`
+							: "Plantillas de acuerdos"
+					}
+				</h1>
+			</div>
+			{
+				editing ? (
+					<Button href="/admin/commercial-agreement-templates" variant="secondary">
+						<ArrowLeft size={16} />
+						Volver al catálogo
+					</Button>
+				) : (
+					enabled &&
+					canEdit && (
+						<Button href="/admin/commercial-agreement-templates?new=1" variant="selection">
+							<Plus size={16} />
+							Nueva plantilla
+						</Button>
+					)
+				)
+			}
+		</header>
+		{
+			notice && notices[notice] && (
+				<Notice variant="success" title="Cambio guardado">
+					{notices[notice]}
+				</Notice>
+			)
+		}
+		{
+			!enabled ? (
+				<Notice variant="info" title="Catálogo no activado">
+					La preparación de plantillas está desactivada en este entorno. No se modificaron acuerdos.
+				</Notice>
+			) : editing ? (
+				<>
+					<form
+						id="template-editor"
+						action="/api/admin/commercial-agreement-templates"
+						data-standard-form="template"
+						data-notice="saved"
+						class="space-y-6"
+					>
+						<>
+							<input
+								type="hidden"
+								name="key"
+								value={base?.key ?? `standard.tour.bo.${crypto.randomUUID()}`}
+							/>
+							<input type="hidden" name="version" value={version} />
+							<input
+								type="hidden"
+								name="expectedRevision"
+								value={isNewVersion ? 0 : (selected?.revision ?? 0)}
+							/>
+						</>
+						<Card class="space-y-5">
+							<div class="grid gap-5 md:grid-cols-2">
+								<FormField label="Nombre de la plantilla" htmlFor="template-label" required>
+									<Input
+										id="template-label"
+										name="label"
+										value={base?.label ?? ""}
+										maxlength="200"
+										required
+										disabled={readonly}
+									/>
+								</FormField>
+								<FormField label="Tipo de titular" htmlFor="template-holder">
+									<Select id="template-holder" name="holderType" disabled={readonly}>
+										<>
+											<option value="both" selected={!base || base.scope.holderTypes.length === 2}>
+												Persona natural y empresa
+											</option>
+											<option
+												value="persona_natural"
+												selected={
+													base?.scope.holderTypes.length === 1 &&
+													base.scope.holderTypes[0] === "persona_natural"
+												}
+											>
+												Persona natural
+											</option>
+											<option
+												value="entidad"
+												selected={
+													base?.scope.holderTypes.length === 1 &&
+													base.scope.holderTypes[0] === "entidad"
+												}
+											>
+												Empresa o entidad
+											</option>
+										</>
+									</Select>
+								</FormField>
+							</div>
+							<h2 class="border-t border-slate-200 pt-5 text-base font-semibold text-slate-950">
+								Condiciones económicas
+							</h2>
+							<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+								<FormField label="Comisión (%)" htmlFor="terms-commission">
+									<Input
+										id="terms-commission"
+										name="terms.commissionPercent"
+										type="number"
+										min="0"
+										max="100"
+										step="0.01"
+										value={terms.commissionPercent ?? ""}
+										disabled={readonly}
+									/>
+								</FormField>
+								<FormField label="Moneda" htmlFor="terms-currency">
+									<Input
+										id="terms-currency"
+										name="terms.currency"
+										maxlength="3"
+										pattern="[A-Z]{3}"
+										value={terms.currency ?? ""}
+										disabled={readonly}
+									/>
+								</FormField>
+								<FormField label="Vigente desde" htmlFor="terms-from">
+									<Input
+										id="terms-from"
+										name="terms.effectiveFrom"
+										type="date"
+										value={terms.effectiveFrom ?? ""}
+										disabled={readonly}
+									/>
+								</FormField>
+								<FormField label="Vigente hasta" htmlFor="terms-to">
+									<Input
+										id="terms-to"
+										name="terms.effectiveTo"
+										type="date"
+										value={terms.effectiveTo ?? ""}
+										disabled={readonly}
+									/>
+								</FormField>
+							</div>
+							<div class="grid gap-5 md:grid-cols-2">
+								{(
+									[
+										{ name: "commissionBase", label: "Base de comisión", max: 2000 },
+										{ name: "paymentTiming", label: "Momento de cobro", max: 1000 },
+										{ name: "cancellationTerms", label: "Cancelaciones", max: 3000 },
+										{ name: "settlementTerms", label: "Conciliación", max: 3000 },
+										{
+											name: "fiscalResponsibilities",
+											label: "Responsabilidades fiscales",
+											max: 3000,
+										},
+									] as const
+								).map((field) => (
+									<FormField label={field.label} htmlFor={`terms-${field.name}`}>
+										<Textarea
+											id={`terms-${field.name}`}
+											name={`terms.${field.name}`}
+											value={terms[field.name] ?? ""}
+											maxlength={field.max}
+											rows="3"
+											disabled={readonly}
+										/>
+									</FormField>
+								))}
+							</div>
+							<FormField label="Condiciones completas" htmlFor="terms-full">
+								<Textarea
+									id="terms-full"
+									name="terms.fullTerms"
+									value={terms.fullTerms ?? ""}
+									maxlength="30000"
+									rows="9"
+									disabled={readonly}
+								/>
+							</FormField>
+							<FormField label="Referencia del documento contractual" htmlFor="terms-reference">
+								<Input
+									id="terms-reference"
+									name="terms.documentReference"
+									value={terms.documentReference ?? ""}
+									maxlength="500"
+									disabled={readonly}
+								/>
+							</FormField>
+						</Card>
+						<div class="flex flex-wrap items-center gap-4">
+							{!readonly && (
+								<Button type="submit" variant="selection">
+									<Save size={16} />
+									Guardar borrador
+								</Button>
+							)}
+							<p role="status" data-standard-feedback class="text-sm text-slate-300" />
+						</div>
+					</form>
+					{base && selected && !isNewVersion && (
+						<section id="template-governance" class="space-y-4 border-t border-slate-700 pt-6">
+							<h2 class="text-lg font-semibold">Revisión y publicación</h2>
+							<p hidden data-unsaved-warning role="status" class="text-sm text-amber-200">
+								Hay cambios sin guardar. Las aprobaciones corresponden a la revisión guardada.
+							</p>
+							{base.status === "draft" ? (
+								<>
+									<div class="grid gap-5 lg:grid-cols-3">
+										{areas.map((area) => {
+											const approval = approvals.find((a) => a.area === area.key)
+											return (
+												<section class="space-y-3 border-l border-slate-700 pl-4">
+													<h3 class="font-semibold">{area.label}</h3>
+													{approval ? (
+														<p class="text-sm text-emerald-300">
+															<Check size={16} class="inline" />
+															Aprobación registrada
+														</p>
+													) : (
+														<form
+															id={`approve-${area.key}`}
+															action="/api/admin/commercial-agreement-template-governance"
+															data-standard-form="governance"
+															class="space-y-3"
+														>
+															<input type="hidden" name="action" value="approve" />
+															<input type="hidden" name="templateId" value={selected.id} />
+															<input
+																type="hidden"
+																name="expectedRevision"
+																value={selected.revision}
+															/>
+															<input type="hidden" name="area" value={area.key} />
+															<label
+																class="block text-sm text-slate-300"
+																for={`reference-${area.key}`}
+															>
+																Referencia de aprobación
+															</label>
+															<Input
+																id={`reference-${area.key}`}
+																name="reference"
+																required
+																minlength="8"
+																maxlength="500"
+																disabled={
+																	!principalHasPermission(principal, area.permission, {
+																		type: "global",
+																	})
+																}
+															/>
+															<Button
+																type="submit"
+																variant="secondary"
+																disabled={
+																	!principalHasPermission(principal, area.permission, {
+																		type: "global",
+																	})
+																}
+															>
+																<Check size={16} />
+																Aprobar {area.label}
+															</Button>
+															<p
+																role="status"
+																data-standard-feedback
+																class="text-sm text-slate-300"
+															/>
+														</form>
+													)}
+												</section>
+											)
+										})}
+									</div>
+									<form
+										id="publish-template"
+										action="/api/admin/commercial-agreement-template-governance"
+										data-standard-form="governance"
+										class="space-y-3 border-t border-slate-700 pt-4"
+									>
+										<input type="hidden" name="action" value="publish" />
+										<input type="hidden" name="templateId" value={selected.id} />
+										<input type="hidden" name="expectedRevision" value={selected.revision} />
+										<Checkbox
+											name="confirmed"
+											required
+											label="Confirmo la publicación de esta versión y su alcance."
+										/>
+										<Button
+											type="submit"
+											variant="selection"
+											disabled={
+												approvals.length !== 3 ||
+												!principalHasPermission(principal, "policy.publish", { type: "global" })
+											}
+										>
+											<Upload size={16} />
+											Publicar plantilla
+										</Button>
+										<p role="status" data-standard-feedback class="text-sm text-slate-300" />
+									</form>
+								</>
+							) : (
+								<div class="space-y-4">
+									<Button
+										href={`/admin/commercial-agreement-templates?baseId=${encodeURIComponent(selected.id)}`}
+										variant="secondary"
+										disabled={!canEdit}
+									>
+										<Copy size={16} />
+										Nueva versión
+									</Button>
+									{base.status === "published" && (
+										<form
+											id="retire-template"
+											action="/api/admin/commercial-agreement-template-governance"
+											data-standard-form="governance"
+											class="space-y-3"
+										>
+											<input type="hidden" name="action" value="retire" />
+											<input type="hidden" name="templateId" value={selected.id} />
+											<input type="hidden" name="expectedRevision" value={selected.revision} />
+											<label for="retire-reason" class="block text-sm">
+												Motivo del retiro
+											</label>
+											<Input
+												id="retire-reason"
+												name="reason"
+												required
+												minlength="8"
+												maxlength="500"
+											/>
+											<Checkbox
+												name="confirmed"
+												required
+												label="Confirmo el retiro del catálogo. Los acuerdos existentes se conservan."
+											/>
+											<Button
+												type="submit"
+												variant="secondary"
+												disabled={
+													!principalHasPermission(principal, "commercial_policy.retire", {
+														type: "global",
+													})
+												}
+											>
+												<Archive size={16} />
+												Retirar plantilla
+											</Button>
+											<p role="status" data-standard-feedback class="text-sm text-slate-300" />
+										</form>
+									)}
+								</div>
+							)}
+						</section>
+					)}
+				</>
+			) : (
+				<section class="space-y-4">
+					<div class="overflow-x-auto">
+						<table class="w-full text-left text-sm">
+							<>
+								<thead class="border-b border-slate-700 text-slate-400">
+									<tr>
+										<>
+											<th class="py-3 pr-5 font-medium">Plantilla</th>
+											<th class="px-4 font-medium">Titulares</th>
+											<th class="px-4 font-medium">Versión</th>
+											<th class="px-4 font-medium">Estado</th>
+											<th class="px-4 font-medium">Vigencia</th>
+										</>
+									</tr>
+								</thead>
+								<tbody>
+									{catalogue.items.map((row) => {
+										const payload = agreementTemplateCatalogueSchema.parse([row.payloadJson])[0]
+										return (
+											<tr class="border-b border-slate-800 hover:bg-slate-900">
+												<td class="py-5 pr-5">
+													<a
+														href={`/admin/commercial-agreement-templates?templateId=${encodeURIComponent(row.id)}`}
+														class="font-semibold text-sky-200 underline-offset-4 hover:underline"
+													>
+														{payload.label}
+													</a>
+												</td>
+												<td class="px-4 text-slate-300">
+													{payload.scope.holderTypes.length === 2
+														? "Todos"
+														: payload.scope.holderTypes[0] === "entidad"
+															? "Empresa"
+															: "Persona natural"}
+												</td>
+												<td class="px-4">{row.version}</td>
+												<td class="px-4">{labels[row.status]}</td>
+												<td class="px-4 text-slate-300">
+													{payload.terms.effectiveFrom ?? "Sin definir"} ·{" "}
+													{payload.terms.effectiveTo ?? "Sin definir"}
+												</td>
+											</tr>
+										)
+									})}
+								</tbody>
+							</>
+						</table>
+					</div>
+					{!catalogue.items.length && (
+						<p class="py-12 text-center text-slate-400">No hay plantillas registradas.</p>
+					)}
+					<nav class="flex justify-between" aria-label="Páginas de plantillas">
+						{page > 1 ? (
+							<Button href={`?page=${page - 1}`} variant="secondary">
+								Anterior
+							</Button>
+						) : (
+							<span />
+						)}
+						{catalogue.hasMore && (
+							<Button href={`?page=${page + 1}`} variant="secondary">
+								Siguiente
+							</Button>
+						)}
+					</nav>
+				</section>
+			)
+		}
+	</div>
+</InternalAdminLayout>
+<script>
+	import { bindStandardAgreementForms } from "@/lib/commercial-policy/standard-agreement-forms"
+	bindStandardAgreementForms()
+	document.addEventListener("astro:page-load", bindStandardAgreementForms)
+</script>

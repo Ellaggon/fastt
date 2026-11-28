@@ -1,0 +1,319 @@
+---
+import CommercialAgreementTabs from "@/components/admin/CommercialAgreementTabs.astro"
+import Button from "@/components/ui/Button.astro"
+import Card from "@/components/ui/Card.astro"
+import Checkbox from "@/components/ui/Checkbox.astro"
+import FormField from "@/components/ui/FormField.astro"
+import Input from "@/components/ui/Input.astro"
+import Notice from "@/components/ui/Notice.astro"
+import Select from "@/components/ui/Select.astro"
+import InternalAdminLayout from "@/layouts/InternalAdminLayout.astro"
+import {
+	principalHasPermission,
+	requireInternalPermission,
+} from "@/lib/auth/internal-authorization"
+import {
+	and,
+	db,
+	DocumentDefinition,
+	DocumentDefinitionVersion,
+	eq,
+	inArray,
+	Provider,
+	ProviderDocument,
+	ProviderUser,
+	User,
+} from "@/shared/infrastructure/db/compat"
+import { CommercialAgreementSignerAuthorization } from "@/shared/infrastructure/db/schema/tables"
+import { ArrowUpRight, ShieldOff, UserCheck } from "@lucide/astro"
+const providerId = Astro.url.searchParams.get("providerId") ?? ""
+let principal
+try {
+	principal = await requireInternalPermission(
+		Astro.request,
+		"provider.compliance.read",
+		providerId ? { type: "provider", id: providerId } : { type: "global" }
+	)
+} catch (error) {
+	if (error instanceof Response) return error
+	throw error
+}
+const enabled = process.env.FASTT_AGREEMENT_TEMPLATE_CATALOG_ENABLED === "true"
+const canReview = principalHasPermission(principal, "provider.verification.review", {
+	type: "provider",
+	id: providerId,
+})
+const providers = enabled
+	? (
+			await db.select({ id: Provider.id, name: Provider.legalName }).from(Provider).limit(200)
+		).filter((p) =>
+			principalHasPermission(principal, "provider.compliance.read", { type: "provider", id: p.id })
+		)
+	: []
+const members =
+	enabled && providerId
+		? await db
+				.select({ id: User.id, label: User.email })
+				.from(ProviderUser)
+				.innerJoin(User, eq(User.id, ProviderUser.userId))
+				.where(eq(ProviderUser.providerId, providerId))
+		: []
+const documents =
+	enabled && providerId
+		? await db
+				.select({ id: ProviderDocument.id, label: DocumentDefinitionVersion.label })
+				.from(ProviderDocument)
+				.innerJoin(
+					DocumentDefinitionVersion,
+					eq(ProviderDocument.definitionVersionId, DocumentDefinitionVersion.id)
+				)
+				.innerJoin(
+					DocumentDefinition,
+					eq(DocumentDefinition.id, DocumentDefinitionVersion.definitionId)
+				)
+				.where(
+					and(
+						eq(ProviderDocument.providerId, providerId),
+						eq(ProviderDocument.status, "verified"),
+						inArray(DocumentDefinition.key, [
+							"bo.holder.personal_identity",
+							"bo.holder.entity_representation",
+						])
+					)
+				)
+		: []
+const authorizations =
+	enabled && providerId
+		? await db
+				.select()
+				.from(CommercialAgreementSignerAuthorization)
+				.where(eq(CommercialAgreementSignerAuthorization.providerId, providerId))
+		: []
+const notice = Astro.url.searchParams.get("notice")
+const authorizationStatus = (authorization: (typeof authorizations)[number]) =>
+	authorization.revokedAt
+		? "Revocada"
+		: authorization.validUntil.getTime() <= Date.now()
+			? "Vencida"
+			: "En plazo"
+---
+
+<InternalAdminLayout title="Firmantes de acuerdos" wide
+	><div class="space-y-6">
+		<CommercialAgreementTabs />
+		<header>
+			<h1 class="text-2xl font-semibold">Firmantes autorizados</h1><p
+				class="mt-1 text-sm text-slate-400"
+			>
+				Identidad y facultades contractuales · Tours
+			</p>
+		</header>
+		{
+			notice && (
+				<Notice variant="success" title="Cambio guardado">
+					{notice === "revoked"
+						? "Autorización revocada. El historial se conserva."
+						: "Vínculo del firmante registrado. No se aceptó ningún acuerdo."}
+				</Notice>
+			)
+		}
+		{
+			!enabled ? (
+				<Notice variant="info" title="Gestión no activada">
+					El catálogo de acuerdos está desactivado en este entorno.
+				</Notice>
+			) : (
+				<>
+					<form method="get" class="flex flex-wrap items-end gap-3">
+						<>
+							<div class="min-w-0 flex-1">
+								<>
+									<label for="signer-provider" class="mb-2 block text-sm font-medium">
+										Proveedor
+									</label>
+									<Select id="signer-provider" name="providerId" required>
+										<option value="">Selecciona un proveedor</option>
+										{providers.map((p) => (
+											<option value={p.id} selected={providerId === p.id}>
+												{p.name ?? "Proveedor sin nombre"}
+											</option>
+										))}
+									</Select>
+								</>
+							</div>
+							<Button type="submit" variant="secondary">
+								Consultar
+							</Button>
+						</>
+					</form>
+					{providerId && (
+						<>
+							<div class="flex items-center justify-between">
+								<h2 class="text-lg font-semibold">
+									{providers.find((p) => p.id === providerId)?.name ?? "Proveedor seleccionado"}
+								</h2>
+								<Button
+									href={`/admin/providers/${encodeURIComponent(providerId)}`}
+									variant="secondary"
+								>
+									<ArrowUpRight size={16} />
+									Ver respaldos
+								</Button>
+							</div>
+							{documents.length ? (
+								<Card>
+									<form
+										id="signer-authorization"
+										action="/api/admin/commercial-agreement-signers"
+										data-standard-form="signer"
+										class="space-y-5"
+									>
+										<input type="hidden" name="providerId" value={providerId} />
+										<div class="grid gap-5 md:grid-cols-2">
+											<FormField
+												label="Persona que puede aceptar el acuerdo"
+												htmlFor="signer-user"
+												required
+											>
+												<Select id="signer-user" name="signerUserId" required disabled={!canReview}>
+													<option value="">Selecciona una persona</option>
+													{members.map((member) => (
+														<option value={member.id}>{member.label}</option>
+													))}
+												</Select>
+											</FormField>
+											<FormField label="Respaldo verificado" htmlFor="signer-document" required>
+												<Select
+													id="signer-document"
+													name="documentId"
+													required
+													disabled={!canReview}
+												>
+													<option value="">Selecciona un respaldo</option>
+													{documents.map((document) => (
+														<option value={document.id}>{document.label}</option>
+													))}
+												</Select>
+											</FormField>
+											<FormField
+												label="Referencia de revisión de facultades"
+												htmlFor="signer-reference"
+												required
+											>
+												<Input
+													id="signer-reference"
+													name="reviewReference"
+													required
+													minlength="8"
+													maxlength="500"
+													disabled={!canReview}
+												/>
+											</FormField>
+											<FormField label="Autorización válida hasta" htmlFor="signer-expiry" required>
+												<Input
+													id="signer-expiry"
+													name="validUntil"
+													type="datetime-local"
+													required
+													disabled={!canReview}
+												/>
+											</FormField>
+										</div>
+										<Checkbox
+											name="confirmedAuthority"
+											required
+											label="He comprobado que el respaldo acredita las facultades de esta persona para aceptar el acuerdo comercial."
+											disabled={!canReview}
+										/>
+										<Button type="submit" variant="selection" disabled={!canReview}>
+											<UserCheck size={16} />
+											Registrar vínculo del firmante
+										</Button>
+										<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+									</form>
+								</Card>
+							) : (
+								<Notice variant="warning" title="Falta un respaldo verificado">
+									No hay documentos de identidad del titular o representación empresarial
+									disponibles para vincular al firmante.
+								</Notice>
+							)}
+							<section class="space-y-3">
+								<h2 class="text-lg font-semibold">Historial de autorizaciones</h2>
+								{!authorizations.length && (
+									<p class="text-sm text-slate-400">Todavía no hay autorizaciones registradas.</p>
+								)}
+								{authorizations.map((authorization) => (
+									<div class="space-y-3 border-t border-slate-700 py-4">
+										<div class="flex flex-wrap justify-between gap-3">
+											<div>
+												<p class="font-semibold">
+													{members.find((m) => m.id === authorization.signerUserId)?.label ??
+														"Cuenta sin membresía vigente"}
+												</p>
+												<p class="mt-1 text-sm text-slate-400">
+													{authorization.kind === "entity_representative"
+														? "Representante de la empresa"
+														: "Titular persona natural"}{" "}
+													· Hasta{" "}
+													{new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" }).format(
+														authorization.validUntil
+													)}
+												</p>
+											</div>
+											<span class="text-sm">{authorizationStatus(authorization)}</span>
+										</div>
+										{!authorization.revokedAt && canReview && (
+											<details>
+												<summary class="cursor-pointer text-sm font-semibold text-slate-300">
+													Revocar autorización
+												</summary>
+												<form
+													id={`revoke-${authorization.id}`}
+													action="/api/admin/commercial-agreement-signers"
+													data-standard-form="revoke"
+													data-method="DELETE"
+													data-notice="revoked"
+													class="mt-3 flex flex-wrap items-end gap-3"
+												>
+													<input type="hidden" name="providerId" value={providerId} />
+													<input type="hidden" name="authorizationId" value={authorization.id} />
+													<div class="min-w-0 flex-1">
+														<label class="mb-2 block text-sm" for={`reason-${authorization.id}`}>
+															Motivo de la revocación
+														</label>
+														<Input
+															id={`reason-${authorization.id}`}
+															name="reason"
+															minlength="8"
+															maxlength="500"
+															required
+														/>
+													</div>
+													<Button type="submit" variant="secondary">
+														<ShieldOff size={16} />
+														Revocar
+													</Button>
+													<p
+														role="status"
+														data-standard-feedback
+														class="w-full text-sm text-slate-300"
+													/>
+												</form>
+											</details>
+										)}
+									</div>
+								))}
+							</section>
+						</>
+					)}
+				</>
+			)
+		}
+	</div></InternalAdminLayout
+>
+<script>
+	import { bindStandardAgreementForms } from "@/lib/commercial-policy/standard-agreement-forms"
+	bindStandardAgreementForms()
+	document.addEventListener("astro:page-load", bindStandardAgreementForms)
+</script>

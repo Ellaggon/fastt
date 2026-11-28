@@ -13,6 +13,8 @@ import InternalAccessDenied from "@/components/admin/InternalAccessDenied.astro"
 import CaseEvidencePanel from "@/components/admin/cases/CaseEvidencePanel.astro"
 import CaseNextAction from "@/components/admin/cases/CaseNextAction.astro"
 import CaseRelatedReviews from "@/components/admin/cases/CaseRelatedReviews.astro"
+import CaseSignerReview from "@/components/admin/cases/CaseSignerReview.astro"
+import { readCaseSigningReview } from "@/modules/financial/commercial-agreements"
 import { getFeatureFlag, canUseCommandCenterDecisionForCase } from "@/config/featureFlags"
 import InternalAdminLayout from "@/layouts/InternalAdminLayout.astro"
 import { requireRecentInternalAuthentication } from "@/lib/auth/internal-step-up"
@@ -89,6 +91,22 @@ const commandsEnabled = getFeatureFlag("COMMAND_CENTER_V2_COMMANDS_ENABLED", {
 	request: Astro.request,
 })
 const caseProviderAvailable = workspace ? canUseCommandCenterDecisionForCase(workspace.case) : false
+const signerReview =
+	workspace &&
+	principal &&
+	commandsEnabled &&
+	caseProviderAvailable &&
+	workspace.case.sourceType === "ProviderDocument" &&
+	principalHasPermission(principal, "provider.verification.review", {
+		type: "provider",
+		id: workspace.case.providerId,
+	})
+		? await readCaseSigningReview(
+				workspace.case.providerId,
+				workspace.case.sourceRef,
+				principal.user.id
+			)
+		: null
 const legacyWriteEnabled = getFeatureFlag("COMMAND_CENTER_LEGACY_WRITE_ENABLED", {
 	request: Astro.request,
 })
@@ -798,6 +816,16 @@ const noticeMessage =
 								)}
 							</Card>
 
+							{signerReview && (
+								<CaseSignerReview
+									providerId={workspace.case.providerId}
+									documentId={workspace.case.sourceRef}
+									documentLabel="Identidad o representación vigente del titular"
+									caseId={workspace.case.id}
+									members={signerReview.members}
+									authorizations={signerReview.authorizations}
+								/>
+							)}
 							<Card id="review-history">
 								<h2 class="mt-1 text-lg font-semibold">
 									{holderWorkspace ? "Historial de la revisión" : "Cronología operacional"}

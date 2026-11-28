@@ -2,6 +2,7 @@ const SETTINGS_TAB_PATHS = new Set([
 	"/provider/settings",
 	"/provider/settings/profile",
 	"/provider/settings/payments",
+	"/provider/settings/commercial-agreement",
 	"/provider/settings/team",
 ])
 
@@ -243,6 +244,11 @@ async function applyTabPayload(payload, destination, { pushHistory = true } = {}
 	if (newPanel?.querySelector("[data-agreement-form]")) {
 		const { bindAgreementForms } = await import("@/lib/commercial-policy/agreement-forms")
 		bindAgreementForms()
+	}
+	if (newPanel?.querySelector("[data-standard-form]")) {
+		const { bindStandardAgreementForms } =
+			await import("@/lib/commercial-policy/standard-agreement-forms")
+		bindStandardAgreementForms()
 	}
 	hideSettingsPending()
 	preserveSettingsScrollPosition(scrollX, scrollY)
