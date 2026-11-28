@@ -21,6 +21,7 @@ export const routes = {
 	providerSettingsTaxSimulator: () => "/provider/settings/tax-fees/simulator",
 	providerSettingsTaxActivity: () => "/provider/settings/tax-fees/activity",
 	providerSettingsPayments: () => "/provider/settings/payments",
+	providerSettingsCommercialAgreement: () => "/provider/settings/commercial-agreement",
 	providerSettingsIntegrations: () => "/provider/settings/integrations",
 	providerSettingsIntegrationsConnections: () => "/provider/settings/integrations/connections",
 	providerSettingsIntegrationsCatalog: () => "/provider/settings/integrations/catalog",

@@ -65,6 +65,7 @@ export function bindProposalReview(form: HTMLFormElement): () => boolean {
 				new Date(`${value}T00:00:00Z`)
 			)
 		const signer = form.querySelector<HTMLSelectElement>('[name="signerUserId"]')!
+		const mandate = form.elements.namedItem("representationReference")
 		const pairs = [
 			["Proveedor", form.dataset.sellerName ?? ""],
 			["Cobro al viajero", "Directo por el proveedor"],
@@ -77,7 +78,12 @@ export function bindProposalReview(form: HTMLFormElement): () => boolean {
 			["Fiscalidad", result.terms.fiscalResponsibilities],
 			["Representante autorizado", signer.selectedOptions[0]?.textContent ?? ""],
 			["Referencia contractual", result.terms.documentReference],
-			["Representación comprobada", String(data.get("representationReference"))],
+			[
+				"Representación comprobada",
+				mandate instanceof HTMLSelectElement
+					? (mandate.selectedOptions[0]?.textContent ?? "")
+					: String(data.get("representationReference")),
+			],
 		]
 		summary.replaceChildren(
 			...pairs.map(([label, value]) => {

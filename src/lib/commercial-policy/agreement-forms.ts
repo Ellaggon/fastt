@@ -1,6 +1,13 @@
 import { bindProposalReview } from "./proposal-review"
 
 const messages: Record<string, string> = {
+	manual_agreement_creation_removed:
+		"La preparación manual por proveedor fue retirada. Las condiciones comunes se gestionan en Acuerdos → Plantillas.",
+	confirmation_required: "Confirma explícitamente la operación antes de continuar.",
+	legacy_transition_not_allowed:
+		"Solo se pueden cerrar por esta vía solicitudes antiguas sin condiciones ofrecidas ni aceptación. Actualiza la página.",
+	standard_agreement_generation_disabled:
+		"El autoservicio estándar aún no está habilitado. No se cambió la solicitud.",
 	policy_set_already_exists:
 		"Esa política ya existe. Vuelve al listado y usa Nueva versión desde la política correspondiente.",
 	invalid_policy_version_base:
@@ -38,6 +45,10 @@ const messages: Record<string, string> = {
 	verified_identity_and_tax_required:
 		"Verifica el titular legal y su identidad fiscal antes de emitir la propuesta.",
 	representation_required: "Registra la evidencia de representación revisada.",
+	signer_authorization_required:
+		"Selecciona una autorización vigente del firmante. Puedes revisarla en Firmantes.",
+	signer_evidence_changed: "El respaldo del firmante cambió. Es necesaria una nueva revisión.",
+	verified_signing_evidence_required: "El respaldo del firmante debe estar verificado y vigente.",
 	signer_not_member: "El representante debe pertenecer a la cuenta del proveedor.",
 	holder_required: "Completa la declaración del titular antes de continuar.",
 }

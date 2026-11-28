@@ -21,6 +21,6 @@ export function tourCommercialAction(id: string, productId: string) {
 	if (!label) return null
 	return {
 		label,
-		href: `${routes.providerSettingsPayments()}?${new URLSearchParams({ scope: "tour", productId, returnTo: routes.productPreview(productId) })}`,
+		href: `${routes.providerSettingsCommercialAgreement()}?${new URLSearchParams({ scope: "tour", productId, returnTo: routes.productPreview(productId) })}`,
 	}
 }

@@ -16,7 +16,9 @@ const returnsToCommandCenter = returnTo === "/admin" || returnTo.startsWith("/ad
 <Layout title="Verificación en dos pasos">
 	<main class="flex min-h-screen items-center justify-center px-4 py-10">
 		<Card class="w-full max-w-lg" variant="plain">
-			<h1 class="text-2xl font-semibold text-slate-950">Protege el Centro de Mando</h1>
+			<h1 class="text-2xl font-semibold text-slate-950">
+				{returnsToCommandCenter ? "Protege el Centro de Mando" : "Confirma tu identidad"}
+			</h1>
 			<p class="mt-2 text-sm leading-6 text-slate-600">
 				Configura o confirma tu código temporal. La sesión elevada dura 15 minutos para acciones
 				sensibles.
@@ -24,10 +26,14 @@ const returnsToCommandCenter = returnTo === "/admin" || returnTo.startsWith("/ad
 			<p class="mt-3 break-words text-sm text-slate-700">
 				Verificando la cuenta <strong>{user.email}</strong>.
 			</p>
-			<p class="mt-2 text-sm leading-6 text-slate-600">
-				El código temporal confirma tu identidad. El acceso al Centro de Mando depende también de
-				los roles asignados a esta cuenta.
-			</p>
+			{
+				returnsToCommandCenter && (
+					<p class="mt-2 text-sm leading-6 text-slate-600">
+						El código temporal confirma tu identidad. El acceso al Centro de Mando depende también
+						de los roles asignados a esta cuenta.
+					</p>
+				)
+			}
 			{
 				returnsToCommandCenter && (
 					<p class="mt-2 text-sm leading-6 text-slate-600">

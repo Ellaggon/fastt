@@ -38,7 +38,7 @@ export function financialContractHref(
 	line: CommercialLine | null,
 	productId?: string
 ): string {
-	const url = new URL("/provider/settings/payments", "http://fastt.local")
+	const url = new URL("/provider/settings/commercial-agreement", "http://fastt.local")
 	if (line) url.searchParams.set("scope", line === "tour" ? "tour" : "hotel")
 	if (productId) url.searchParams.set("productId", productId)
 	url.searchParams.set("returnTo", returnTo)
