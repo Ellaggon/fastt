@@ -4,6 +4,7 @@ import path from "node:path"
 
 import { config as loadDotenv } from "dotenv"
 import postgres from "postgres"
+import { migrationTransactionBody } from "./migration-transaction-body"
 
 import { ensureCleanPostgresEnv } from "../../src/shared/infrastructure/db/clean-db-env"
 import {
@@ -182,7 +183,7 @@ async function main() {
 	const file = resolveMigrationFile()
 	const dryRun = hasFlag("--dry-run") || process.env.FASTT_MIGRATION_DRY_RUN === "1"
 	const source = await readFile(file, "utf8")
-	const statements = splitSqlStatements(source)
+	const statements = migrationTransactionBody(splitSqlStatements(source))
 	const id = path.basename(file, ".sql")
 	const filename = path.relative(process.cwd(), file)
 	const hash = checksum(source)
