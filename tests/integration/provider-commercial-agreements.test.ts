@@ -136,7 +136,7 @@ async function offered() {
 	})
 }
 describe("provider commercial agreement lifecycle", () => {
-	it("completes declaration, request, offer and acceptance through the HTTP handlers", async () => {
+	it("allows declaration and request, and retires manual admin offering", async () => {
 		vi.spyOn(providerAuth, "requireProviderSessionSurface").mockImplementation(async () => ({
 			user: { id: signer, email: `${signer}@fastt.test` },
 			provider: {
@@ -191,27 +191,26 @@ describe("provider commercial agreement lifecycle", () => {
 			representationReference: "fixture-reviewed-mandate",
 			...Object.fromEntries(Object.entries(terms).map(([key, value]) => [key, String(value)])),
 		})
-		expect(response.status).toBe(200)
+		expect(response.status).toBe(410)
+		expect(await response.json()).toMatchObject({
+			error: "manual_agreement_creation_removed",
+			redirectTo: "/admin/commercial-agreement-templates",
+		})
 		expect(permission).toHaveBeenCalledWith(
 			expect.any(Request),
 			"commercial_policy.finance.approve",
 			{ type: "provider", id: providerId }
 		)
-		const [offer] = await db
+		const [unchanged] = await db
 			.select()
 			.from(ProviderCommercialAgreement)
 			.where(eq(ProviderCommercialAgreement.id, request.id))
-		expect(
-			(
-				await post(agreementPOST, "/api/provider/settings/commercial-agreement", {
-					action: "accept",
-					agreementId: offer.id,
-					termsHash: offer.termsHash!,
-					consent: "on",
-				})
-			).status
-		).toBe(200)
-		expect((await commercialAgreementStatus(providerId)).state).toBe("active")
+		expect(unchanged).toMatchObject({
+			status: "requested",
+			termsJson: null,
+			offeredAt: null,
+			acceptedAt: null,
+		})
 	})
 	it("prepares a general policy and requires three separate ratifications", async () => {
 		const draft = new FormData()
