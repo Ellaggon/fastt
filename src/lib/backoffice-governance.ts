@@ -488,6 +488,14 @@ export const backofficeRouteClassifications: BackofficeRouteClassification[] = [
 		rationale: "Legacy redirect hacia /provider/settings/verification.",
 	},
 	{
+		pattern: "/agreements/**",
+		status: "canonical",
+		context: "public-marketplace",
+		owner: "Commercial Agreements",
+		rationale:
+			"Portal autenticado para firmantes externos; mantiene el acceso a acuerdos separado del workspace operativo del proveedor.",
+	},
+	{
 		pattern: "/admin/**",
 		status: "internal-only",
 		context: "internal-admin",
@@ -830,6 +838,14 @@ export const backofficeRouteClassifications: BackofficeRouteClassification[] = [
 		rationale: "API interna para responder y cerrar solicitudes de soporte del proveedor.",
 	},
 	{
+		pattern: "/api/agreements/**",
+		status: "canonical",
+		context: "public-marketplace",
+		owner: "Commercial Agreements",
+		rationale:
+			"Endpoints autenticados para representantes de acuerdos con alcance limitado y sin membresía operativa.",
+	},
+	{
 		pattern: "/api/provider/**",
 		status: "transitional",
 		context: "governance",
@@ -1001,7 +1017,7 @@ export const backofficeRouteClassifications: BackofficeRouteClassification[] = [
 		rationale: "Password reset surface reached from recovery email links.",
 	},
 	{
-		pattern: "/auth/mfa",
+		pattern: "/auth/mfa/**",
 		status: "public",
 		context: "public-marketplace",
 		owner: "Identity",
