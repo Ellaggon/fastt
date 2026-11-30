@@ -63,7 +63,7 @@ async function render(props: Partial<typeof defaults>) {
 }
 describe("provider agreement actions", () => {
 	it("keeps per-offer readiness and self-referential diagnostic actions out of Tours settings", () => {
-		const page = readFileSync("src/pages/provider/settings/payments.astro", "utf8")
+		const page = readFileSync("src/pages/provider/settings/commercial-agreement.astro", "utf8")
 		expect(page).toMatch(
 			/const model = showTourAgreement\s*\? null\s*:\s*await loadProviderContractSurface/
 		)

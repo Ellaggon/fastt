@@ -1,0 +1,25 @@
+---
+const tabs = [
+	{ href: "/admin/commercial-agreement-templates", label: "Plantillas" },
+	{ href: "/admin/commercial-agreement-signers", label: "Firmantes" },
+]
+---
+
+<nav aria-label="Gestión de acuerdos" class="flex gap-5 border-b border-slate-700 text-sm">
+	{
+		tabs.map((tab) => (
+			<a
+				href={tab.href}
+				aria-current={Astro.url.pathname === tab.href ? "page" : undefined}
+				class:list={[
+					"border-b-2 px-1 py-3 font-semibold",
+					Astro.url.pathname === tab.href
+						? "border-sky-400 text-sky-200"
+						: "border-transparent text-slate-400 hover:text-white",
+				]}
+			>
+				{tab.label}
+			</a>
+		))
+	}
+</nav>

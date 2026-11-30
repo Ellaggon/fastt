@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(new URL(path, root), "utf8")
 
 describe("provider commercial contract status", () => {
 	it("keeps Tours agreements separate from the financial per-offer diagnostic", () => {
-		const settings = read("src/pages/provider/settings/payments.astro")
+		const settings = read("src/pages/provider/settings/commercial-agreement.astro")
 		const finance = read("src/pages/api/internal/financial/contract-summary.ts")
 		const card = read("src/components/provider/ProviderCommercialContractCard.astro")
 		expect(settings).toContain("ProviderCommercialContractCard")

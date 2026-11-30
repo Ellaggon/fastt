@@ -41,3 +41,6 @@ export async function requireRecentInternalAuthentication(params: {
 		throw new Response(JSON.stringify({ error: "reauthentication_required" }), { status: 401 })
 	}
 }
+
+/** Session-bound MFA proof; this alias does not grant internal roles. */
+export const requireRecentSessionAuthentication = requireRecentInternalAuthentication

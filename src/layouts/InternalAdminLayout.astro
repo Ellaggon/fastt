@@ -1,6 +1,7 @@
 ---
 import { getFeatureFlag } from "@/config/featureFlags"
 import Layout from "@/layouts/Layout.astro"
+import { agreementPreparationAvailable } from "@/modules/financial/commercial-agreement-preparation"
 import { commercialAgreementRollout } from "@/modules/financial/commercial-agreement-rollout"
 
 interface Props {
@@ -28,15 +29,25 @@ const links = commandCenterEnabled
 			{ href: "/admin/audit", label: "Auditoría" },
 		]
 const isActive = (link: (typeof links)[number]) =>
-	link.exact
-		? pathname === link.href
-		: pathname === link.href || pathname.startsWith(`${link.href}/`)
+	link.href === "/admin/commercial-agreement-templates"
+		? [
+				"/admin/commercial-agreements",
+				"/admin/commercial-agreement-templates",
+				"/admin/commercial-agreement-signers",
+			].some((path) => pathname === path || pathname.startsWith(`${path}/`))
+		: link.exact
+			? pathname === link.href
+			: pathname === link.href || pathname.startsWith(`${link.href}/`)
 links.splice(links.findIndex((link) => link.label === "Proveedores") + 1, 0, {
 	href: "/admin/commercial-policies",
 	label: "Políticas",
 })
-if (commercialAgreementRollout().enabled)
-	links.push({ href: "/admin/commercial-agreements", label: "Acuerdos" })
+if (
+	commercialAgreementRollout().enabled ||
+	agreementPreparationAvailable() ||
+	process.env.FASTT_AGREEMENT_TEMPLATE_CATALOG_ENABLED === "true"
+)
+	links.push({ href: "/admin/commercial-agreement-templates", label: "Acuerdos" })
 ---
 
 <Layout title={title}>

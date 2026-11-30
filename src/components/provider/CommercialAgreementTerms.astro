@@ -1,6 +1,9 @@
 ---
 import type { AgreementRow, OfferedTerms } from "@/modules/financial/commercial-agreements"
-const { agreement } = Astro.props as { agreement: AgreementRow }
+const { agreement, expanded = false } = Astro.props as {
+	agreement: AgreementRow
+	expanded?: boolean
+}
 const terms = agreement.termsJson as OfferedTerms | null
 const date = (value: string) =>
 	new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value))
@@ -49,7 +52,7 @@ const date = (value: string) =>
 					{new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" }).format(agreement.acceptedAt)}
 				</p>
 			)}
-			<details class="border-t border-slate-200 pt-4">
+			<details open={expanded} class="border-t border-slate-200 pt-4">
 				<summary class="cursor-pointer text-sm font-semibold text-slate-800">
 					Ver condiciones completas · Versión {agreement.version}
 				</summary>

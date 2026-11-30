@@ -1,0 +1,272 @@
+---
+import Button from "@/components/ui/Button.astro"
+import Checkbox from "@/components/ui/Checkbox.astro"
+import Notice from "@/components/ui/Notice.astro"
+import Select from "@/components/ui/Select.astro"
+import Textarea from "@/components/ui/Textarea.astro"
+import {
+	readStandardAgreementSource,
+	type AgreementRow,
+} from "@/modules/financial/commercial-agreements"
+import { ArrowRight, Check, FileCheck } from "@lucide/astro"
+import CommercialAgreementTerms from "./CommercialAgreementTerms.astro"
+type Authority = { id: string; signerUserId: string; label: string }
+const {
+	current,
+	authorities = [],
+	userId,
+	canEdit,
+	collectionModel,
+	canPrepare = false,
+	validity,
+} = Astro.props as {
+	current?: AgreementRow
+	authorities?: Authority[]
+	userId: string
+	canEdit: boolean
+	collectionModel: string
+	canPrepare?: boolean
+	validity?: string
+}
+const source = readStandardAgreementSource(current) as {
+	template?: { label: string; version: number }
+} | null
+const notice = Astro.url.searchParams.get("notice")
+---
+
+<section
+	class="space-y-5 border-t border-slate-200 pt-5"
+	aria-labelledby="standard-agreement-title"
+>
+	<div class="flex flex-wrap justify-between gap-3">
+		<div>
+			<h3 id="standard-agreement-title" class="text-base font-semibold text-slate-950">
+				Acuerdo comercial
+			</h3>{
+				source?.template && (
+					<p class="mt-1 text-sm text-slate-500">
+						{source.template.label} · Versión {source.template.version}
+					</p>
+				)
+			}
+		</div><span class="text-sm font-medium text-slate-600"
+			>{
+				current?.status === "accepted"
+					? validity === "expired"
+						? "Aceptado · vencido"
+						: validity === "not_started"
+							? "Aceptado · vigencia pendiente"
+							: validity === "review_required"
+								? "Aceptado · requiere revisión"
+								: "Aceptado"
+					: current?.status === "offered"
+						? "Pendiente de aceptación"
+						: source
+							? "Lista para revisar"
+							: "Por preparar"
+			}</span
+		>
+	</div>
+	{
+		notice === "agreement_accepted" && (
+			<Notice variant="success" title="Acuerdo aceptado">
+				La aceptación de esta versión quedó registrada. Las verificaciones de la operación siguen
+				siendo independientes.
+			</Notice>
+		)
+	}
+	{
+		notice === "offer_ready" && (
+			<Notice variant="success" title="Propuesta disponible">
+				Todavía no has aceptado estas condiciones.
+			</Notice>
+		)
+	}
+	{
+		notice === "saved" && (
+			<Notice variant="success" title="Propuesta preparada">
+				Las condiciones están listas para revisar. Todavía no se aceptó el acuerdo.
+			</Notice>
+		)
+	}
+	<div class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,21rem)] lg:gap-8">
+		<section aria-label="Condiciones del acuerdo" class="min-w-0 space-y-4 break-words">
+			{
+				current?.termsJson ? (
+					<CommercialAgreementTerms agreement={current} expanded />
+				) : (
+					<p class="text-sm text-slate-600">
+						Las condiciones estándar se seleccionan según el titular, el país y la modalidad de
+						cobro.
+					</p>
+				)
+			}
+		</section>
+		<aside
+			aria-label="Revisión y aceptación"
+			class="min-w-0 space-y-4 border-t border-slate-200 pt-5 break-words lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
+		>
+			<h4 class="text-sm font-semibold text-slate-950">Tu revisión</h4>
+			{
+				collectionModel !== "property_collect" ? (
+					<Notice variant="warning" title="Falta declarar el cobro">
+						El acuerdo estándar requiere cobro directo por el proveedor.
+					</Notice>
+				) : current?.status === "accepted" ? (
+					<p class="flex items-center gap-2 text-sm font-medium text-emerald-700">
+						<Check size={16} />
+						Aceptación registrada para esta versión.
+					</p>
+				) : current && !source ? (
+					<Notice variant="info" title="Propuesta en revisión">
+						Hay una propuesta anterior pendiente. Fastt debe revisarla antes de generar otra.
+					</Notice>
+				) : current?.status === "requested" ? (
+					<form
+						id="standard-offer"
+						action="/api/provider/settings/standard-commercial-agreement"
+						data-standard-form="offer"
+						class="space-y-3"
+					>
+						<>
+							<input type="hidden" name="action" value="offer" />
+							<input type="hidden" name="agreementId" value={current.id} />
+							<input type="hidden" name="termsHash" value={current.termsHash!} />
+							<Button type="submit" variant="selection" disabled={!canEdit}>
+								<ArrowRight size={16} />
+								Revisar propuesta vigente
+							</Button>
+							<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+						</>
+					</form>
+				) : current?.status === "offered" ? (
+					current.authorizedSignerUserId === userId ? (
+						<form
+							id="standard-acceptance"
+							action="/api/provider/settings/standard-commercial-agreement"
+							data-standard-form="accept"
+							class="space-y-4"
+						>
+							<>
+								<input type="hidden" name="action" value="accept" />
+								<input type="hidden" name="agreementId" value={current.id} />
+								<input type="hidden" name="termsHash" value={current.termsHash!} />
+								<Checkbox
+									name="consent"
+									required
+									label={`He leído y acepto expresamente la versión ${current.version} del acuerdo comercial.`}
+									disabled={!canEdit}
+								/>
+								<Button type="submit" variant="selection" disabled={!canEdit}>
+									<FileCheck size={16} />
+									Aceptar esta versión
+								</Button>
+								<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+							</>
+						</form>
+					) : (
+						<Notice variant="info" title="Aceptación del firmante">
+							La propuesta debe aceptarla la persona cuyas facultades se verificaron.
+						</Notice>
+					)
+				) : !canPrepare ? (
+					<p class="text-sm text-slate-600">
+						Resuelve el siguiente paso indicado arriba antes de preparar una propuesta.
+					</p>
+				) : authorities.length ? (
+					<form
+						id="standard-generation"
+						action="/api/provider/settings/standard-commercial-agreement"
+						data-standard-form="generate"
+						class="space-y-4"
+					>
+						<>
+							<div>
+								<>
+									<label
+										for="standard-authority"
+										class="mb-2 block text-sm font-semibold text-slate-800"
+									>
+										Firmante autorizado
+									</label>
+									<Select
+										id="standard-authority"
+										name="authorizationId"
+										required
+										disabled={!canEdit}
+									>
+										{authorities.length > 1 && <option value="">Selecciona el firmante</option>}
+										{authorities.map((authority) => (
+											<option value={authority.id} data-signer={authority.signerUserId}>
+												{authority.label}
+											</option>
+										))}
+									</Select>
+								</>
+							</div>
+							<Button type="submit" variant="selection" disabled={!canEdit}>
+								<ArrowRight size={16} />
+								Preparar mis condiciones
+							</Button>
+							<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+						</>
+					</form>
+				) : (
+					<Notice variant="warning" title="Falta vincular al firmante">
+						Fastt debe comprobar quién puede aceptar por el titular usando sus respaldos
+						verificados. No hay que volver a subir el mismo archivo.
+					</Notice>
+				)
+			}
+			{
+				canEdit && collectionModel === "property_collect" && current?.status !== "accepted" && (
+					<details class="border-t border-slate-200 pt-4">
+						<>
+							<summary class="cursor-pointer text-sm font-semibold text-slate-700">
+								Solicitar revisión de Fastt
+							</summary>
+							<form
+								id="standard-review"
+								action="/api/provider/settings/standard-commercial-agreement"
+								data-standard-form="review"
+								class="mt-4 space-y-3"
+							>
+								<input type="hidden" name="action" value="review" />
+								{current && <input type="hidden" name="agreementId" value={current.id} />}
+								<label
+									for="standard-review-reason"
+									class="block text-sm font-semibold text-slate-800"
+								>
+									Condiciones o facultades que deben revisarse
+								</label>
+								<>
+									<Textarea
+										id="standard-review-reason"
+										name="reason"
+										required
+										minlength="12"
+										maxlength="2000"
+										rows="3"
+									/>
+									<Button type="submit" variant="secondary">
+										Solicitar revisión
+									</Button>
+									<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+								</>
+							</form>
+						</>
+					</details>
+				)
+			}
+			<p class="text-xs leading-5 text-slate-500">
+				El acuerdo no habilita cobros por Fastt ni reemplaza los requisitos para publicar o recibir
+				reservas.
+			</p>
+		</aside>
+	</div>
+</section>
+<script>
+	import { bindStandardAgreementForms } from "@/lib/commercial-policy/standard-agreement-forms"
+	bindStandardAgreementForms()
+	document.addEventListener("astro:page-load", bindStandardAgreementForms)
+</script>

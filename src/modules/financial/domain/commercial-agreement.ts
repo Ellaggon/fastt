@@ -3,7 +3,12 @@ import { z } from "zod"
 export const agreementTermsSchema = z
 	.object({
 		commissionPercent: z.preprocess(
-			(value) => (value === "" || value == null ? undefined : value),
+			(value) =>
+				typeof value === "number"
+					? value
+					: typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value.trim())
+						? value.trim()
+						: undefined,
 			z.coerce.number().min(0).max(100)
 		),
 		commissionBase: z.string().trim().min(20).max(2000),

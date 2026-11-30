@@ -1,0 +1,104 @@
+---
+import Button from "@/components/ui/Button.astro"
+import Card from "@/components/ui/Card.astro"
+import Checkbox from "@/components/ui/Checkbox.astro"
+import Input from "@/components/ui/Input.astro"
+import Select from "@/components/ui/Select.astro"
+import { UserCheck } from "@lucide/astro"
+const { providerId, documentId, documentLabel, caseId, members, authorizations } = Astro.props as {
+	providerId: string
+	documentId: string
+	documentLabel: string
+	caseId: string
+	members: { id: string; label: string }[]
+	authorizations: { label: string; validUntil: Date }[]
+}
+---
+
+<section aria-labelledby="case-signer-title" data-case-signer-review>
+	<Card variant="plain" class="space-y-4">
+		<h2 id="case-signer-title" class="text-lg font-semibold">Facultades para aceptar el acuerdo</h2>
+		<p class="text-sm leading-6 text-slate-600">
+			Respaldo revisado: {documentLabel}. Vincula a la persona acreditada en esta misma revisión; no
+			necesita volver a subir el archivo. Esto no acepta ningún acuerdo.
+		</p>
+		{
+			Astro.url.searchParams.get("notice") === "signer_linked" && (
+				<p role="status" class="text-sm text-emerald-300">
+					Vínculo guardado. No se emitió ni aceptó ningún acuerdo.
+				</p>
+			)
+		}
+		{
+			authorizations.length ? (
+				<ul class="space-y-2 text-sm text-slate-700">
+					{authorizations.map((authorization) => (
+						<li>
+							{authorization.label} · Facultades registradas hasta{" "}
+							{new Intl.DateTimeFormat("es-BO", {
+								dateStyle: "medium",
+								timeZone: "America/La_Paz",
+							}).format(authorization.validUntil)}
+						</li>
+					))}
+				</ul>
+			) : members.length ? (
+				<form
+					id="case-signer-authorization"
+					action="/api/admin/commercial-agreement-signers"
+					data-standard-form="signer"
+					data-notice="signer_linked"
+					class="space-y-4"
+				>
+					<input type="hidden" name="providerId" value={providerId} />
+					<input type="hidden" name="documentId" value={documentId} />
+					<input type="hidden" name="reviewReference" value={`case:${caseId}`} />
+					<div class="grid gap-4 sm:grid-cols-2">
+						<label class="space-y-2 text-sm font-medium">
+							<>
+								<span>Persona cuyas facultades comprobaste</span>
+								<Select name="signerUserId" required>
+									<option value="">Selecciona una persona</option>
+									{members.map((member) => (
+										<option value={member.id}>{member.label}</option>
+									))}
+								</Select>
+							</>
+						</label>
+						<label class="space-y-2 text-sm font-medium">
+							<>
+								<span>Facultades válidas hasta</span>
+								<Input name="validUntil" type="datetime-local" required />
+							</>
+						</label>
+					</div>
+					<Checkbox
+						name="confirmedAuthority"
+						required
+						label="He comprobado que este respaldo acredita las facultades de la persona seleccionada para aceptar el acuerdo."
+					/>
+					<Button type="submit" variant="selection">
+						<UserCheck size={16} aria-hidden="true" />
+						Registrar facultades del firmante
+					</Button>
+					<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+				</form>
+			) : (
+				<p class="text-sm text-slate-600">
+					No hay otra persona de esta cuenta disponible para vincular. El firmante no puede revisar
+					sus propias facultades.
+				</p>
+			)
+		}
+		<Button
+			href={`/admin/commercial-agreement-signers?providerId=${encodeURIComponent(providerId)}`}
+			variant="secondary"
+			size="sm">Ver historial y cambios de firmantes</Button
+		>
+	</Card>
+</section>
+<script>
+	import { bindStandardAgreementForms } from "@/lib/commercial-policy/standard-agreement-forms"
+	bindStandardAgreementForms()
+	document.addEventListener("astro:page-load", bindStandardAgreementForms)
+</script>

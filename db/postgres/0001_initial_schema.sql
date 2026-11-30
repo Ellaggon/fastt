@@ -44,6 +44,8 @@ CREATE TABLE "ProviderCommercialLine" (
 	"collectionModel" text NOT NULL DEFAULT 'undecided',
 	"collectionDeclaredByUserId" text,
 	"collectionDeclaredAt" timestamp with time zone,
+	"agreementPreparationEnabledAt" timestamp with time zone,
+	"agreementPreparationEnabledByUserId" text,
 	"originProductId" text,
 	"enrolledByUserId" text,
 	"enrolledAt" timestamp with time zone NOT NULL DEFAULT now()
@@ -1966,6 +1968,45 @@ CREATE TABLE "BookingPolicySnapshot" (
 	"createdAt" timestamp with time zone
 );
 
+CREATE TABLE "CommercialAgreementTemplate" (
+	"id" text PRIMARY KEY,
+	"key" text NOT NULL,
+	"version" integer NOT NULL,
+	"revision" integer NOT NULL DEFAULT 1,
+	"status" text NOT NULL DEFAULT 'draft',
+	"payloadJson" jsonb NOT NULL,
+	"createdByUserId" text NOT NULL,
+	"updatedByUserId" text NOT NULL,
+	"createdAt" timestamp with time zone NOT NULL DEFAULT now(),
+	"updatedAt" timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE TABLE "CommercialAgreementTemplateApproval" (
+	"id" text PRIMARY KEY,
+	"templateId" text NOT NULL,
+	"revision" integer NOT NULL,
+	"area" text NOT NULL,
+	"payloadHash" text NOT NULL,
+	"actorUserId" text NOT NULL,
+	"reference" text NOT NULL,
+	"createdAt" timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE TABLE "CommercialAgreementSignerAuthorization" (
+	"id" text PRIMARY KEY,
+	"providerId" text NOT NULL,
+	"signerUserId" text NOT NULL,
+	"documentId" text NOT NULL,
+	"documentHash" text NOT NULL,
+	"kind" text NOT NULL,
+	"reviewedByUserId" text NOT NULL,
+	"reviewReference" text NOT NULL,
+	"validUntil" timestamp with time zone NOT NULL,
+	"createdAt" timestamp with time zone NOT NULL DEFAULT now(),
+	"revokedAt" timestamp with time zone,
+	"revokedByUserId" text
+);
+
 CREATE TABLE "FinancialExceptionRecord" (
 	"id" text PRIMARY KEY,
 	"bookingId" text NOT NULL,
@@ -2288,6 +2329,13 @@ ALTER TABLE "ProviderCommercialLine"
 ALTER TABLE "ProviderCommercialLine"
 	ADD CONSTRAINT "ProviderCommercialLine_collectionDeclaredByUserId_fk"
 	FOREIGN KEY ("collectionDeclaredByUserId")
+	REFERENCES "User" ("id")
+	ON DELETE SET NULL
+;
+
+ALTER TABLE "ProviderCommercialLine"
+	ADD CONSTRAINT "ProviderCommercialLine_agreementPreparationEnabledByUserId_fk"
+	FOREIGN KEY ("agreementPreparationEnabledByUserId")
 	REFERENCES "User" ("id")
 	ON DELETE SET NULL
 ;
@@ -4054,6 +4102,60 @@ ALTER TABLE "BookingPolicySnapshot"
 	REFERENCES "Policy" ("id")
 ;
 
+ALTER TABLE "CommercialAgreementTemplate"
+	ADD CONSTRAINT "CommercialAgreementTemplate_createdByUserId_fk"
+	FOREIGN KEY ("createdByUserId")
+	REFERENCES "User" ("id")
+;
+
+ALTER TABLE "CommercialAgreementTemplate"
+	ADD CONSTRAINT "CommercialAgreementTemplate_updatedByUserId_fk"
+	FOREIGN KEY ("updatedByUserId")
+	REFERENCES "User" ("id")
+;
+
+ALTER TABLE "CommercialAgreementTemplateApproval"
+	ADD CONSTRAINT "CommercialAgreementTemplateApproval_templateId_fk"
+	FOREIGN KEY ("templateId")
+	REFERENCES "CommercialAgreementTemplate" ("id")
+;
+
+ALTER TABLE "CommercialAgreementTemplateApproval"
+	ADD CONSTRAINT "CommercialAgreementTemplateApproval_actorUserId_fk"
+	FOREIGN KEY ("actorUserId")
+	REFERENCES "User" ("id")
+;
+
+ALTER TABLE "CommercialAgreementSignerAuthorization"
+	ADD CONSTRAINT "CommercialAgreementSignerAuthorization_providerId_fk"
+	FOREIGN KEY ("providerId")
+	REFERENCES "Provider" ("id")
+;
+
+ALTER TABLE "CommercialAgreementSignerAuthorization"
+	ADD CONSTRAINT "CommercialAgreementSignerAuthorization_signerUserId_fk"
+	FOREIGN KEY ("signerUserId")
+	REFERENCES "User" ("id")
+;
+
+ALTER TABLE "CommercialAgreementSignerAuthorization"
+	ADD CONSTRAINT "CommercialAgreementSignerAuthorization_documentId_fk"
+	FOREIGN KEY ("documentId")
+	REFERENCES "ProviderDocument" ("id")
+;
+
+ALTER TABLE "CommercialAgreementSignerAuthorization"
+	ADD CONSTRAINT "CommercialAgreementSignerAuthorization_reviewedByUserId_fk"
+	FOREIGN KEY ("reviewedByUserId")
+	REFERENCES "User" ("id")
+;
+
+ALTER TABLE "CommercialAgreementSignerAuthorization"
+	ADD CONSTRAINT "CommercialAgreementSignerAuthorization_revokedByUserId_fk"
+	FOREIGN KEY ("revokedByUserId")
+	REFERENCES "User" ("id")
+;
+
 ALTER TABLE "FinancialExceptionRecord"
 	ADD CONSTRAINT "FinancialExceptionRecord_bookingId_fk"
 	FOREIGN KEY ("bookingId")
@@ -4947,6 +5049,14 @@ CREATE INDEX "BookingLineItem_ratePlanId_idx" ON "BookingLineItem" ("ratePlanId"
 
 CREATE UNIQUE INDEX "BookingPolicySnapshot_bookingId_category_unique" ON "BookingPolicySnapshot" ("bookingId", "category");
 
+CREATE UNIQUE INDEX "CommercialAgreementTemplate_version_unique" ON "CommercialAgreementTemplate" ("key", "version");
+
+CREATE INDEX "CommercialAgreementTemplate_status_idx" ON "CommercialAgreementTemplate" ("status");
+
+CREATE UNIQUE INDEX "CommercialAgreementTemplateApproval_area_unique" ON "CommercialAgreementTemplateApproval" ("templateId", "revision", "area");
+
+CREATE INDEX "CommercialAgreementSignerAuthorization_provider_idx" ON "CommercialAgreementSignerAuthorization" ("providerId", "signerUserId");
+
 CREATE INDEX "FinancialExceptionRecord_bookingId_idx" ON "FinancialExceptionRecord" ("bookingId");
 
 CREATE INDEX "FinancialExceptionRecord_booking_code_idx" ON "FinancialExceptionRecord" ("bookingId", "code");
@@ -5415,6 +5525,22 @@ ALTER TABLE "TaxFeeAssignment" ADD CONSTRAINT "TaxFeeAssignment_typed_target_che
 			));
 
 ALTER TABLE "BookingVoucher" ADD CONSTRAINT "BookingVoucher_status_check" CHECK ("status" in ('issued', 'redeemed', 'void'));
+
+ALTER TABLE "CommercialAgreementTemplate" ADD CONSTRAINT "CommercialAgreementTemplate_version_check" CHECK ("version" > 0 AND "revision" > 0);
+
+ALTER TABLE "CommercialAgreementTemplate" ADD CONSTRAINT "CommercialAgreementTemplate_status_check" CHECK ("status" IN ('draft','published','retired'));
+
+ALTER TABLE "CommercialAgreementTemplate" ADD CONSTRAINT "CommercialAgreementTemplate_payload_check" CHECK (COALESCE(jsonb_typeof("payloadJson") = 'object' AND "payloadJson"->>'key' = "key" AND ("payloadJson"->>'version')::integer = "version" AND "payloadJson"->>'status' = "status", false));
+
+ALTER TABLE "CommercialAgreementTemplateApproval" ADD CONSTRAINT "CommercialAgreementTemplateApproval_area_check" CHECK ("area" IN ('policy','finance','tour_operations'));
+
+ALTER TABLE "CommercialAgreementTemplateApproval" ADD CONSTRAINT "CommercialAgreementTemplateApproval_revision_check" CHECK ("revision" > 0);
+
+ALTER TABLE "CommercialAgreementSignerAuthorization" ADD CONSTRAINT "CommercialAgreementSignerAuthorization_kind_check" CHECK ("kind" IN ('personal_holder','entity_representative'));
+
+ALTER TABLE "CommercialAgreementSignerAuthorization" ADD CONSTRAINT "CommercialAgreementSignerAuthorization_validity_check" CHECK ("validUntil" > "createdAt");
+
+ALTER TABLE "CommercialAgreementSignerAuthorization" ADD CONSTRAINT "CommercialAgreementSignerAuthorization_revocation_check" CHECK (("revokedAt" IS NULL) = ("revokedByUserId" IS NULL));
 
 ALTER TABLE "FinancialReviewEvent" ADD CONSTRAINT "FinancialReviewEvent_external_association_target_check" CHECK ((
 				"type" = 'external_evidence_associated'
@@ -6480,6 +6606,65 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE OR REPLACE TRIGGER "trg_ProductCategory_theme_compatibility" BEFORE INSERT OR UPDATE OR DELETE ON "ProductCategory" FOR EACH ROW EXECUTE FUNCTION fastt_guard_theme_compatibility();
+CREATE OR REPLACE FUNCTION protect_commercial_agreement_template() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'commercial_template_history_required';
+  END IF;
+  IF NEW."id" IS DISTINCT FROM OLD."id" OR NEW."key" IS DISTINCT FROM OLD."key"
+    OR NEW."version" IS DISTINCT FROM OLD."version"
+    OR NEW."createdByUserId" IS DISTINCT FROM OLD."createdByUserId"
+    OR NEW."createdAt" IS DISTINCT FROM OLD."createdAt"
+    OR NEW."revision" <> OLD."revision" + 1 THEN
+    RAISE EXCEPTION 'commercial_template_revision_conflict';
+  END IF;
+  IF OLD."status" = 'retired' OR (OLD."status" = 'published' AND (
+    NEW."status" <> 'retired' OR (NEW."payloadJson" - 'status') IS DISTINCT FROM (OLD."payloadJson" - 'status')
+  )) THEN
+    RAISE EXCEPTION 'commercial_template_immutable';
+  END IF;
+  IF OLD."status" = 'draft' AND NEW."status" = 'retired' THEN
+    RAISE EXCEPTION 'commercial_template_invalid_transition';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER "CommercialAgreementTemplate_immutable" BEFORE UPDATE OR DELETE ON "CommercialAgreementTemplate"
+  FOR EACH ROW EXECUTE FUNCTION protect_commercial_agreement_template();
+ALTER TABLE "CommercialAgreementTemplate" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "CommercialAgreementTemplate" FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION protect_commercial_signer_authorization() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'signer_authorization_history_required'; END IF;
+ IF OLD."revokedAt" IS NOT NULL OR NEW."revokedAt" IS NULL OR NEW."revokedByUserId" IS NULL
+   OR (to_jsonb(NEW) - 'revokedAt' - 'revokedByUserId') IS DISTINCT FROM (to_jsonb(OLD) - 'revokedAt' - 'revokedByUserId')
+ THEN RAISE EXCEPTION 'signer_authorization_immutable'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER "CommercialAgreementSignerAuthorization_immutable" BEFORE UPDATE OR DELETE ON "CommercialAgreementSignerAuthorization"
+ FOR EACH ROW EXECUTE FUNCTION protect_commercial_signer_authorization();
+ALTER TABLE "CommercialAgreementSignerAuthorization" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "CommercialAgreementSignerAuthorization" FROM PUBLIC;
+CREATE OR REPLACE FUNCTION protect_standard_agreement_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF OLD."termsJson"->'standardSource' IS NOT NULL AND (
+   NEW."termsJson" IS DISTINCT FROM OLD."termsJson" OR NEW."termsHash" IS DISTINCT FROM OLD."termsHash"
+   OR NEW."authorizedSignerUserId" IS DISTINCT FROM OLD."authorizedSignerUserId"
+   OR NEW."representationReference" IS DISTINCT FROM OLD."representationReference"
+ ) THEN RAISE EXCEPTION 'standard_agreement_snapshot_immutable'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER "ProviderCommercialAgreement_standard_snapshot" BEFORE UPDATE ON "ProviderCommercialAgreement"
+ FOR EACH ROW EXECUTE FUNCTION protect_standard_agreement_snapshot();
+
+CREATE OR REPLACE FUNCTION protect_agreement_template_approval() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'agreement_template_approval_immutable'; END $$;
+CREATE TRIGGER "CommercialAgreementTemplateApproval_immutable" BEFORE UPDATE OR DELETE ON "CommercialAgreementTemplateApproval"
+ FOR EACH ROW EXECUTE FUNCTION protect_agreement_template_approval();
+ALTER TABLE "CommercialAgreementTemplateApproval" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "CommercialAgreementTemplateApproval" FROM PUBLIC;
+
 -- Narrow, descriptive relationships; selection remains explicit, never automatic.
 
 -- Apply only after the application serving compatibility-filtered forms is deployed.

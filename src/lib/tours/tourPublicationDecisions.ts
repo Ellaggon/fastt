@@ -28,7 +28,7 @@ export function projectAuthorizationDecisions(input: {
 	agreement: { state: string; hasProposal: boolean } | null
 }): PublicationDecision[] {
 	const experience = `/product/${encodeURIComponent(input.productId)}#experience-requirements`
-	const payments = `/provider/settings/payments?${new URLSearchParams({ scope: "tour", productId: input.productId, returnTo: `/product/${input.productId}/preview` })}`
+	const payments = `/provider/settings/commercial-agreement?${new URLSearchParams({ scope: "tour", productId: input.productId, returnTo: `/product/${input.productId}/preview` })}`
 	const blockers = input.policy?.blockers.filter((b) => b.capabilities.includes("publish")) ?? []
 	const configuration = blockers.filter(
 		(b) => classifyCommercialFinding(b).category === "configuration"

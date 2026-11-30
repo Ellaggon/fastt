@@ -1029,6 +1029,65 @@ BEGIN
  RETURN NEW;
 END $$;
 CREATE OR REPLACE TRIGGER "trg_ProductCategory_theme_compatibility" BEFORE INSERT OR UPDATE OR DELETE ON "ProductCategory" FOR EACH ROW EXECUTE FUNCTION fastt_guard_theme_compatibility();
+CREATE OR REPLACE FUNCTION protect_commercial_agreement_template() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'commercial_template_history_required';
+  END IF;
+  IF NEW."id" IS DISTINCT FROM OLD."id" OR NEW."key" IS DISTINCT FROM OLD."key"
+    OR NEW."version" IS DISTINCT FROM OLD."version"
+    OR NEW."createdByUserId" IS DISTINCT FROM OLD."createdByUserId"
+    OR NEW."createdAt" IS DISTINCT FROM OLD."createdAt"
+    OR NEW."revision" <> OLD."revision" + 1 THEN
+    RAISE EXCEPTION 'commercial_template_revision_conflict';
+  END IF;
+  IF OLD."status" = 'retired' OR (OLD."status" = 'published' AND (
+    NEW."status" <> 'retired' OR (NEW."payloadJson" - 'status') IS DISTINCT FROM (OLD."payloadJson" - 'status')
+  )) THEN
+    RAISE EXCEPTION 'commercial_template_immutable';
+  END IF;
+  IF OLD."status" = 'draft' AND NEW."status" = 'retired' THEN
+    RAISE EXCEPTION 'commercial_template_invalid_transition';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER "CommercialAgreementTemplate_immutable" BEFORE UPDATE OR DELETE ON "CommercialAgreementTemplate"
+  FOR EACH ROW EXECUTE FUNCTION protect_commercial_agreement_template();
+ALTER TABLE "CommercialAgreementTemplate" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "CommercialAgreementTemplate" FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION protect_commercial_signer_authorization() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'signer_authorization_history_required'; END IF;
+ IF OLD."revokedAt" IS NOT NULL OR NEW."revokedAt" IS NULL OR NEW."revokedByUserId" IS NULL
+   OR (to_jsonb(NEW) - 'revokedAt' - 'revokedByUserId') IS DISTINCT FROM (to_jsonb(OLD) - 'revokedAt' - 'revokedByUserId')
+ THEN RAISE EXCEPTION 'signer_authorization_immutable'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER "CommercialAgreementSignerAuthorization_immutable" BEFORE UPDATE OR DELETE ON "CommercialAgreementSignerAuthorization"
+ FOR EACH ROW EXECUTE FUNCTION protect_commercial_signer_authorization();
+ALTER TABLE "CommercialAgreementSignerAuthorization" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "CommercialAgreementSignerAuthorization" FROM PUBLIC;
+CREATE OR REPLACE FUNCTION protect_standard_agreement_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF OLD."termsJson"->'standardSource' IS NOT NULL AND (
+   NEW."termsJson" IS DISTINCT FROM OLD."termsJson" OR NEW."termsHash" IS DISTINCT FROM OLD."termsHash"
+   OR NEW."authorizedSignerUserId" IS DISTINCT FROM OLD."authorizedSignerUserId"
+   OR NEW."representationReference" IS DISTINCT FROM OLD."representationReference"
+ ) THEN RAISE EXCEPTION 'standard_agreement_snapshot_immutable'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER "ProviderCommercialAgreement_standard_snapshot" BEFORE UPDATE ON "ProviderCommercialAgreement"
+ FOR EACH ROW EXECUTE FUNCTION protect_standard_agreement_snapshot();
+
+CREATE OR REPLACE FUNCTION protect_agreement_template_approval() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'agreement_template_approval_immutable'; END $$;
+CREATE TRIGGER "CommercialAgreementTemplateApproval_immutable" BEFORE UPDATE OR DELETE ON "CommercialAgreementTemplateApproval"
+ FOR EACH ROW EXECUTE FUNCTION protect_agreement_template_approval();
+ALTER TABLE "CommercialAgreementTemplateApproval" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "CommercialAgreementTemplateApproval" FROM PUBLIC;
+
 -- Narrow, descriptive relationships; selection remains explicit, never automatic.
 
 -- Apply only after the application serving compatibility-filtered forms is deployed.

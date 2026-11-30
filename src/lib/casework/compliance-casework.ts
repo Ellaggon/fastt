@@ -26,6 +26,10 @@ import { listProviderTaxConfigurationsForAdmin } from "@/lib/provider-tax-config
 import { getFeatureFlag } from "@/config/featureFlags"
 import { ProviderCommercialAgreement } from "@/shared/infrastructure/db/schema/tables"
 import { commercialAgreementRollout } from "@/modules/financial/commercial-agreement-rollout"
+import {
+	agreementPreparationAvailable,
+	preparedAgreementProviderIds,
+} from "@/modules/financial/commercial-agreement-preparation"
 
 export const CASE_DOMAINS = ["verification", "fiscal", "documents", "payments"] as const
 export type CaseDomain = (typeof CASE_DOMAINS)[number]
@@ -139,13 +143,14 @@ export async function resolveRequirements(domain: CaseDomain) {
 
 export async function listCurrentComplianceCaseSources(): Promise<ComplianceCaseSource[]> {
 	const release = commercialAgreementRollout()
+	const agreementProviders = await preparedAgreementProviderIds()
 	const [verifications, taxConfigurations, documents, paymentAccounts, agreements] =
 		await Promise.all([
 			listPendingProviderVerificationsForAdmin(),
 			listProviderTaxConfigurationsForAdmin(),
 			listPendingProviderDocumentsForAdmin(),
 			listPendingProviderPaymentAccountsForAdmin(),
-			release.enabled
+			release.enabled || agreementPreparationAvailable()
 				? db
 						.select({
 							id: ProviderCommercialAgreement.id,
@@ -155,7 +160,7 @@ export async function listCurrentComplianceCaseSources(): Promise<ComplianceCase
 						.where(
 							and(
 								inArray(ProviderCommercialAgreement.status, ["requested", "offered"]),
-								inArray(ProviderCommercialAgreement.providerId, release.providerIds)
+								inArray(ProviderCommercialAgreement.providerId, agreementProviders)
 							)
 						)
 				: Promise.resolve([]),

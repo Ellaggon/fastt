@@ -23,6 +23,11 @@ describe("commercial agreement contract", () => {
 	it("requires an explicit rate, real dates and a complete proposal", () => {
 		expect(agreementTermsSchema.parse(terms).commissionPercent).toBe(12)
 		expect(agreementTermsSchema.safeParse({ ...terms, commissionPercent: "" }).success).toBe(false)
+		for (const commissionPercent of [" ", false, [], null])
+			expect(agreementTermsSchema.safeParse({ ...terms, commissionPercent }).success).toBe(false)
+		expect(agreementTermsSchema.parse({ ...terms, commissionPercent: "0" }).commissionPercent).toBe(
+			0
+		)
 		expect(agreementTermsSchema.safeParse({ ...terms, effectiveTo: "2025-12-31" }).success).toBe(
 			false
 		)

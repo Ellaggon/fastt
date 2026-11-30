@@ -14,7 +14,7 @@ describe("commercial tasks remain separate from verification", () => {
 		const action = tourCommercialAction(id, "experience-a")!
 		expect(action.label).toBe(label)
 		const target = new URL(action.href, "https://fastt.test")
-		expect(target.pathname).toBe("/provider/settings/payments")
+		expect(target.pathname).toBe("/provider/settings/commercial-agreement")
 		expect(target.searchParams.get("productId")).toBe("experience-a")
 		expect(target.searchParams.get("returnTo")).toBe("/product/experience-a/preview")
 	})
