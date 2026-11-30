@@ -1,0 +1,68 @@
+---
+import Notice from "@/components/ui/Notice.astro"
+import type { CommonAgreementPreview } from "@/modules/financial/commercial-agreements"
+import CommercialAgreementTerms from "./CommercialAgreementTerms.astro"
+const { preview } = Astro.props as { preview: CommonAgreementPreview }
+const messages = {
+	not_applicable: [
+		"Sin acuerdo estándar de Tours",
+		"Este negocio no tiene una línea de Tours registrada.",
+	],
+	disabled: [
+		"Consulta todavía no habilitada",
+		"La consulta de condiciones comunes no está habilitada para este negocio.",
+	],
+	profile_required: [
+		"Falta completar el perfil del titular",
+		"El país, el tipo de titular y la modalidad de cobro determinan las condiciones aplicables.",
+	],
+	not_configured: [
+		"Fastt aún no publicó las condiciones comunes",
+		"La plantilla correspondiente a este alcance sigue pendiente de publicación por Fastt. No necesitas redactar un acuerdo ni crear otra solicitud.",
+	],
+	conflict: [
+		"Condiciones pendientes de revisión",
+		"Hay más de una plantilla aplicable. Fastt debe resolver la cobertura antes de ofrecer condiciones.",
+	],
+	invalid_configuration: [
+		"Condiciones pendientes de revisión",
+		"Fastt debe revisar la configuración de la plantilla común.",
+	],
+	read_failed: [
+		"No se pudieron consultar las condiciones",
+		"Vuelve a cargar la página. No se ha generado ni aceptado ningún acuerdo.",
+	],
+}
+---
+
+<section class="space-y-4 border-t border-slate-200 pt-6" aria-label="Condiciones comunes de Fastt">
+	<header class="space-y-2">
+		<h3 class="text-lg font-semibold text-slate-950">Condiciones comunes de Fastt</h3><p
+			class="text-sm text-slate-600"
+		>
+			Plantilla estándar · Tours · Bolivia
+		</p>
+	</header>
+	{
+		preview.status === "selected" ? (
+			<>
+				<p class="text-sm font-medium text-slate-800">
+					{preview.template.label} · Versión {preview.template.version}
+				</p>
+				<CommercialAgreementTerms
+					templateTerms={{ ...preview.template.terms, sellerName: preview.sellerName }}
+					templateVersion={preview.template.version}
+					expanded
+				/>
+				<p class="text-sm text-slate-600">
+					Consultar esta plantilla no registra tu aceptación. Tu acuerdo conserva la versión exacta
+					que aceptes.
+				</p>
+			</>
+		) : (
+			<Notice variant="info" title={messages[preview.status][0]}>
+				{messages[preview.status][1]}
+			</Notice>
+		)
+	}
+</section>

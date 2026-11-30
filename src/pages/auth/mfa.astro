@@ -63,6 +63,13 @@ const returnsToCommandCenter = returnTo === "/admin" || returnTo.startsWith("/ad
 				<Button id="mfa-verify" class="w-full" type="button" variant="primary">
 					Verificar y continuar
 				</Button>
+				<Button
+					href={`/auth/mfa/recovery?returnTo=${encodeURIComponent(returnTo)}`}
+					class="w-full"
+					variant="secondary"
+				>
+					Perdí mi autenticador
+				</Button>
 			</div>
 		</Card>
 	</main>
@@ -90,6 +97,7 @@ const returnsToCommandCenter = returnTo === "/admin" || returnTo.startsWith("/ad
 			const verified = (body.factors || []).find((factor) => factor.status === "verified")
 			if (verified) {
 				selectedFactorId = verified.id
+				if (enrollButton) enrollButton.hidden = true
 				showMessage("Introduce el código de tu aplicación autenticadora.")
 				return
 			}

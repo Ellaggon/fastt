@@ -33,6 +33,10 @@ export const commercialAgreementWriteBoundaries = new Map<string, Set<string>>([
 		new Set(["AuditEvent", "CommercialAgreementTemplate"]),
 	],
 	[
+		"src/modules/financial/infrastructure/repositories/AgreementRepresentativeAccessRepository.ts",
+		new Set(["AuditEvent", "ProviderInvitation"]),
+	],
+	[
 		"src/modules/financial/commercial-agreement-preparation.ts",
 		new Set(["ProviderAuditLog", "ProviderCommercialLine"]),
 	],

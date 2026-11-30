@@ -1,0 +1,184 @@
+---
+import Button from "@/components/ui/Button.astro"
+import Card from "@/components/ui/Card.astro"
+import Checkbox from "@/components/ui/Checkbox.astro"
+import Notice from "@/components/ui/Notice.astro"
+import Select from "@/components/ui/Select.astro"
+import Textarea from "@/components/ui/Textarea.astro"
+import Layout from "@/layouts/Layout.astro"
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
+import { listMfaRecoveryProviders, listOwnMfaRecoveryRequests } from "@/lib/auth/mfaRecovery"
+import { sanitizeReturnTo } from "@/lib/auth/returnTo"
+import { ArrowLeft, ShieldCheck } from "@lucide/astro"
+const user = await getUserFromRequest(Astro.request)
+if (!user)
+	return Astro.redirect(
+		`/SignInPage?returnTo=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`
+	)
+Astro.response.headers.set("Cache-Control", "no-store")
+const returnTo = sanitizeReturnTo(Astro.url.searchParams.get("returnTo"), "/dashboard")
+let readFailed = false
+const [providers, requests] = await Promise.all([
+	listMfaRecoveryProviders(user),
+	listOwnMfaRecoveryRequests(user.id),
+]).catch(() => {
+	readFailed = true
+	return [[], []]
+})
+const result = Astro.url.searchParams.get("result")
+const received = result?.startsWith("received") && requests.length > 0
+---
+
+<Layout title="Recuperar acceso al autenticador">
+	<main class="flex min-h-screen items-center justify-center px-4 py-10">
+		<Card class="w-full max-w-lg space-y-6" variant="plain">
+			<header class="space-y-3">
+				<ShieldCheck size={28} class="text-slate-700" /><h1
+					class="text-2xl font-semibold text-slate-950"
+				>
+					Recuperar acceso al autenticador
+				</h1><p class="break-words text-sm text-slate-600">Cuenta: <strong>{user.email}</strong></p>
+			</header>
+			<p class="text-sm leading-6 text-slate-700">
+				Si perdiste tu autenticador, Soporte debe comprobar tu identidad antes de restablecerlo. No
+				se cambia tu contraseña ni se desactiva MFA al enviar esta solicitud.
+			</p>
+			{
+				received && (
+					<Notice variant="success" title="Solicitud recibida">
+						La solicitud está disponible para Soporte. Aún no se ha restablecido el autenticador.
+					</Notice>
+				)
+			}
+			{
+				result === "received_email_unconfirmed" && (
+					<Notice variant="warning" title="Correo sin confirmar">
+						La solicitud quedó guardada, pero no se pudo confirmar el envío de la notificación por
+						correo.
+					</Notice>
+				)
+			}
+			{
+				result && !result.startsWith("received") && (
+					<Notice variant="error" title="No se pudo enviar">
+						Revisa la selección y vuelve a intentarlo. Si el problema continúa, contacta con
+						Soporte.
+					</Notice>
+				)
+			}
+			{
+				readFailed ? (
+					<Notice variant="error" title="No disponible temporalmente">
+						No pudimos consultar las solicitudes. No se ha modificado tu autenticador.
+					</Notice>
+				) : (
+					<>
+						{requests.length > 0 && (
+							<section
+								aria-label="Seguimiento de recuperación"
+								class="space-y-3 border-t border-slate-200 pt-4"
+							>
+								<h2 class="text-base font-semibold text-slate-950">Tus solicitudes</h2>
+								<ul class="space-y-5">
+									{requests.map(({ request, messages }) => (
+										<li class="space-y-3 border-t border-slate-200 pt-3 text-sm text-slate-700">
+											<p class="font-medium">
+												{request.status === "resolved"
+													? "Solicitud cerrada por Soporte"
+													: request.status === "waiting_provider"
+														? "Soporte espera tu respuesta"
+														: "Pendiente de revisión de seguridad"}
+											</p>
+											<p>
+												{new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" }).format(
+													request.createdAt
+												)}
+											</p>
+											{messages?.map((message) => (
+												<div class="space-y-1 border-l-2 border-slate-200 pl-3">
+													<p class="font-medium">
+														{message.authorRole === "internal" ? "Soporte" : "Tu respuesta"}
+													</p>
+													<p class="break-words whitespace-pre-wrap">{message.body}</p>
+												</div>
+											))}
+											{request.status !== "resolved" && (
+												<form
+													method="post"
+													action="/api/auth/mfa/recovery"
+													data-astro-reload
+													class="space-y-3"
+												>
+													<input type="hidden" name="replyTo" value={request.id} />
+													<input type="hidden" name="requestKey" value={crypto.randomUUID()} />
+													<input type="hidden" name="returnTo" value={returnTo} />
+													<label class="block space-y-2">
+														<span>Respuesta a Soporte</span>
+														<Textarea
+															name="body"
+															required
+															minlength="12"
+															maxlength="2000"
+															rows="3"
+														/>
+													</label>
+													<p class="text-xs text-slate-500">
+														No envíes contraseñas, códigos temporales ni secretos del autenticador.
+													</p>
+													<Button type="submit" variant="secondary">
+														Enviar respuesta
+													</Button>
+												</form>
+											)}
+											<p class="text-xs text-slate-500">
+												Cerrar una solicitud no acredita que el MFA haya sido restablecido.
+											</p>
+										</li>
+									))}
+								</ul>
+							</section>
+						)}
+						{providers.length ? (
+							<form
+								method="post"
+								action="/api/auth/mfa/recovery"
+								data-astro-reload
+								class="space-y-4"
+							>
+								<input type="hidden" name="requestKey" value={crypto.randomUUID()} />
+								<input type="hidden" name="returnTo" value={returnTo} />
+								<label class="block space-y-2 text-sm font-medium text-slate-800">
+									<span>Negocio relacionado</span>
+									<Select name="providerId" required>
+										{providers.length > 1 && <option value="">Selecciona un negocio</option>}
+										{providers.map((provider) => (
+											<option value={provider.id}>{provider.name || "Negocio"}</option>
+										))}
+									</Select>
+								</label>
+								<Checkbox
+									name="confirmed"
+									required
+									label="Solicito una revisión de seguridad para recuperar el autenticador de mi propia cuenta."
+								/>
+								<Button type="submit" class="w-full">
+									Solicitar recuperación
+								</Button>
+							</form>
+						) : (
+							<Notice variant="info" title="Sin negocio vinculado">
+								La recuperación de esta cuenta necesita atención de Soporte. No se concederá acceso
+								a otro negocio para completar este paso.
+							</Notice>
+						)}
+					</>
+				)
+			}
+			<Button
+				href={`/auth/mfa?returnTo=${encodeURIComponent(returnTo)}`}
+				variant="secondary"
+				class="w-full"><ArrowLeft size={16} />Volver a verificar identidad</Button
+			>
+		</Card>
+	</main>
+</Layout>

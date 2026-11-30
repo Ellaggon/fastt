@@ -1,7 +1,7 @@
 Status: accepted
 Document type: decision
 Owner: adm1n (Finance decision, Tours Operations and Engineering rollout)
-Last verified: 2026-11-25
+Last verified: 2026-11-30
 Scope: Approve versioned provider commercial agreements as a pre-launch exception, merged disabled by default without a parallel booking or payment path
 Source of truth: `docs/domains/tours/commercial-terms.md` and the existing Provider → Hold → Booking spine
 Related code/tests: `src/modules/financial/commercial-agreement-rollout.ts`, `src/modules/booking/infrastructure/repositories/BookingFromHoldRepository.ts`, `tests/unit/commercial-agreement-rollout.test.ts`, `tests/unit/commercial-agreement-disabled.test.ts`, `tests/integration/tour-booking-e2e.test.ts`
@@ -68,10 +68,31 @@ Template edits use optimistic revisions and transactional audit. Three area appr
 exact revision/hash; publication rejects overlapping coverage. Published content, retired history
 and signer evidence remain immutable. Account membership is not signing authority.
 
+An external representative may confirm agreements-only access without joining the operational
+team. Reuse `ProviderInvitation` with the dedicated `agreement_signer` purpose: scoped Admin
+review permission and MFA prepare the link; the matching authenticated account explicitly
+confirms it with explicit consent, without MFA at this access-confirmation step. This path never
+inserts `ProviderUser`, sends team mail or grants business
+permissions. The generic team-accept command rejects that purpose. Pending, expired or canceled
+links cannot establish signing access. Admin can revoke a link with MFA and audit; history stays.
+The confirmed link and the independent, document-backed signing authorization are separate
+requirements. `/agreements` exposes only that account's providers and exact standard proposals;
+acceptance still revalidates authority, identity, template and scope, not profile-edit rights.
+For the current beta, the project owner requires provider flows to use their authenticated session
+without mandatory MFA. Administrative review, publication and security actions retain MFA even
+when the same account can also act as a provider. No account-specific exemptions or factor deletion
+are involved; acceptance audit records `provider_session`, never a fabricated MFA verification.
+No schema migration or operational rollout is implied by this access path.
+
+Supplier agreement pages first read the applicable published common template, without requiring
+an individual proposal or representative nomination for existing business members. Drafts never
+appear as offered terms. Read-only selection respects scope, dates, conflicts and rollout; viewing
+does not generate a snapshot or record acceptance. Missing publication is explicitly Fastt's task.
+
 Generation retains template and reviewed signer provenance in the existing terms JSON, reuses
 retries and creates no routine manual case. `requested` distinguishes manual intake from a prepared
 snapshot through provenance; neither is acceptance. Offer and acceptance revalidate evidence,
-identity, scope and dates. Acceptance requires explicit consent and session MFA, never auto-submit
+identity, scope and dates. Acceptance requires explicit consent and an authenticated provider session, never auto-submit
 on return. Commands live under `src/modules/financial/infrastructure/repositories/`.
 
 The supplier page `/provider/settings/commercial-agreement` preserves old payment links. Its

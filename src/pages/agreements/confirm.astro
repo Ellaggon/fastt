@@ -1,0 +1,4 @@
+---
+const token = Astro.url.searchParams.get("token") ?? ""
+return Astro.redirect(`/agreements?token=${encodeURIComponent(token)}`)
+---

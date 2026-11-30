@@ -109,6 +109,11 @@ export async function acceptProviderInvitation(params: {
 		;(error as Error & { status?: number }).status = 409
 		throw error
 	}
+	if (preview.role === "agreement_signer") {
+		const error = new Error("agreement_access_requires_confirmation")
+		;(error as Error & { status?: number }).status = 403
+		throw error
+	}
 
 	const actorEmail = String(params.actorEmail ?? "")
 		.trim()

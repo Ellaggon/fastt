@@ -51,7 +51,16 @@ async function render(props: Record<string, unknown> = {}) {
 }
 describe("supplier standard agreement self-service", () => {
 	it("does not show a generation action when preflight is blocked", async () => {
-		const html = await render({ canPrepare: false, authorities: [{ id: "synthetic-authorization", signerUserId: "synthetic-signer", label: "Synthetic representative" }] })
+		const html = await render({
+			canPrepare: false,
+			authorities: [
+				{
+					id: "synthetic-authorization",
+					signerUserId: "synthetic-signer",
+					label: "Synthetic representative",
+				},
+			],
+		})
 		expect(html).not.toContain('data-standard-form="generate"')
 		expect(html).toContain("Resuelve el siguiente paso")
 	})
@@ -91,6 +100,12 @@ describe("supplier standard agreement self-service", () => {
 		const html = await render({ current: { ...base, status: "offered" }, userId: "another-user" })
 		expect(html).not.toContain('data-standard-form="accept"')
 		expect(html).toContain("persona cuyas facultades se verificaron")
+	})
+	it("keeps acceptance available to the exact signer without profile-edit access", async () => {
+		const html = await render({ current: { ...base, status: "offered" }, canEdit: false })
+		expect(html).toContain('data-standard-form="accept"')
+		expect(html).not.toMatch(/<input[^>]*name="consent"[^>]*disabled/)
+		expect(html).not.toMatch(/<button[^>]*\sdisabled(?:\s|=|>)[^>]*>[\s\S]*?Aceptar esta versión/)
 	})
 	it("explains missing authority and direct collection without creating a proposal", async () => {
 		expect(await render()).toContain("Falta vincular al firmante")

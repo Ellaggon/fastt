@@ -1,6 +1,7 @@
 ---
 import {
 	ChevronRight,
+	FileCheck,
 	LifeBuoy,
 	LogOut,
 	Menu,
@@ -42,6 +43,9 @@ const showProfessionalToggle = workspaceContext.showProfessionalToggle
 const lockedReason = workspaceContext.workspaceExperienceLockedReason ?? ""
 
 const accountLinks = [
+	...(process.env.FASTT_AGREEMENT_TEMPLATE_CATALOG_ENABLED === "true"
+		? [{ href: "/agreements", label: "Mis acuerdos", Icon: FileCheck }]
+		: []),
 	{
 		href: routes.settings(),
 		label: "Configuración",

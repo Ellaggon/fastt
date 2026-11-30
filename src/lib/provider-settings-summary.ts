@@ -23,6 +23,8 @@ import { routes } from "@/lib/routes"
 import { getProviderFullAggregate } from "@/modules/catalog/public"
 import { buildTaxFeeWarnings } from "@/modules/taxes-fees/public"
 import {
+	and,
+	sql,
 	db,
 	desc,
 	eq,
@@ -232,7 +234,12 @@ async function buildProviderSettingsSummaryUncached(params: {
 							createdAt: ProviderInvitation.createdAt,
 						})
 						.from(ProviderInvitation)
-						.where(eq(ProviderInvitation.providerId, providerId))
+						.where(
+							and(
+								eq(ProviderInvitation.providerId, providerId),
+								sql`${ProviderInvitation.role} <> 'agreement_signer'`
+							)
+						)
 						.orderBy(desc(ProviderInvitation.createdAt))
 				).catch(() => [])
 			: [],

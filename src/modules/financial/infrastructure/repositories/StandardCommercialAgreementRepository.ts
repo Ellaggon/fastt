@@ -31,6 +31,7 @@ import {
 } from "./CommercialAgreementRepository"
 import { commercialAgreementAccess } from "../../commercial-agreement-preparation"
 import { verifySigningAuthorization } from "./CommercialAgreementSignerRepository"
+import { hasRepresentativeAccess } from "./AgreementRepresentativeAccessRepository"
 
 const generationInputSchema = z.strictObject({
 	providerId: z.string().min(1),
@@ -61,7 +62,16 @@ export async function prepareStandardCommercialAgreement(input: unknown) {
 					eq(ProviderUser.userId, value.actorUserId)
 				)
 			)
-		if (!member) throw new AgreementTemplateError("requester_not_member", 403)
+		if (
+			!member &&
+			!(
+				value.actorUserId === value.signerUserId &&
+				(await hasRepresentativeAccess(tx, value.providerId, value.actorUserId))
+			)
+		)
+			throw new AgreementTemplateError("requester_not_member", 403)
+		if (!(await commercialAgreementAccess(value.providerId)).enabled)
+			throw new AgreementTemplateError("commercial_agreements_disabled", 404)
 		const current = await readCommercialAgreementIdentity(tx, value.providerId)
 		const [line] = await tx
 			.select()
@@ -287,7 +297,6 @@ export async function presentStandardCommercialAgreement(input: {
 					eq(ProviderUser.userId, input.actorUserId)
 				)
 			)
-		if (!member) throw new AgreementTemplateError("requester_not_member", 403)
 		const [row] = await tx
 			.select()
 			.from(ProviderCommercialAgreement)
@@ -303,6 +312,12 @@ export async function presentStandardCommercialAgreement(input: {
 			!["requested", "offered"].includes(row.status)
 		)
 			throw new AgreementTemplateError("proposal_obsolete")
+		if (
+			!member &&
+			(row.authorizedSignerUserId !== input.actorUserId ||
+				!(await hasRepresentativeAccess(tx, input.providerId, input.actorUserId)))
+		)
+			throw new AgreementTemplateError("requester_not_member", 403)
 		await revalidateStandardCommercialAgreement(tx, row)
 		if (row.status === "offered") return row
 		const [saved] = await tx
@@ -408,40 +423,34 @@ export async function requestStandardCommercialAgreementReview(input: unknown) {
 				.where(eq(ProviderCommercialAgreement.id, previous.id))
 		const id = crypto.randomUUID(),
 			caseId = crypto.randomUUID()
-		await tx
-			.insert(ComplianceCase)
-			.values({
-				id: caseId,
-				caseNumber: `CC-${caseId.replaceAll("-", "").slice(0, 12).toUpperCase()}`,
-				providerId: value.providerId,
-				domain: "verification",
-				sourceType: "ProviderCommercialAgreement",
-				sourceRef: id,
-				summary: "Revisar excepción de acuerdo comercial",
-				createdBy: value.actorUserId,
-			})
-		await tx
-			.insert(CaseTask)
-			.values({
-				id: crypto.randomUUID(),
-				caseId,
-				taskKey: "commercial_agreement",
-				taskType: "commercial_agreement",
-				dueAt: new Date(Date.now() + 48 * 3600000),
-			})
-		await tx
-			.insert(CaseActivityEvent)
-			.values({
-				id: crypto.randomUUID(),
-				caseId,
-				eventType: "information_received",
-				actorUserId: value.actorUserId,
-				summary: value.reason,
-				metadataJson: {
-					standardAgreementException: true,
-					previousAgreementId: previous?.id ?? null,
-				},
-			})
+		await tx.insert(ComplianceCase).values({
+			id: caseId,
+			caseNumber: `CC-${caseId.replaceAll("-", "").slice(0, 12).toUpperCase()}`,
+			providerId: value.providerId,
+			domain: "verification",
+			sourceType: "ProviderCommercialAgreement",
+			sourceRef: id,
+			summary: "Revisar excepción de acuerdo comercial",
+			createdBy: value.actorUserId,
+		})
+		await tx.insert(CaseTask).values({
+			id: crypto.randomUUID(),
+			caseId,
+			taskKey: "commercial_agreement",
+			taskType: "commercial_agreement",
+			dueAt: new Date(Date.now() + 48 * 3600000),
+		})
+		await tx.insert(CaseActivityEvent).values({
+			id: crypto.randomUUID(),
+			caseId,
+			eventType: "information_received",
+			actorUserId: value.actorUserId,
+			summary: value.reason,
+			metadataJson: {
+				standardAgreementException: true,
+				previousAgreementId: previous?.id ?? null,
+			},
+		})
 		const [agreement] = await tx
 			.insert(ProviderCommercialAgreement)
 			.values({
@@ -454,19 +463,17 @@ export async function requestStandardCommercialAgreementReview(input: unknown) {
 				caseId,
 			})
 			.returning()
-		await tx
-			.insert(ProviderAuditLog)
-			.values({
-				id: crypto.randomUUID(),
-				providerId: value.providerId,
-				actorUserId: value.actorUserId,
-				action: "commercial_agreement.exception_requested",
-				entityType: "ProviderCommercialAgreement",
-				entityId: id,
-				riskLevel: "high",
-				beforeJson: { previousAgreementId: previous?.id ?? null },
-				afterJson: { caseId, version: agreement.version, accepted: false },
-			})
+		await tx.insert(ProviderAuditLog).values({
+			id: crypto.randomUUID(),
+			providerId: value.providerId,
+			actorUserId: value.actorUserId,
+			action: "commercial_agreement.exception_requested",
+			entityType: "ProviderCommercialAgreement",
+			entityId: id,
+			riskLevel: "high",
+			beforeJson: { previousAgreementId: previous?.id ?? null },
+			afterJson: { caseId, version: agreement.version, accepted: false },
+		})
 		return { agreement, reused: false }
 	})
 }

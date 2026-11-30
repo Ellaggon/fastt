@@ -335,9 +335,14 @@ export async function acceptCommercialAgreement(input: {
 	consent: boolean
 	/** Server-only proof flag; supplied only after the standard API verifies session MFA. */
 	standardAcceptanceMfaVerified?: boolean
+	/** Server-only proof from the authenticated provider endpoint, never from request payloads. */
+	providerSessionAuthenticated?: boolean
+	requireReviewedSigningAuthority?: boolean
 }) {
 	await assertAgreementRelease(input.providerId)
 	if (!input.consent) throw new AgreementError("consent_required", 422)
+	const authenticationConfirmed =
+		input.standardAcceptanceMfaVerified || input.providerSessionAuthenticated
 	return db.transaction(async (tx) => {
 		await lock(tx, input.providerId)
 		const [row] = await tx
@@ -352,20 +357,24 @@ export async function acceptCommercialAgreement(input: {
 		if (!row || row.termsHash !== input.termsHash) throw new AgreementError("proposal_obsolete")
 		if (row.authorizedSignerUserId !== input.userId)
 			throw new AgreementError("authorized_signer_required", 403)
+		if (
+			input.requireReviewedSigningAuthority &&
+			!(row.termsJson as OfferedTerms | null)?.signingAuthorizationId &&
+			!readStandardAgreementSource(row)
+		)
+			throw new AgreementError("authorized_signer_required", 403)
 		if (row.status === "accepted") return row
 		if (row.status !== "offered") throw new AgreementError("proposal_obsolete")
 		const signingAuthorizationId = (row.termsJson as OfferedTerms | null)?.signingAuthorizationId
 		if (signingAuthorizationId) {
 			if (!standardAgreementGenerationAvailable())
 				throw new AgreementError("commercial_agreements_disabled", 404)
-			if (!input.standardAcceptanceMfaVerified)
-				throw new AgreementError("reauthentication_required", 401)
+			if (!authenticationConfirmed) throw new AgreementError("reauthentication_required", 401)
 			const { verifySigningAuthorization } = await import("./CommercialAgreementSignerRepository")
 			await verifySigningAuthorization(tx, input.providerId, input.userId, signingAuthorizationId)
 		}
 		if (readStandardAgreementSource(row)) {
-			if (!input.standardAcceptanceMfaVerified)
-				throw new AgreementError("reauthentication_required", 401)
+			if (!authenticationConfirmed) throw new AgreementError("reauthentication_required", 401)
 			const { revalidateStandardCommercialAgreement } =
 				await import("./StandardCommercialAgreementRepository")
 			await revalidateStandardCommercialAgreement(tx, row)
@@ -426,7 +435,13 @@ export async function acceptCommercialAgreement(input: {
 			input.userId,
 			"accepted",
 			{ status: row.status },
-			{ termsHash: row.termsHash, version: row.version },
+			{
+				termsHash: row.termsHash,
+				version: row.version,
+				authenticationMethod: input.standardAcceptanceMfaVerified
+					? "session_mfa"
+					: "provider_session",
+			},
 			row.id
 		)
 		return updated

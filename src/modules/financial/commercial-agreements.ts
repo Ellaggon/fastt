@@ -8,6 +8,7 @@ export { agreementReadiness, type AgreementReadiness } from "./domain/agreement-
 export { agreementTemplateCatalogueSchema } from "./domain/commercial-agreement-template"
 export {
 	readStandardAgreementSource,
+	standardAgreementSourceSchema,
 	standardAgreementGenerationAvailable,
 } from "./domain/standard-agreement-snapshot"
 export {
@@ -25,11 +26,22 @@ export {
 export { readCommercialAgreementReadiness } from "./infrastructure/repositories/CommercialAgreementReadinessRepository"
 export {
 	readCaseSigningReview,
+	readSigningEvidence,
+	verifySigningAuthorization,
 	signingAuthorizationInputSchema,
 	recordSigningAuthorization,
 	revokeSigningAuthorizationInputSchema,
 	revokeSigningAuthorization,
 } from "./infrastructure/repositories/CommercialAgreementSignerRepository"
+export {
+	AGREEMENT_ACCESS_ROLE,
+	representativeAccessSchema,
+	createRepresentativeAccess,
+	confirmRepresentativeAccess,
+	hasRepresentativeAccess,
+	listRepresentativeAccounts,
+	revokeRepresentativeAccess,
+} from "./infrastructure/repositories/AgreementRepresentativeAccessRepository"
 export {
 	templateGovernanceInputSchema,
 	governAgreementTemplate,
@@ -45,3 +57,7 @@ export {
 	presentStandardCommercialAgreement,
 	requestStandardCommercialAgreementReview,
 } from "./infrastructure/repositories/StandardCommercialAgreementRepository"
+export {
+	readCommonAgreementTemplate,
+	type CommonAgreementPreview,
+} from "./infrastructure/repositories/CommonAgreementTemplateRepository"

@@ -1,6 +1,5 @@
 import type { APIRoute } from "astro"
 import { commercialAgreementAccess } from "@/modules/financial/commercial-agreement-preparation"
-import { requireRecentSessionAuthentication } from "@/lib/auth/internal-step-up"
 import { requireProviderSessionSurface } from "@/lib/auth/requireProvider"
 import { invalidateProvider, invalidateProviderGovernance } from "@/lib/cache/invalidation"
 import {
@@ -9,7 +8,6 @@ import {
 	acceptCommercialAgreement,
 	requestCommercialAgreement,
 	requestCommercialAgreementCorrection,
-	standardAgreementGenerationAvailable,
 } from "@/modules/financial/commercial-agreements"
 
 export const POST: APIRoute = async ({ request }) => {
@@ -37,15 +35,13 @@ export const POST: APIRoute = async ({ request }) => {
 				String(form.get("reason") ?? "")
 			)
 		else if (action === "accept") {
-			const standardMfa = standardAgreementGenerationAvailable()
-			if (standardMfa) await requireRecentSessionAuthentication({ request, user: session.user })
 			await acceptCommercialAgreement({
 				providerId,
 				userId: session.user.id,
 				agreementId: String(form.get("agreementId") ?? ""),
 				termsHash: String(form.get("termsHash") ?? ""),
 				consent: form.get("consent") === "on",
-				standardAcceptanceMfaVerified: standardMfa,
+				providerSessionAuthenticated: true,
 			})
 		} else return Response.json({ error: "invalid_action" }, { status: 422 })
 		await Promise.all([invalidateProvider(providerId), invalidateProviderGovernance(providerId)])

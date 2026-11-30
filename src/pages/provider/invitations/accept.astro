@@ -14,6 +14,8 @@ const result = String(Astro.url.searchParams.get("result") ?? "").trim()
 
 const user = await getUserFromRequest(Astro.request)
 const invitation = token ? await getProviderInvitationByToken(token).catch(() => null) : null
+if (invitation?.role === "agreement_signer")
+	return Astro.redirect(`/agreements?token=${encodeURIComponent(token)}`)
 
 const signInHref = token
 	? `/SignInPage?returnTo=${encodeURIComponent(`${routes.providerInvitationAccept()}?token=${encodeURIComponent(token)}`)}`

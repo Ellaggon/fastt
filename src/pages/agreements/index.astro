@@ -1,0 +1,303 @@
+---
+import CommonAgreementTemplate from "@/components/provider/CommonAgreementTemplate.astro"
+import ProviderStandardCommercialAgreement from "@/components/provider/ProviderStandardCommercialAgreement.astro"
+import Button from "@/components/ui/Button.astro"
+import Checkbox from "@/components/ui/Checkbox.astro"
+import Notice from "@/components/ui/Notice.astro"
+import Layout from "@/layouts/Layout.astro"
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
+import {
+	AGREEMENT_ACCESS_ROLE,
+	hasRepresentativeAccess,
+	readCommonAgreementTemplate,
+	readStandardAgreementSource,
+	standardAgreementGenerationAvailable,
+	verifySigningAuthorization,
+	type CommonAgreementPreview,
+} from "@/modules/financial/commercial-agreements"
+import {
+	and,
+	db,
+	eq,
+	gt,
+	isNull,
+	Provider,
+	ProviderCommercialLine,
+	ProviderInvitation,
+	ProviderUser,
+	sql,
+} from "@/shared/infrastructure/db/compat"
+import {
+	CommercialAgreementSignerAuthorization,
+	ProviderCommercialAgreement,
+} from "@/shared/infrastructure/db/schema/tables"
+import { ArrowRight } from "@lucide/astro"
+const user = await getUserFromRequest(Astro.request)
+if (!user)
+	return Astro.redirect(
+		`/SignInPage?returnTo=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`
+	)
+Astro.response.headers.set("Cache-Control", "no-store")
+Astro.response.headers.set("Referrer-Policy", "no-referrer")
+const enabled = process.env.FASTT_AGREEMENT_TEMPLATE_CATALOG_ENABLED === "true"
+const links = enabled
+	? await db
+			.select({ link: ProviderInvitation, providerName: Provider.legalName })
+			.from(ProviderInvitation)
+			.innerJoin(Provider, eq(Provider.id, ProviderInvitation.providerId))
+			.where(
+				and(
+					sql`lower(${ProviderInvitation.email}) = ${user.email.toLowerCase()}`,
+					eq(ProviderInvitation.role, AGREEMENT_ACCESS_ROLE),
+					gt(ProviderInvitation.expiresAt, new Date())
+				)
+			)
+	: []
+const accepted = []
+for (const item of links) {
+	if (
+		item.link.status === "accepted" &&
+		item.link.acceptedAt &&
+		(await db.transaction((tx) => hasRepresentativeAccess(tx, item.link.providerId, user.id)))
+	)
+		accepted.push(item)
+}
+const memberships = enabled
+	? await db
+			.select({ providerId: Provider.id, providerName: Provider.legalName })
+			.from(ProviderUser)
+			.innerJoin(Provider, eq(Provider.id, ProviderUser.providerId))
+			.innerJoin(ProviderCommercialLine, eq(ProviderCommercialLine.providerId, Provider.id))
+			.where(and(eq(ProviderUser.userId, user.id), eq(ProviderCommercialLine.line, "tour")))
+	: []
+const providers = [
+	...new Map(
+		[
+			...memberships,
+			...accepted.map(({ link, providerName }) => ({ providerId: link.providerId, providerName })),
+		].map((row) => [row.providerId, row])
+	).values(),
+]
+const agreements = []
+const commonTemplates = new Map<string, CommonAgreementPreview>()
+const generation = new Map<string, { authorizationId?: string; blocked?: string }>()
+for (const { providerId, providerName } of providers) {
+	commonTemplates.set(
+		providerId,
+		await readCommonAgreementTemplate(providerId).catch(() => ({ status: "read_failed" as const }))
+	)
+	const rows = await db
+		.select()
+		.from(ProviderCommercialAgreement)
+		.where(
+			and(
+				eq(ProviderCommercialAgreement.providerId, providerId),
+				eq(ProviderCommercialAgreement.authorizedSignerUserId, user.id)
+			)
+		)
+	for (const agreement of rows)
+		if (readStandardAgreementSource(agreement)) agreements.push({ agreement, providerName })
+	if (!rows.some((row) => readStandardAgreementSource(row))) {
+		const [authorization] = await db
+			.select()
+			.from(CommercialAgreementSignerAuthorization)
+			.where(
+				and(
+					eq(CommercialAgreementSignerAuthorization.providerId, providerId),
+					eq(CommercialAgreementSignerAuthorization.signerUserId, user.id),
+					isNull(CommercialAgreementSignerAuthorization.revokedAt),
+					gt(CommercialAgreementSignerAuthorization.validUntil, new Date())
+				)
+			)
+		let verified = false
+		if (authorization) {
+			try {
+				await db.transaction((tx) =>
+					verifySigningAuthorization(tx, providerId, user.id, authorization.id)
+				)
+				verified = true
+			} catch {
+				/* The command rechecks evidence; a failed preview never grants authority. */
+			}
+		}
+		generation.set(
+			providerId,
+			!standardAgreementGenerationAvailable()
+				? {
+						blocked:
+							"Fastt debe habilitar la preparación automática de propuestas en este entorno.",
+					}
+				: !verified
+					? {
+							blocked:
+								"Fastt debe acreditar las facultades de tu cuenta antes de preparar tu propuesta.",
+						}
+					: commonTemplates.get(providerId)?.status !== "selected"
+						? {
+								blocked:
+									"Fastt debe publicar condiciones comunes aplicables antes de preparar tu propuesta.",
+							}
+						: { authorizationId: authorization!.id }
+		)
+	}
+}
+---
+
+<Layout title="Mis acuerdos" bodyClass="bg-slate-950 text-slate-100">
+	<main class="agreements-page mx-auto min-h-screen max-w-6xl space-y-8 px-5 py-10 sm:px-8">
+		<header class="space-y-2">
+			<h1 class="text-2xl font-semibold text-slate-950">Mis acuerdos</h1><p
+				class="text-sm text-slate-600"
+			>
+				{user.email}
+			</p>
+		</header>
+		{
+			!enabled && (
+				<Notice variant="info" title="Acceso no disponible">
+					La gestión de acuerdos no está activada.
+				</Notice>
+			)
+		}
+		{
+			Astro.url.searchParams.has("token") &&
+				!links.some(({ link }) => link.token === Astro.url.searchParams.get("token")) && (
+					<Notice variant="warning" title="Confirma la cuenta destinataria">
+						Este enlace no está disponible para la sesión actual o ha vencido.
+					</Notice>
+				)
+		}
+		{
+			Astro.url.searchParams.get("notice") === "access_confirmed" && (
+				<Notice variant="success" title="Cuenta vinculada">
+					Acceso limitado a acuerdos confirmado. Las facultades para aceptar requieren su propia
+					revisión.
+				</Notice>
+			)
+		}
+		{
+			links
+				.filter(({ link }) => link.status === "pending")
+				.map(({ link, providerName }) => (
+					<section class="space-y-4 border-t border-slate-200 pt-6">
+						<h2 class="text-xl font-semibold text-slate-950">{providerName}</h2>
+						<p class="text-sm text-slate-600">
+							Vinculación pendiente · solo acuerdos, sin acceso operativo al negocio.
+						</p>
+						<form
+							method="post"
+							data-astro-reload
+							id={`confirm-${link.id}`}
+							action="/api/agreements/confirm"
+							data-standard-form="confirm-access"
+							class="space-y-4"
+						>
+							<input type="hidden" name="token" value={link.token ?? ""} />
+							<Checkbox
+								name="consent"
+								required
+								label="Confirmo la vinculación de mi cuenta para revisar acuerdos de este proveedor. Esto no acepta ningún contrato."
+							/>
+							<>
+								<Button type="submit">Confirmar mi cuenta</Button>
+								<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+							</>
+						</form>
+					</section>
+				))
+		}
+		{
+			providers.map(({ providerId, providerName }) => (
+				<section class="space-y-4" aria-label={providerName ?? "Proveedor"}>
+					<h2 class="text-xl font-semibold text-slate-950">{providerName}</h2>
+					<CommonAgreementTemplate preview={commonTemplates.get(providerId)!} />
+					{generation.has(providerId) &&
+						(generation.get(providerId)!.authorizationId ? (
+							<form
+								method="post"
+								data-astro-reload
+								id={`generate-${providerId}`}
+								action="/api/agreements/decision"
+								data-standard-form="generate"
+								class="space-y-3 border-t border-slate-200 pt-5"
+							>
+								<input type="hidden" name="action" value="generate" />
+								<input type="hidden" name="providerId" value={providerId} />
+								<input
+									type="hidden"
+									name="authorizationId"
+									value={generation.get(providerId)!.authorizationId}
+								/>
+								<p class="text-sm text-slate-600">
+									Tu propuesta conservará esta versión de las condiciones. Prepararla no registra
+									una aceptación.
+								</p>
+								<Button type="submit" variant="selection">
+									<ArrowRight size={16} />
+									Preparar mi propuesta
+								</Button>
+								<p role="status" data-standard-feedback class="text-sm text-slate-600" />
+							</form>
+						) : (
+							<p role="status" class="text-sm text-slate-600">
+								{generation.get(providerId)!.blocked}
+							</p>
+						))}
+				</section>
+			))
+		}
+		{
+			agreements.map(({ agreement, providerName }) => (
+				<section class="space-y-4 border-t border-slate-200 pt-6">
+					<>
+						<h2 class="text-xl font-semibold text-slate-950">{providerName}</h2>
+						<ProviderStandardCommercialAgreement
+							current={agreement}
+							userId={user.id}
+							canEdit={false}
+							canPresent={true}
+							canAccept={true}
+							collectionModel="property_collect"
+							commandAction="/api/agreements/decision"
+						/>
+					</>
+				</section>
+			))
+		}
+		{
+			enabled && !providers.length && !links.some(({ link }) => link.status === "pending") && (
+				<Notice variant="info" title="Sin acuerdos vinculados">
+					No hay accesos vigentes para esta cuenta.
+				</Notice>
+			)
+		}
+	</main>
+</Layout>
+<style>
+	/* Shared agreement components also live on light provider settings surfaces. */
+	.agreements-page :global(.text-slate-950),
+	.agreements-page :global(.text-slate-900),
+	.agreements-page :global(.text-slate-800) {
+		color: #f8fafc;
+	}
+	.agreements-page :global(.text-slate-700),
+	.agreements-page :global(.text-slate-600),
+	.agreements-page :global(.text-slate-500) {
+		color: #cbd5e1;
+	}
+	.agreements-page :global(.border-slate-200) {
+		border-color: #475569;
+	}
+	.agreements-page :global(.text-emerald-700) {
+		color: #6ee7b7;
+	}
+	.agreements-page :global(summary:focus-visible) {
+		outline: 2px solid #93c5fd;
+		outline-offset: 4px;
+	}
+</style>
+<script>
+	import { bindStandardAgreementForms } from "@/lib/commercial-policy/standard-agreement-forms"
+	bindStandardAgreementForms()
+	document.addEventListener("astro:page-load", bindStandardAgreementForms)
+</script>
