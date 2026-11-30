@@ -5,6 +5,7 @@ const doc = {
 	id: "document-a",
 	providerId: "provider-a",
 	status: "rejected",
+	typeLabel: "Existencia de la entidad titular",
 	fileUrl: "private-storage-key",
 	reviewNotes: "Reemplaza el archivo ilegible",
 }
@@ -22,6 +23,9 @@ it("opens rejected documents through protected access without exposing storage k
 	expect(html).toContain("/admin/cases/case-a")
 	expect(html).toContain(doc.reviewNotes)
 	expect(html).not.toContain(doc.fileUrl)
+	expect(html.indexOf("Ver expediente")).toBeLessThan(html.indexOf("data-document-open="))
+	expect(html).toContain("pestaña nueva")
+	expect(html).toContain('type="button"')
 })
 it("does not offer file access without sensitive reveal permission", async () => {
 	const html = await render(false)
