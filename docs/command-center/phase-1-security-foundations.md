@@ -3,7 +3,7 @@
 Status: active
 Document type: canonical
 Owner: Platform / Security
-Last verified: 2026-10-01
+Last verified: 2026-11-30
 Scope: permisos internos, auditoría, MFA y transición IAM
 Source of truth: código y migraciones enlazados; estado de despliegue requiere evidencia
 Review trigger: cambio de contrato, controles o procedimiento; revisar evidencia del entorno antes de ejecutar
@@ -173,17 +173,26 @@ No se elimina historia. El cierre de duplicados conserva los registros y deja un
 
 ## 7. Gate de Fase 1
 
-| Criterio                                | Estado                                                   |
-| --------------------------------------- | -------------------------------------------------------- |
-| revisor fiscal no puede decidir payout  | cubierto por roles, permisos y pruebas                   |
-| auditor no puede mutar                  | cubierto por permisos y pruebas                          |
-| maker no puede aprobar su propia acción | helper implementado; integración total queda para Fase 2 |
-| una sola asignación abierta             | índice parcial y deduplicación en migración              |
-| auditoría de decisión nueva             | implementada en verificación; adopción gradual pendiente |
-| acceso sensible auditado                | implementado en preview de documentos                    |
+| Criterio                                | Estado                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| revisor fiscal no puede decidir payout  | cubierto por roles, permisos y pruebas                                       |
+| auditor no puede mutar                  | cubierto por permisos y pruebas                                              |
+| maker no puede aprobar su propia acción | helper implementado; integración total queda para Fase 2                     |
+| una sola asignación abierta             | índice parcial y deduplicación en migración                                  |
+| auditoría de decisión nueva             | implementada en verificación; adopción gradual pendiente                     |
+| acceso sensible auditado                | implementado en preview de documentos                                        |
 | MFA/reauth verificable                  | ceremonia TOTP de Supabase implementada y guard aplicado al preview sensible |
 
 ## 8. Gaps residuales y siguiente trabajo
+
+La pantalla MFA ofrece «Perdí mi autenticador» y seguimiento en `/auth/mfa/recovery`.
+Reutiliza Soporte para cuentas autenticadas vinculadas a un proveedor o nominadas para acuerdos,
+sin exigir el factor perdido para solicitar ayuda. La cuenta sólo consulta y responde sus propias
+solicitudes. El aviso por correo no acredita identidad; un envío al log no cuenta como entrega.
+Enviar, responder o cerrar el ticket nunca elimina factores, eleva sesiones ni acepta acuerdos.
+El restablecimiento requiere revisión de seguridad independiente y operación autorizada; esta
+interfaz de solicitud no certifica ni automatiza ese procedimiento. No pedir contraseñas, secretos
+TOTP ni códigos temporales por mensajes. Código: `src/lib/auth/mfaRecovery.ts` y rutas MFA.
 
 1. **Despliegue de aplicación:** la base ya está actualizada, pero las rutas MFA y el guard entran en vigor cuando este código se despliegue en el entorno que sirve FASTT. Deben definirse allí `FASTT_INTERNAL_AUTH_ALLOWLIST_FALLBACK=false` tras la prueba de acceso de la cuenta operativa.
 2. **Configuración del proyecto Supabase:** confirmar en Authentication → Multi-factor authentication que challenge y verification no estén deshabilitados. TOTP no requiere secreto de proveedor adicional.
