@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { collectDbTableImportMap, collectDbWriteTargets } from "./_guardrail-ast"
+import { commercialAgreementWriteBoundaries } from "./financial-commercial-agreement-boundaries"
 import { financialSourceFiles, read } from "./financial-stage2-guardrail-utils"
 
 const stage3Domains = [
@@ -12,8 +13,6 @@ const reconciliationBuilder =
 	"src/modules/financial/application/use-cases/build-financial-reconciliation-match.ts"
 const reconciliationRoute = "src/pages/api/internal/financial/reconciliation.ts"
 const reconciliationQueueRoute = "src/pages/api/internal/financial/reconciliation-queue.ts"
-const commercialAgreementRepository =
-	"src/modules/financial/infrastructure/repositories/CommercialAgreementRepository.ts"
 
 describe("Guardrail: financial Stage 3 foundation stays evidence-based", () => {
 	it("defines real Stage 3 models without reusing legacy finance tables", () => {
@@ -111,7 +110,7 @@ describe("Guardrail: financial Stage 3 foundation stays evidence-based", () => {
 		])
 		const violations = financialSourceFiles.flatMap((file) => {
 			if (!file.startsWith("src/modules/financial/")) return []
-			if (file === commercialAgreementRepository) return []
+			if (commercialAgreementWriteBoundaries.has(file)) return []
 			const dbImports = collectDbTableImportMap(file)
 			return collectDbWriteTargets(file).flatMap((write) => {
 				const target = dbImports.get(write.target) ?? write.target
@@ -121,20 +120,14 @@ describe("Guardrail: financial Stage 3 foundation stays evidence-based", () => {
 		expect(violations).toEqual([])
 	})
 
-	it("keeps commercial agreement transactions scoped to agreement and casework records", () => {
-		const allowed = new Set([
-			"CaseActivityEvent",
-			"CaseTask",
-			"ComplianceCase",
-			"ProviderAuditLog",
-			"ProviderCommercialAgreement",
-		])
-		const dbImports = collectDbTableImportMap(commercialAgreementRepository)
-		const writes = collectDbWriteTargets(commercialAgreementRepository).map(
-			(write) => dbImports.get(write.target) ?? write.target
-		)
-		const targets = [...new Set(writes)].sort()
-		expect(targets).toEqual([...allowed].sort())
+	it("keeps each commercial agreement writer within its exact table allowlist", () => {
+		for (const [file, allowed] of commercialAgreementWriteBoundaries) {
+			const dbImports = collectDbTableImportMap(file)
+			const writes = collectDbWriteTargets(file).map(
+				(write) => dbImports.get(write.target) ?? write.target
+			)
+			expect([...new Set(writes)].sort(), file).toEqual([...allowed].sort())
+		}
 	})
 
 	it("documents Stage 3 domain semantics explicitly", () => {

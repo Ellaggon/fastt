@@ -55,7 +55,11 @@ const decisionHref = (href: string) => {
 		target.searchParams.set("variantId", selection.variantId)
 		target.searchParams.set("ratePlanId", selection.ratePlanId)
 	}
-	if (target.pathname === "/provider/settings/payments" || target.pathname.startsWith("/product/"))
+	if (
+		target.searchParams.has("returnTo") ||
+		target.pathname === "/provider/settings/payments" ||
+		target.pathname.startsWith("/product/")
+	)
 		target.searchParams.set("returnTo", reviewHref)
 	return target.pathname + target.search + target.hash
 }
