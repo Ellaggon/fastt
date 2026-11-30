@@ -9,7 +9,6 @@ import {
 	presentStandardCommercialAgreement,
 	requestStandardCommercialAgreementReview,
 } from "@/modules/financial/commercial-agreements"
-import { requireRecentSessionAuthentication } from "@/lib/auth/internal-step-up"
 import { invalidateProvider, invalidateProviderGovernance } from "@/lib/cache/invalidation"
 
 const preparationSchema = z.strictObject({
@@ -44,9 +43,12 @@ export const POST: APIRoute = async ({ request }) => {
 		)
 			return Response.json({ error: "invalid_origin" }, { status: 403 })
 		const session = await requireProviderSessionSurface(request)
-		if (!session.provider.permissions?.canEditProfile)
+		const raw = await request.json()
+		// Acceptance is authorized by the exact reviewed signer in the repository,
+		// not by permission to edit the business profile.
+		if (!session.provider.permissions?.canEditProfile && raw?.action !== "accept")
 			return Response.json({ error: "forbidden" }, { status: 403 })
-		const input = inputSchema.parse(await request.json())
+		const input = inputSchema.parse(raw)
 		if ("action" in input) {
 			if (input.action === "review") {
 				const result = await requestStandardCommercialAgreementReview({
@@ -70,8 +72,6 @@ export const POST: APIRoute = async ({ request }) => {
 					{ headers: { "Cache-Control": "no-store" } }
 				)
 			}
-			if (input.action === "accept")
-				await requireRecentSessionAuthentication({ request, user: session.user })
 			const agreement =
 				input.action === "offer"
 					? await presentStandardCommercialAgreement({
@@ -83,7 +83,8 @@ export const POST: APIRoute = async ({ request }) => {
 							...input,
 							providerId: session.provider.providerId,
 							userId: session.user.id,
-							standardAcceptanceMfaVerified: true,
+							providerSessionAuthenticated: true,
+							requireReviewedSigningAuthority: true,
 						})
 			await Promise.all([
 				invalidateProvider(session.provider.providerId),

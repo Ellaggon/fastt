@@ -91,6 +91,14 @@ const links = [
 								>
 									Mis viajes
 								</a>
+								{process.env.FASTT_AGREEMENT_TEMPLATE_CATALOG_ENABLED === "true" && (
+									<a
+										href="/agreements"
+										class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
+									>
+										Mis acuerdos
+									</a>
+								)}
 								<a
 									href="/api/auth/logout"
 									class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"

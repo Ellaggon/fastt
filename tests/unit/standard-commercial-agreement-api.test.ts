@@ -77,7 +77,9 @@ beforeEach(() => {
 	mocks.requestReview.mockResolvedValue({ agreement: { id: "review-test", status: "requested" } })
 })
 it("requests exception review without offering or accepting an agreement", async () => {
-	const response = await prepare(request({ action: "review", reason: "Synthetic authority needs review" }))
+	const response = await prepare(
+		request({ action: "review", reason: "Synthetic authority needs review" })
+	)
 	expect(response.status).toBe(200)
 	expect(mocks.requestReview).toHaveBeenCalledWith({
 		agreementId: undefined,
@@ -151,18 +153,13 @@ it("revokes only with scoped review permission and MFA", async () => {
 	expect(mocks.revoke).not.toHaveBeenCalled()
 })
 
-it("requires session MFA and explicit consent before accepting the exact version", async () => {
+it("requires an authenticated provider and explicit consent, without mandatory provider MFA", async () => {
 	const input = {
 		action: "accept",
 		agreementId: "prepared-test",
 		termsHash: "a".repeat(64),
 		consent: true,
 	}
-	mocks.mfa.mockRejectedValueOnce(
-		new Response(JSON.stringify({ error: "reauthentication_required" }), { status: 401 })
-	)
-	expect((await prepare(request(input))).status).toBe(401)
-	expect(mocks.accept).not.toHaveBeenCalled()
 	expect((await prepare(request({ ...input, consent: false }))).status).toBe(422)
 	expect((await prepare(request({ ...input, standardAcceptanceMfaVerified: true }))).status).toBe(
 		422
@@ -174,7 +171,57 @@ it("requires session MFA and explicit consent before accepting the exact version
 			userId: "session-user",
 			termsHash: input.termsHash,
 			consent: true,
-			standardAcceptanceMfaVerified: true,
+			providerSessionAuthenticated: true,
 		})
 	)
+	expect(mocks.mfa).not.toHaveBeenCalled()
+})
+
+it("lets a named signer reach authority validation without profile-edit permissions", async () => {
+	mocks.provider.mockResolvedValue({
+		user: { id: "session-signer" },
+		provider: { providerId: "session-provider", permissions: { canEditProfile: false } },
+	})
+	const input = {
+		action: "accept",
+		agreementId: "prepared-test",
+		termsHash: "a".repeat(64),
+		consent: true,
+	}
+	expect((await prepare(request(input))).status).toBe(200)
+	expect(mocks.mfa).not.toHaveBeenCalled()
+	expect(mocks.accept).toHaveBeenCalledWith(
+		expect.objectContaining({
+			userId: "session-signer",
+			requireReviewedSigningAuthority: true,
+		})
+	)
+	expect(
+		(
+			await prepare(
+				request({ action: "offer", agreementId: "prepared-test", termsHash: "a".repeat(64) })
+			)
+		).status
+	).toBe(403)
+	expect(
+		(await prepare(request({ signerUserId: "session-signer", authorizationId: "a" }))).status
+	).toBe(403)
+	expect(mocks.generate).not.toHaveBeenCalled()
+	expect(mocks.offer).not.toHaveBeenCalled()
+})
+
+it("does not bypass a missing authenticated session for a signer", async () => {
+	mocks.provider.mockResolvedValue({
+		user: { id: "session-signer" },
+		provider: { providerId: "session-provider", permissions: {} },
+	})
+	const input = {
+		action: "accept",
+		agreementId: "prepared-test",
+		termsHash: "a".repeat(64),
+		consent: true,
+	}
+	mocks.provider.mockRejectedValueOnce(new Response(null, { status: 401 }))
+	expect((await prepare(request(input))).status).toBe(401)
+	expect(mocks.accept).not.toHaveBeenCalled()
 })

@@ -1,4 +1,5 @@
 ---
+import CommonAgreementTemplate from "@/components/provider/CommonAgreementTemplate.astro"
 import ProviderCommercialContractCard from "@/components/provider/ProviderCommercialContractCard.astro"
 import ProviderTourCommercialAgreement from "@/components/provider/ProviderTourCommercialAgreement.astro"
 import Button from "@/components/ui/Button.astro"
@@ -18,19 +19,10 @@ import {
 	commercialAgreementStatus,
 	listCommercialAgreements,
 	readCommercialAgreementReadiness,
+	readCommonAgreementTemplate,
 	standardAgreementGenerationAvailable,
 } from "@/modules/financial/commercial-agreements"
-import {
-	and,
-	db,
-	eq,
-	gt,
-	isNull,
-	Product,
-	Provider,
-	ProviderUser,
-	User,
-} from "@/shared/infrastructure/db/compat"
+import { and, db, eq, gt, isNull, Product, Provider, User } from "@/shared/infrastructure/db/compat"
 import { CommercialAgreementSignerAuthorization } from "@/shared/infrastructure/db/schema/tables"
 import { ArrowLeft } from "@lucide/astro"
 
@@ -81,10 +73,6 @@ const authorities = standardFlow
 			})
 			.from(CommercialAgreementSignerAuthorization)
 			.innerJoin(User, eq(User.id, CommercialAgreementSignerAuthorization.signerUserId))
-			.innerJoin(
-				ProviderUser,
-				and(eq(ProviderUser.userId, User.id), eq(ProviderUser.providerId, providerId))
-			)
 			.where(
 				and(
 					eq(CommercialAgreementSignerAuthorization.providerId, providerId),
@@ -145,6 +133,12 @@ const model = showTourAgreement
 			productIds: scope.productFilter,
 			returnTo: returnTo ?? undefined,
 		})
+const commonTemplate =
+	showTourAgreement && agreementEnabled
+		? await readCommonAgreementTemplate(providerId).catch(() => ({
+				status: "read_failed" as const,
+			}))
+		: null
 ---
 
 <ProviderSettingsLayout
@@ -154,6 +148,7 @@ const model = showTourAgreement
 		? "Condiciones de tu negocio con Fastt para vender experiencias."
 		: "Configura el cobro y revisa las condiciones acordadas con Fastt."}
 >
+	{commonTemplate && <CommonAgreementTemplate preview={commonTemplate} />}
 	{
 		lines.length > 1 && (
 			<nav aria-label="Línea del acuerdo comercial" class="flex flex-wrap gap-2">

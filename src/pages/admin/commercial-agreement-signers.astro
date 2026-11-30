@@ -1,4 +1,5 @@
 ---
+import AgreementRepresentativeAccess from "@/components/admin/AgreementRepresentativeAccess.astro"
 import CommercialAgreementTabs from "@/components/admin/CommercialAgreementTabs.astro"
 import Button from "@/components/ui/Button.astro"
 import Card from "@/components/ui/Card.astro"
@@ -13,6 +14,10 @@ import {
 	requireInternalPermission,
 } from "@/lib/auth/internal-authorization"
 import {
+	AGREEMENT_ACCESS_ROLE,
+	listRepresentativeAccounts,
+} from "@/modules/financial/commercial-agreements"
+import {
 	and,
 	db,
 	DocumentDefinition,
@@ -21,10 +26,14 @@ import {
 	inArray,
 	Provider,
 	ProviderDocument,
+	ProviderInvitation,
 	ProviderUser,
 	User,
 } from "@/shared/infrastructure/db/compat"
-import { CommercialAgreementSignerAuthorization } from "@/shared/infrastructure/db/schema/tables"
+import {
+	CommercialAgreementSignerAuthorization,
+	ProviderCommercialAgreement,
+} from "@/shared/infrastructure/db/schema/tables"
 import { ArrowUpRight, ShieldOff, UserCheck } from "@lucide/astro"
 const providerId = Astro.url.searchParams.get("providerId") ?? ""
 let principal
@@ -43,6 +52,25 @@ const canReview = principalHasPermission(principal, "provider.verification.revie
 	type: "provider",
 	id: providerId,
 })
+const canTransition = principalHasPermission(principal, "commercial_policy.finance.approve", {
+	type: "provider",
+	id: providerId,
+})
+const legacyRequests =
+	enabled && providerId
+		? (
+				await db
+					.select()
+					.from(ProviderCommercialAgreement)
+					.where(
+						and(
+							eq(ProviderCommercialAgreement.providerId, providerId),
+							eq(ProviderCommercialAgreement.line, "tour"),
+							eq(ProviderCommercialAgreement.status, "requested")
+						)
+					)
+			).filter((row) => !row.termsJson && !row.termsHash && !row.offeredAt && !row.acceptedAt)
+		: []
 const providers = enabled
 	? (
 			await db.select({ id: Provider.id, name: Provider.legalName }).from(Provider).limit(200)
@@ -82,6 +110,28 @@ const documents =
 					)
 				)
 		: []
+const eligibleMembers = members.filter((member) => member.id !== principal.user.id)
+if (enabled && providerId) {
+	for (const person of await listRepresentativeAccounts(providerId)) {
+		if (
+			person.id !== principal.user.id &&
+			!eligibleMembers.some((member) => member.id === person.id)
+		)
+			eligibleMembers.push(person)
+	}
+}
+const accessLinks =
+	enabled && providerId && canReview
+		? await db
+				.select()
+				.from(ProviderInvitation)
+				.where(
+					and(
+						eq(ProviderInvitation.providerId, providerId),
+						eq(ProviderInvitation.role, AGREEMENT_ACCESS_ROLE)
+					)
+				)
+		: []
 const authorizations =
 	enabled && providerId
 		? await db
@@ -109,11 +159,51 @@ const authorizationStatus = (authorization: (typeof authorizations)[number]) =>
 			</p>
 		</header>
 		{
+			legacyRequests.map((row) => (
+				<section
+					class="space-y-3 border-t border-slate-700 pt-5"
+					aria-label="Transición de solicitud anterior"
+				>
+					<h2 class="text-lg font-semibold">Solicitud anterior sin condiciones</h2>
+					<p class="text-sm text-slate-300">
+						Esta solicitud manual bloquea el autoservicio. Puedes cerrarla conservando el historial;
+						el representante preparará después su propuesta desde las condiciones comunes.
+					</p>
+					{canTransition && (
+						<form
+							method="post"
+							action="/api/admin/commercial-agreements"
+							data-agreement-form
+							class="space-y-3"
+						>
+							<input type="hidden" name="providerId" value={providerId} />
+							<input type="hidden" name="agreementId" value={row.id} />
+							<input type="hidden" name="action" value="close_legacy_request" />
+							<Checkbox
+								name="confirmTransition"
+								value="true"
+								required
+								label="Confirmo cerrar solo esta solicitud antigua sin aceptar ni crear un acuerdo."
+							/>
+							<Button type="submit" variant="onDark">
+								Cerrar solicitud anterior
+							</Button>
+							<p role="status" data-agreement-feedback class="text-sm text-slate-300" />
+						</form>
+					)}
+				</section>
+			))
+		}
+		{
 			notice && (
 				<Notice variant="success" title="Cambio guardado">
 					{notice === "revoked"
 						? "Autorización revocada. El historial se conserva."
-						: "Vínculo del firmante registrado. No se aceptó ningún acuerdo."}
+						: notice === "access_requested"
+							? "Vinculación preparada. La cuenta destinataria debe confirmarla; no se concedieron facultades ni acceso operativo."
+							: notice === "access_revoked"
+								? "Acceso exclusivo a acuerdos revocado. El historial se conserva."
+								: "Vínculo del firmante registrado. No se aceptó ningún acuerdo."}
 				</Notice>
 			)
 		}
@@ -160,7 +250,16 @@ const authorizationStatus = (authorization: (typeof authorizations)[number]) =>
 									Ver respaldos
 								</Button>
 							</div>
-							{documents.length ? (
+							{canReview && (
+								<AgreementRepresentativeAccess providerId={providerId} links={accessLinks} />
+							)}
+							{!eligibleMembers.length ? (
+								<Notice variant="warning" title="Falta una persona firmante vinculada">
+									La cuenta revisora no puede acreditar sus propias facultades. El respaldo puede
+									estar verificado, pero falta otra cuenta vinculada al proveedor para registrar el
+									firmante. No se ha concedido representación ni aceptado un acuerdo.
+								</Notice>
+							) : documents.length ? (
 								<Card>
 									<form
 										id="signer-authorization"
@@ -177,7 +276,7 @@ const authorizationStatus = (authorization: (typeof authorizations)[number]) =>
 											>
 												<Select id="signer-user" name="signerUserId" required disabled={!canReview}>
 													<option value="">Selecciona una persona</option>
-													{members.map((member) => (
+													{eligibleMembers.map((member) => (
 														<option value={member.id}>{member.label}</option>
 													))}
 												</Select>
@@ -249,7 +348,9 @@ const authorizationStatus = (authorization: (typeof authorizations)[number]) =>
 											<div>
 												<p class="font-semibold">
 													{members.find((m) => m.id === authorization.signerUserId)?.label ??
-														"Cuenta sin membresía vigente"}
+														eligibleMembers.find((m) => m.id === authorization.signerUserId)
+															?.label ??
+														"Cuenta sin acceso vigente"}
 												</p>
 												<p class="mt-1 text-sm text-slate-400">
 													{authorization.kind === "entity_representative"
@@ -313,7 +414,10 @@ const authorizationStatus = (authorization: (typeof authorizations)[number]) =>
 	</div></InternalAdminLayout
 >
 <script>
+	import { bindAgreementForms } from "@/lib/commercial-policy/agreement-forms"
 	import { bindStandardAgreementForms } from "@/lib/commercial-policy/standard-agreement-forms"
+	bindAgreementForms()
+	document.addEventListener("astro:page-load", bindAgreementForms)
 	bindStandardAgreementForms()
 	document.addEventListener("astro:page-load", bindStandardAgreementForms)
 </script>

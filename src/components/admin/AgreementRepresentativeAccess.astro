@@ -1,0 +1,139 @@
+---
+import Button from "@/components/ui/Button.astro"
+import Checkbox from "@/components/ui/Checkbox.astro"
+import Input from "@/components/ui/Input.astro"
+import { Copy, UserRoundPlus } from "@lucide/astro"
+const { providerId, links = [] } = Astro.props as {
+	providerId: string
+	links: { id: string; email: string; token: string | null; status: string; expiresAt: Date }[]
+}
+---
+
+<section
+	class="space-y-4 border-t border-slate-700 pt-5"
+	aria-labelledby="representative-access-title"
+>
+	<h2 id="representative-access-title" class="text-lg font-semibold">Cuenta del representante</h2>
+	<p class="text-sm text-slate-400">
+		Acceso exclusivo a acuerdos. No incorpora personal al equipo ni acredita facultades de firma.
+	</p>
+	<form
+		id="representative-access"
+		action="/api/admin/agreement-representative-access"
+		data-standard-form="representative-access"
+		class="space-y-4"
+	>
+		<input type="hidden" name="providerId" value={providerId} />
+		<label class="block space-y-2 text-sm font-medium"
+			><span>Correo de la cuenta representante</span><Input
+				name="email"
+				type="email"
+				required
+				autocomplete="off"
+			/></label
+		>
+		<Checkbox
+			name="confirmed"
+			required
+			label="Confirmo el proveedor y la cuenta destinataria de este acceso limitado."
+		/>
+		<Button type="submit" variant="secondary"
+			><UserRoundPlus size={16} />Preparar vinculación de cuenta</Button
+		>
+		<p role="status" data-standard-feedback class="text-sm text-slate-400"></p>
+	</form>
+	<ul class="divide-y divide-slate-700">
+		{
+			links.map((link) => (
+				<li class="flex flex-wrap items-center justify-between gap-3 py-3">
+					<div>
+						<>
+							<p class="text-sm font-medium">{link.email}</p>
+							<p class="text-sm text-slate-400">
+								{link.expiresAt <= new Date()
+									? "Vínculo vencido"
+									: link.status === "accepted"
+										? "Cuenta confirmada · revisión de facultades independiente"
+										: link.status === "pending"
+											? "Pendiente de confirmación de la cuenta"
+											: "Acceso cancelado"}
+							</p>
+							<p class="text-xs text-slate-400">
+								Vence el{" "}
+								{new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" }).format(link.expiresAt)}
+							</p>
+						</>
+					</div>
+					{link.status === "pending" && link.token && link.expiresAt > new Date() && (
+						<div class="flex min-w-0 flex-wrap items-center gap-2">
+							<Input
+								readonly
+								aria-label={`Enlace de confirmación para ${link.email}`}
+								value={
+									new URL(
+										`/agreements/confirm?token=${encodeURIComponent(link.token)}`,
+										Astro.url.origin
+									).href
+								}
+							/>
+							<Button
+								type="button"
+								data-copy-representative
+								title="Copiar enlace de confirmación"
+								variant="secondary"
+								size="sm"
+							>
+								<Copy size={16} />
+								Copiar enlace
+							</Button>
+							<span role="status" data-copy-feedback class="text-sm text-slate-400" />
+						</div>
+					)}
+					{["pending", "accepted"].includes(link.status) && (
+						<form
+							id={`revoke-access-${link.id}`}
+							action="/api/admin/agreement-representative-access"
+							data-standard-form="revoke-access"
+							data-method="DELETE"
+							class="space-y-2"
+						>
+							<input type="hidden" name="providerId" value={providerId} />
+							<input type="hidden" name="linkId" value={link.id} />
+							<Checkbox
+								name="confirmed"
+								required
+								label="Confirmo retirar este acceso a acuerdos."
+							/>
+							<Button type="submit" variant="secondary" size="sm">
+								Retirar acceso
+							</Button>
+							<p role="status" data-standard-feedback class="text-sm text-slate-400" />
+						</form>
+					)}
+				</li>
+			))
+		}
+	</ul>
+</section>
+<script>
+	function bindRepresentativeLinks() {
+		document.querySelectorAll<HTMLButtonElement>("[data-copy-representative]").forEach((button) => {
+			if (button.dataset.bound) return
+			button.dataset.bound = "true"
+			button.addEventListener("click", async () => {
+				const input = button.parentElement?.querySelector("input")
+				const feedback = button.parentElement?.querySelector("[data-copy-feedback]")
+				if (!input || !feedback) return
+				try {
+					await navigator.clipboard.writeText(input.value)
+					feedback.textContent = "Enlace copiado."
+				} catch {
+					input.select()
+					feedback.textContent = "Seleccionado para copiar."
+				}
+			})
+		})
+	}
+	bindRepresentativeLinks()
+	document.addEventListener("astro:page-load", bindRepresentativeLinks)
+</script>

@@ -103,7 +103,7 @@ export const POST: APIRoute = async ({ request }) => {
 				)
 				.then(first)
 
-			if (!existing?.id) {
+			if (!existing?.id || existing.role === "agreement_signer") {
 				return shouldReturnHtmlRedirect(request)
 					? redirectToTeamError(request, "not_found")
 					: json({ error: "not_found" }, 404)
@@ -164,7 +164,7 @@ export const POST: APIRoute = async ({ request }) => {
 				)
 				.then(first)
 
-			if (!existing?.id) {
+			if (!existing?.id || existing.role === "agreement_signer") {
 				return shouldReturnHtmlRedirect(request)
 					? redirectToTeamError(request, "not_found")
 					: json({ error: "not_found" }, 404)
@@ -251,7 +251,8 @@ export const POST: APIRoute = async ({ request }) => {
 				and(
 					eq(ProviderInvitation.providerId, providerId),
 					sql`lower(${ProviderInvitation.email}) = ${parsed.email}`,
-					eq(ProviderInvitation.status, "pending")
+					eq(ProviderInvitation.status, "pending"),
+					sql`${ProviderInvitation.role} <> 'agreement_signer'`
 				)
 			)
 			.then(first)

@@ -16,6 +16,9 @@ const {
 	authorities = [],
 	userId,
 	canEdit,
+	canAccept = true,
+	canPresent = canEdit,
+	commandAction = "/api/provider/settings/standard-commercial-agreement",
 	collectionModel,
 	canPrepare = false,
 	validity,
@@ -24,6 +27,9 @@ const {
 	authorities?: Authority[]
 	userId: string
 	canEdit: boolean
+	canAccept?: boolean
+	canPresent?: boolean
+	commandAction?: string
 	collectionModel: string
 	canPrepare?: boolean
 	validity?: string
@@ -124,7 +130,7 @@ const notice = Astro.url.searchParams.get("notice")
 				) : current?.status === "requested" ? (
 					<form
 						id="standard-offer"
-						action="/api/provider/settings/standard-commercial-agreement"
+						action={commandAction}
 						data-standard-form="offer"
 						class="space-y-3"
 					>
@@ -132,7 +138,7 @@ const notice = Astro.url.searchParams.get("notice")
 							<input type="hidden" name="action" value="offer" />
 							<input type="hidden" name="agreementId" value={current.id} />
 							<input type="hidden" name="termsHash" value={current.termsHash!} />
-							<Button type="submit" variant="selection" disabled={!canEdit}>
+							<Button type="submit" variant="selection" disabled={!canPresent}>
 								<ArrowRight size={16} />
 								Revisar propuesta vigente
 							</Button>
@@ -143,7 +149,7 @@ const notice = Astro.url.searchParams.get("notice")
 					current.authorizedSignerUserId === userId ? (
 						<form
 							id="standard-acceptance"
-							action="/api/provider/settings/standard-commercial-agreement"
+							action={commandAction}
 							data-standard-form="accept"
 							class="space-y-4"
 						>
@@ -155,9 +161,9 @@ const notice = Astro.url.searchParams.get("notice")
 									name="consent"
 									required
 									label={`He leído y acepto expresamente la versión ${current.version} del acuerdo comercial.`}
-									disabled={!canEdit}
+									disabled={!canAccept}
 								/>
-								<Button type="submit" variant="selection" disabled={!canEdit}>
+								<Button type="submit" variant="selection" disabled={!canAccept}>
 									<FileCheck size={16} />
 									Aceptar esta versión
 								</Button>
@@ -176,7 +182,7 @@ const notice = Astro.url.searchParams.get("notice")
 				) : authorities.length ? (
 					<form
 						id="standard-generation"
-						action="/api/provider/settings/standard-commercial-agreement"
+						action={commandAction}
 						data-standard-form="generate"
 						class="space-y-4"
 					>
@@ -227,7 +233,7 @@ const notice = Astro.url.searchParams.get("notice")
 							</summary>
 							<form
 								id="standard-review"
-								action="/api/provider/settings/standard-commercial-agreement"
+								action={commandAction}
 								data-standard-form="review"
 								class="mt-4 space-y-3"
 							>

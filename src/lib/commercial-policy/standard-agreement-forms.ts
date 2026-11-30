@@ -1,4 +1,7 @@
 const messages: Record<string, string> = {
+	representative_account_required: "La cuenta destinataria debe estar registrada en Fastt.",
+	representative_access_unavailable: "El acceso no está disponible para esta cuenta o ha vencido.",
+	invalid_representative_access: "Revisa el correo y la confirmación del acceso limitado.",
 	template_revision_conflict: "La versión cambió. Actualiza la página antes de guardar.",
 	template_version_conflict: "Ya existe una versión posterior. Vuelve al catálogo.",
 	template_approvals_required: "Faltan aprobaciones de esta revisión exacta.",

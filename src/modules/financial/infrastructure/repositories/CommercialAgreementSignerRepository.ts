@@ -17,6 +17,10 @@ import {
 import { CommercialAgreementSignerAuthorization } from "@/shared/infrastructure/db/schema/tables"
 import { commercialSnapshotHash } from "../../domain/standard-agreement-snapshot"
 import {
+	hasRepresentativeAccess,
+	listRepresentativeAccounts,
+} from "./AgreementRepresentativeAccessRepository"
+import {
 	requireAgreementTemplateCatalogue,
 	AgreementTemplateError,
 } from "./CommercialAgreementTemplateRepository"
@@ -43,6 +47,9 @@ export async function readCaseSigningReview(
 			.from(ProviderUser)
 			.innerJoin(User, eq(User.id, ProviderUser.userId))
 			.where(eq(ProviderUser.providerId, providerId))
+		const representatives = await listRepresentativeAccounts(providerId)
+		for (const person of representatives)
+			if (!members.some((member) => member.id === person.id)) members.push(person)
 		const authorizations = await tx
 			.select()
 			.from(CommercialAgreementSignerAuthorization)
@@ -156,7 +163,8 @@ export async function recordSigningAuthorization(input: unknown, reviewerUserId:
 					eq(ProviderUser.userId, value.signerUserId)
 				)
 			)
-		if (!member) throw new AgreementTemplateError("signer_not_member", 422)
+		if (!member && !(await hasRepresentativeAccess(tx, value.providerId, value.signerUserId)))
+			throw new AgreementTemplateError("signer_not_member", 422)
 		const evidence = await readSigningEvidence(tx, value.providerId, value.documentId)
 		const validUntil = new Date(value.validUntil)
 		if (
@@ -237,7 +245,8 @@ export async function verifySigningAuthorization(
 		.select()
 		.from(ProviderUser)
 		.where(and(eq(ProviderUser.providerId, providerId), eq(ProviderUser.userId, signerUserId)))
-	if (!member) throw new AgreementTemplateError("signer_not_member", 422)
+	if (!member && !(await hasRepresentativeAccess(tx, providerId, signerUserId)))
+		throw new AgreementTemplateError("signer_not_member", 422)
 	const evidence = await readSigningEvidence(tx, providerId, authorization.documentId)
 	if (evidence.hash !== authorization.documentHash || evidence.kind !== authorization.kind)
 		throw new AgreementTemplateError("signer_evidence_changed", 422)
