@@ -5,6 +5,7 @@ export {
 	agreementValidity,
 } from "./domain/commercial-agreement"
 export { agreementReadiness, type AgreementReadiness } from "./domain/agreement-readiness"
+export { commercialAgreementFinding } from "./domain/commercial-agreement-finding"
 export { agreementTemplateCatalogueSchema } from "./domain/commercial-agreement-template"
 export {
 	readStandardAgreementSource,

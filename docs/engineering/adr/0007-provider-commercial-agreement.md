@@ -84,6 +84,14 @@ when the same account can also act as a provider. No account-specific exemptions
 are involved; acceptance audit records `provider_session`, never a fabricated MFA verification.
 No schema migration or operational rollout is implied by this access path.
 
+Publication and new bookings evaluate current agreement validity independently from operational
+policy evidence. Confirmation derives agreement applicability from the persisted, validated hold
+snapshot: a hold without an agreement snapshot does not acquire that requirement retroactively.
+This exception affects only the agreement check, never operational evidence, availability or
+ownership. Holds with an agreement snapshot still revalidate their exact contract before booking.
+Tests: `tests/unit/commercial-agreement-enforcement.test.ts` runs the policy control explicitly
+enabled; `tests/integration/tour-booking-e2e.test.ts` covers persisted snapshots and changed identity.
+
 Supplier agreement pages first read the applicable published common template, without requiring
 an individual proposal or representative nomination for existing business members. Drafts never
 appear as offered terms. Read-only selection respects scope, dates, conflicts and rollout; viewing

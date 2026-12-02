@@ -19,7 +19,11 @@ import {
 } from "@/lib/tours/tour-compliance-context"
 import { commercialPolicyEnforcementDecision } from "@/lib/commercial-policy/gate"
 import { resolveCommercialPolicyRollout } from "@/lib/commercial-policy/rollout"
-import { commercialAgreementStatus } from "@/modules/financial/commercial-agreements"
+import {
+	commercialAgreementStatus,
+	readStandardAgreementSource,
+	commercialAgreementFinding,
+} from "@/modules/financial/commercial-agreements"
 import { commercialAgreementRollout } from "@/modules/financial/commercial-agreement-rollout"
 import {
 	readTourOperation,
@@ -132,6 +136,8 @@ export async function resolveProductCommercialDiagnosis(params: {
 	/** As above, this is an optimization only; external callers still resolve the holder server-side. */
 	holder?: Awaited<ReturnType<typeof readProviderHolderProfile>>
 	agreementStatus?: Awaited<ReturnType<typeof commercialAgreementStatus>>
+	/** Server-derived hold context; only booking confirmation may preserve a pre-agreement snapshot. */
+	existingHold?: { hasAgreementSnapshot: boolean }
 }): Promise<ProductCommercialDiagnosis> {
 	const startedAt = performance.now()
 	const timing = createServerTimingRecorder()
@@ -379,6 +385,7 @@ async function resolveMeasuredCommercialDiagnosis(
 	if (
 		vertical === "tour" &&
 		collectionModel === "property_collect" &&
+		params.existingHold?.hasAgreementSnapshot !== false &&
 		commercialAgreementRollout(params.providerId).enforce
 	) {
 		const agreement =
@@ -387,15 +394,15 @@ async function resolveMeasuredCommercialDiagnosis(
 				commercialAgreementStatus(params.providerId)
 			))
 		if (agreement.state !== "active") {
+			const finding = commercialAgreementFinding({
+				state: agreement.state,
+				hasAgreement: Boolean(agreement.agreement),
+				standard: Boolean(readStandardAgreementSource(agreement.agreement)),
+			})!
 			diagnosis.blockers.push({
-				id: `agreement_${agreement.state === "acceptance_required" && !agreement.agreement ? "proposal_required" : agreement.state}`,
+				id: finding.id,
 				capabilities: ["publish", "booking", "integrations"],
-				action:
-					agreement.state === "proposal_requested"
-						? "Fastt está preparando la propuesta comercial de Tours."
-						: agreement.state === "not_started"
-							? "El acuerdo está aceptado y aún no inicia su vigencia."
-							: "Completa el acuerdo comercial de Tours.",
+				action: finding.action,
 				policyVersionId: null,
 			})
 			for (const capability of ["publish", "booking", "integrations"] as const) {
@@ -422,6 +429,8 @@ export async function assertProductCommercialCapability(params: {
 	force?: boolean
 	/** Tours use scoped operational evidence and cannot use the legacy bypass. */
 	forceForTour?: boolean
+	/** Derived only from the persisted, validated hold, never from client input. */
+	existingHold?: { hasAgreementSnapshot: boolean }
 }): Promise<void> {
 	const enforceInVitest =
 		process.env.FASTT_ENFORCE_COMMERCIAL_POLICY === "1" || params.force === true
@@ -437,7 +446,10 @@ export async function assertProductCommercialCapability(params: {
 	) {
 		return
 	}
-	const resolved = await resolveProductCommercialDiagnosis(params)
+	const resolved = await resolveProductCommercialDiagnosis({
+		...params,
+		existingHold: params.capability === "booking" ? params.existingHold : undefined,
+	})
 	if (
 		commercialPolicyEnforcementDecision({
 			force: params.force,

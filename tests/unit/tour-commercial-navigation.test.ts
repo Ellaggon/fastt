@@ -7,7 +7,8 @@ import {
 describe("commercial tasks remain separate from verification", () => {
 	it.each([
 		["collection_model_undecided", "Configurar cobro"],
-		["agreement_proposal_required", "Solicitar propuesta"],
+		["agreement_proposal_required", "Revisar condiciones"],
+		["agreement_proposal_ready", "Revisar propuesta"],
 		["agreement_acceptance_required", "Revisar propuesta"],
 		["agreement_expired", "Revisar acuerdo comercial"],
 	])("offers an exact task for %s", (id, label) => {

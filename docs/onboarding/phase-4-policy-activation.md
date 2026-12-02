@@ -3,7 +3,7 @@
 Status: active
 Document type: runbook
 Owner: Provider Policy / Finance / Tours
-Last verified: 2026-11-25
+Last verified: 2026-11-30
 Scope: ratificación, activación controlada y reversión de políticas comerciales de tours BO v1
 Source of truth: `CompliancePolicyVersion`, `CommercialPolicyApproval` y la [matriz BO v1](../domains/tours/policy-annex.md)
 Related code/tests: `src/lib/commercial-policy/ratification.ts`, `src/pages/api/admin/commercial-policies/[versionId]/approvals.ts`, `db/migrations/2026-11-08_commercial_tour_policy_ratification.sql`, `tests/unit/commercial-policy-evaluate.test.ts`
@@ -30,12 +30,13 @@ El despliegue permanece desactivado por defecto y no exige acuerdos nuevos para 
 
 La declaración de cobro directo de Tours se guarda en `ProviderCommercialLine` sin
 aprobar contratos ni activar una pasarela. El recorrido canónico está en
-`/provider/settings/payments` (Acuerdo comercial), con acceso permanente desde
+`/provider/settings/commercial-agreement`, con acceso permanente desde
 Configuración. Actividad y licencias y Seguridad y permisos no contienen tareas
-contractuales. Publicar tour ofrece «Configurar cobro», «Solicitar propuesta» o
+contractuales. Publicar tour ofrece «Configurar cobro», «Revisar condiciones» o
 «Revisar propuesta» según la acción pendiente del proveedor, conservando la
-experiencia y el retorno. Una evaluación interna o una propuesta solicitada no
-genera otra tarea para el proveedor. La experiencia es contexto de navegación;
+experiencia y el retorno. Una solicitud manual anterior queda en revisión de Fastt;
+una propuesta estándar preparada sí permite continuar al representante.
+La experiencia es contexto de navegación;
 el acuerdo pertenece al proveedor y a la línea Tours, no a una oferta individual.
 
 `ProviderCommercialAgreement` conserva una fila por propuesta versionada de proveedor
@@ -46,24 +47,23 @@ Los términos emitidos y las versiones aceptadas se protegen contra modificació
 una corrección retira la propuesta y abre otra versión. No se inventan tasas ni se
 presume aceptación desde un rol de cuenta.
 
-Las solicitudes usan `ComplianceCase` y `CaseTask`, con fuente
-`ProviderCommercialAgreement`; sus decisiones se registran en el área de acuerdos,
-nunca mediante la aprobación genérica de identidad. `/admin/commercial-agreements`
-permite preparar las propuestas y revisar la referencia de representación.
-La ficha `/admin/providers?filter=payments&providerId=…` separa el resumen comercial
-de la revisión bancaria y enlaza al gestor sin duplicar su formulario. La emisión
-requiere `commercial_policy.finance.approve` con alcance sobre el proveedor y MFA
-reciente. Primero se revisa un resumen local; sólo «Autorizar y enviar propuesta»
-persiste los términos. Esa autorización interna nunca acepta por el proveedor.
-El gestor conserva el retorno a la ficha, la autoría y fecha de emisión/aceptación,
-y las versiones anteriores colapsadas. La referencia de representación es evidencia
-registrada por el revisor, no una comprobación automática de facultades.
+Administración publica las condiciones comunes en `/admin/commercial-agreement-templates`;
+`/admin/commercial-agreement-signers` acredita al representante con evidencia verificada.
+La ruta manual anterior redirige al catálogo. Solo las excepciones necesitan revisión
+administrativa; la generación estándar no crea trabajo manual por proveedor.
+El resumen administrativo distingue preparación automática, aceptación y vigencia.
+El proveedor acepta con sesión autenticada, consentimiento y facultades vigentes, sin MFA
+obligatorio durante esta beta. Administración conserva permisos y MFA para sus comandos.
+El registro de aceptación no se presenta como una verificación MFA.
 `/admin/commercial-policies` permite preparar requisitos generales y registrar las
 tres aprobaciones existentes. La primera firma impide editar los requisitos de esa
 versión; una corrección requiere un borrador nuevo.
 
 La vigencia contractual se deriva de aceptación, fechas, modalidad e identidad
 actual. Publicar y reservar también exige las políticas y evidencias aplicables.
+La confirmación toma el contexto del hold persistido y validado. Si nació sin snapshot
+de acuerdo, no se le impone uno retroactivamente; siguen vigentes los controles de
+operación, propiedad e inventario. Si contiene acuerdo, se comprueba su versión exacta.
 La aceptación particular no ratifica una política general. Los nuevos holds de tours
 conservan la referencia del acuerdo y sus términos económicos; al confirmar se
 comprueba la referencia y se conserva en el desglose de la reserva. Esto no acredita

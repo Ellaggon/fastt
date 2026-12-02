@@ -16,6 +16,7 @@ import {
 	PaymentTransaction,
 	Product,
 	Provider,
+	ProviderTaxConfiguration,
 	RatePlan,
 	SearchUnitView,
 	Tour,
@@ -277,6 +278,87 @@ async function seedTourCommercialReady(params: {
 
 describe("integration/tour booking E2E (P0 1.1)", () => {
 	afterEach(() => vi.unstubAllEnvs())
+	it("rejects changed agreement identity without replacing the persisted hold terms", async () => {
+		vi.stubEnv("LOCAL_QA_AUTH_ENABLED", "false")
+		vi.stubEnv("TOURS_CHECKOUT_ENABLED", "true")
+		vi.stubEnv("TOURS_ROLLOUT_STAGE", "general")
+		const suffix = crypto.randomUUID()
+		const userId = `agreement-change-${suffix}`,
+			email = `${userId}@fastt.test`,
+			token = `token-${suffix}`
+		const variantId = `agreement-change-slot-${suffix}`,
+			ratePlanId = `agreement-change-rate-${suffix}`
+		const checkIn = new Date(Date.now() + 72 * 3600000).toISOString().slice(0, 10)
+		const checkOut = tourDepartureToStay(checkIn).checkOut.toISOString().slice(0, 10)
+		const occupancy = { adults: 1, children: 0, infants: 0 }
+		await db.insert(User).values({ id: userId, email })
+		await seedTourCommercialReady({
+			productId: `agreement-change-product-${suffix}`,
+			geoPlaceId: `agreement-change-geo-${suffix}`,
+			variantId,
+			ratePlanId,
+			departureTime: "10:00",
+			maxPax: 5,
+			departureDate: checkIn,
+			meetingPoint: { address: "Synthetic test meeting point" },
+			occupancy,
+		})
+		const [tax] = await db
+			.select()
+			.from(ProviderTaxConfiguration)
+			.where(eq(ProviderTaxConfiguration.providerId, "prov_test"))
+		await withSupabaseAuthStub({ [token]: { id: userId, email } }, async () => {
+			const hold = () =>
+				holdPost({
+					request: makeAuthedJsonRequest({
+						path: "/api/inventory/hold",
+						token,
+						body: {
+							variantId,
+							ratePlanId,
+							dateRange: { from: checkIn, to: checkOut },
+							rooms: 1,
+							occupancyDetail: occupancy,
+							sessionId: crypto.randomUUID(),
+						},
+					}),
+				} as any)
+			const response = await hold()
+			expect(response.status).toBe(200)
+			const body = await readJson(response)
+			const [before] = await db.select().from(Hold).where(eq(Hold.id, body.holdId))
+			expect((before.commercialSnapshotJson as any).commercialAgreement).toBeTruthy()
+			try {
+				await db
+					.update(ProviderTaxConfiguration)
+					.set({ businessRegistrationNumber: `changed-${suffix}` })
+					.where(eq(ProviderTaxConfiguration.providerId, "prov_test"))
+				const blocked = await hold()
+				expect(blocked.status).toBe(409)
+				expect(await readJson(blocked)).toMatchObject({ error: "experience_unavailable" })
+				const confirmed = await bookingConfirmPost({
+					request: makeAuthedJsonRequest({
+						path: "/api/booking/confirm",
+						token,
+						body: {
+							holdId: body.holdId,
+							priceQuoteId: body.priceQuote.quoteId,
+							leadName: "Synthetic guest",
+						},
+					}),
+				} as any)
+				expect(confirmed.status).toBe(409)
+				expect(await readJson(confirmed)).toMatchObject({ error: "COMMERCIAL_AGREEMENT_CHANGED" })
+				const [after] = await db.select().from(Hold).where(eq(Hold.id, body.holdId))
+				expect(after.commercialSnapshotJson).toEqual(before.commercialSnapshotJson)
+			} finally {
+				await db
+					.update(ProviderTaxConfiguration)
+					.set({ businessRegistrationNumber: tax.businessRegistrationNumber })
+					.where(eq(ProviderTaxConfiguration.providerId, "prov_test"))
+			}
+		})
+	}, 120_000)
 	it.each([
 		{ name: "keeps booking available without agreement schema when off", activate: false },
 		{

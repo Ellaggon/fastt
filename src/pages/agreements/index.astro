@@ -8,6 +8,7 @@ import Layout from "@/layouts/Layout.astro"
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
 import {
 	AGREEMENT_ACCESS_ROLE,
+	commercialAgreementStatus,
 	hasRepresentativeAccess,
 	readCommonAgreementTemplate,
 	readStandardAgreementSource,
@@ -79,6 +80,7 @@ const providers = [
 	).values(),
 ]
 const agreements = []
+const acceptedValidity = new Map<string, string>()
 const commonTemplates = new Map<string, CommonAgreementPreview>()
 const generation = new Map<string, { authorizationId?: string; blocked?: string }>()
 for (const { providerId, providerName } of providers) {
@@ -97,6 +99,15 @@ for (const { providerId, providerName } of providers) {
 		)
 	for (const agreement of rows)
 		if (readStandardAgreementSource(agreement)) agreements.push({ agreement, providerName })
+	if (rows.some((row) => row.status === "accepted")) {
+		const status = await commercialAgreementStatus(providerId)
+		const accepted = "acceptedAgreement" in status ? status.acceptedAgreement : status
+		for (const row of rows.filter((row) => row.status === "accepted"))
+			acceptedValidity.set(
+				row.id,
+				accepted.agreement?.id === row.id ? accepted.state : "review_required"
+			)
+	}
 	if (!rows.some((row) => readStandardAgreementSource(row))) {
 		const [authorization] = await db
 			.select()
@@ -259,6 +270,7 @@ for (const { providerId, providerName } of providers) {
 							canAccept={true}
 							collectionModel="property_collect"
 							commandAction="/api/agreements/decision"
+							validity={acceptedValidity.get(agreement.id)}
 						/>
 					</>
 				</section>

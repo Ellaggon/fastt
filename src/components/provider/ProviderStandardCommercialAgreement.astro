@@ -51,7 +51,8 @@ const notice = Astro.url.searchParams.get("notice")
 			</h3>{
 				source?.template && (
 					<p class="mt-1 text-sm text-slate-500">
-						{source.template.label} · Versión {source.template.version}
+						{source.template.label} · Plantilla común {source.template.version} · Propuesta
+						individual {current?.version}
 					</p>
 				)
 			}
@@ -99,7 +100,11 @@ const notice = Astro.url.searchParams.get("notice")
 		<section aria-label="Condiciones del acuerdo" class="min-w-0 space-y-4 break-words">
 			{
 				current?.termsJson ? (
-					<CommercialAgreementTerms agreement={current} expanded />
+					<CommercialAgreementTerms
+						agreement={current}
+						expanded
+						versionLabel={source ? "Propuesta individual" : "Versión"}
+					/>
 				) : (
 					<p class="text-sm text-slate-600">
 						Las condiciones estándar se seleccionan según el titular, el país y la modalidad de
@@ -160,7 +165,7 @@ const notice = Astro.url.searchParams.get("notice")
 								<Checkbox
 									name="consent"
 									required
-									label={`He leído y acepto expresamente la versión ${current.version} del acuerdo comercial.`}
+									label={`He leído y acepto expresamente la propuesta individual ${current.version} del acuerdo comercial.`}
 									disabled={!canAccept}
 								/>
 								<Button type="submit" variant="selection" disabled={!canAccept}>
