@@ -14,14 +14,14 @@ describe("admin commercial agreement summary", () => {
 						providerId: "provider-a",
 						collectionModel: "property_collect",
 						label: "Propuesta solicitada",
-						next: "Fastt debe preparar y autorizar la propuesta.",
-						action: "Preparar propuesta",
+						next: "Revisa la solicitud anterior.",
+						action: "Revisar solicitud anterior",
 						actionable: true,
 					},
 				},
 			})
-			expect(html).toContain("/admin/commercial-agreements?providerId=provider-a")
-			expect(html).toContain(canOffer ? "Preparar propuesta" : "Consultar solicitud")
+			expect(html).toContain("/admin/commercial-agreement-signers?providerId=provider-a")
+			expect(html).toContain(canOffer ? "Revisar solicitud anterior" : "Consultar solicitud")
 			expect(html).toContain("Cobro directo confirmado por el proveedor")
 			expect(html).not.toContain("<form")
 			expect(html).not.toContain("Aceptar acuerdo")

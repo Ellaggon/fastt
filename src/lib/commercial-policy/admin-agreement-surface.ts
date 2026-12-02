@@ -1,5 +1,8 @@
 import { listProviderCommercialLines } from "@/lib/verification/commercial-lines"
-import { commercialAgreementStatus } from "@/modules/financial/commercial-agreements"
+import {
+	commercialAgreementStatus,
+	readStandardAgreementSource,
+} from "@/modules/financial/commercial-agreements"
 import { commercialAgreementAccess } from "@/modules/financial/commercial-agreement-preparation"
 import { db, desc, eq } from "@/shared/infrastructure/db/compat"
 import { ProviderCommercialAgreement } from "@/shared/infrastructure/db/schema/tables"
@@ -7,7 +10,8 @@ import { ProviderCommercialAgreement } from "@/shared/infrastructure/db/schema/t
 export function adminAgreementPresentation(
 	collectionModel: string,
 	state: string,
-	status?: string
+	status?: string,
+	standard = false
 ) {
 	if (collectionModel !== "property_collect")
 		return {
@@ -17,12 +21,19 @@ export function adminAgreementPresentation(
 			actionable: false,
 		}
 	if (status === "requested")
-		return {
-			label: "Propuesta solicitada",
-			next: "Fastt debe preparar y autorizar la propuesta.",
-			action: "Preparar propuesta",
-			actionable: true,
-		}
+		return standard
+			? {
+					label: "Propuesta preparada",
+					next: "El representante debe revisar la propuesta automática. Todavía no la aceptó.",
+					action: "Consultar firmante",
+					actionable: false,
+				}
+			: {
+					label: "Propuesta solicitada",
+					next: "Revisa y cierra la solicitud anterior sin condiciones para continuar con el autoservicio.",
+					action: "Revisar solicitud anterior",
+					actionable: true,
+				}
 	if (status === "offered")
 		return {
 			label: "Pendiente del representante",
@@ -51,7 +62,7 @@ export function adminAgreementPresentation(
 		}
 	const [label, next] = labels[state] ?? [
 		"Sin propuesta",
-		"El proveedor todavía no solicitó una propuesta.",
+		"El representante puede consultar las condiciones comunes y preparar su propuesta cuando cumpla los requisitos.",
 	]
 	return {
 		label,
@@ -69,7 +80,10 @@ export async function loadAdminAgreementSurface(providerId: string) {
 	const [status, [latest]] = await Promise.all([
 		commercialAgreementStatus(providerId),
 		db
-			.select({ status: ProviderCommercialAgreement.status })
+			.select({
+				status: ProviderCommercialAgreement.status,
+				termsJson: ProviderCommercialAgreement.termsJson,
+			})
 			.from(ProviderCommercialAgreement)
 			.where(eq(ProviderCommercialAgreement.providerId, providerId))
 			.orderBy(desc(ProviderCommercialAgreement.version))
@@ -81,7 +95,8 @@ export async function loadAdminAgreementSurface(providerId: string) {
 		...adminAgreementPresentation(
 			tour.collectionModel,
 			status.state,
-			latest?.status ?? status.agreement?.status
+			latest?.status ?? status.agreement?.status,
+			Boolean(readStandardAgreementSource(latest ?? status.agreement))
 		),
 	}
 }

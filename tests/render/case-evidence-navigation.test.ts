@@ -26,7 +26,7 @@ const fiscal: CaseEvidenceReadModel = {
 	},
 }
 describe("review evidence navigation", () => {
-	it("shows company evidence separately from the document being decided", async () => {
+	it("keeps unrelated provider evidence out of a document review", async () => {
 		const container = await AstroContainer.create()
 		const html = await container.renderToString(CaseEvidencePanel, {
 			props: {
@@ -48,13 +48,11 @@ describe("review evidence navigation", () => {
 				},
 			},
 		})
-		expect(html).toContain("Respaldos del proveedor")
+		expect(html).not.toContain("Respaldos del proveedor")
 		expect(html).not.toContain("Criterios de decisión")
-		expect(html).toContain("Registro de la empresa")
-		expect(html).toContain("Área: Negocio")
-		expect(html).toContain("Requiere cambios")
-		expect(html).toContain("registro.pdf")
-		expect(html.replace(/\s+/g, " ")).toContain("solo afecta al archivo asociado")
+		expect(html).not.toContain("Registro de la empresa")
+		expect(html).not.toContain("Área: Negocio")
+		expect(html).not.toContain("registro.pdf")
 	})
 	it("lists prior holder documents and only offers original access with permission", async () => {
 		const container = await AstroContainer.create()

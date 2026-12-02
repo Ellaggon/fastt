@@ -29,12 +29,13 @@ const { model, canOffer } = Astro.props
 	{
 		model.actionable && !canOffer && (
 			<p class="text-sm text-slate-600">
-				Puedes consultar la solicitud. Emitirla requiere permiso de aprobación comercial financiera.
+				Puedes consultar la solicitud anterior. Cerrarla requiere permiso de aprobación comercial
+				financiera.
 			</p>
 		)
 	}
 	<Button
-		href={`/admin/commercial-agreements?providerId=${encodeURIComponent(model.providerId)}`}
+		href={`/admin/commercial-agreement-signers?providerId=${encodeURIComponent(model.providerId)}`}
 		size="sm"
 		variant={model.actionable && canOffer ? "selection" : "secondary"}
 	>

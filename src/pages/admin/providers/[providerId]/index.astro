@@ -5,7 +5,7 @@ import {
 	areaDocumentGroups,
 	caseVerificationArea,
 } from "@/lib/verification/areas"
-import { ChevronDown, FileText, ShieldMinus } from "@lucide/astro"
+import { ChevronDown } from "@lucide/astro"
 import { getFeatureFlag } from "@/config/featureFlags"
 import CaseStatusBadge from "@/components/admin/cases/CaseStatusBadge.astro"
 import InternalAccessDenied from "@/components/admin/InternalAccessDenied.astro"
@@ -17,8 +17,7 @@ import {
 	requireInternalPermission,
 } from "@/lib/auth/internal-authorization"
 import { listProviderDocuments, providerDocumentTypes } from "@/lib/provider-documents"
-import ProviderDocumentAccess from "@/components/admin/ProviderDocumentAccess.astro"
-import DocumentReuseForm from "@/components/admin/DocumentReuseForm.astro"
+import ProviderEvidenceRow from "@/components/admin/ProviderEvidenceRow.astro"
 import { listPublishedDocumentDefinitions } from "@/lib/documents/document-definitions"
 import { definedUploadType } from "@/lib/documents/definition-upload-type"
 import {
@@ -28,6 +27,7 @@ import {
 	inArray,
 	ProviderDocument,
 	ComplianceCase,
+	DocumentDefinitionVersion,
 	sql,
 } from "@/shared/infrastructure/db/compat"
 import { listRecentProviderComplianceAudit } from "@/lib/provider-admin-compliance"
@@ -90,6 +90,48 @@ const verificationModel = view
 		})
 	: null
 const functionalAreas = verificationModel ? verificationAreas(verificationModel) : []
+const definitionIds = [
+	...new Set(
+		providerDocuments
+			.map((doc) => doc.definitionVersionId)
+			.filter((id): id is string => Boolean(id))
+	),
+]
+const definitionLabels = new Map(
+	definitionIds.length
+		? (
+				await db
+					.select({ id: DocumentDefinitionVersion.id, label: DocumentDefinitionVersion.label })
+					.from(DocumentDefinitionVersion)
+					.where(inArray(DocumentDefinitionVersion.id, definitionIds))
+			).map((row) => [row.id, row.label])
+		: []
+)
+const namedDocument = (doc: (typeof providerDocuments)[number]) => ({
+	...doc,
+	typeLabel: definitionLabels.get(doc.definitionVersionId ?? "") ?? doc.typeLabel,
+})
+const accountDocumentIds = new Set(
+	functionalAreas.flatMap((area) =>
+		verificationModel
+			? [
+					...areaDocumentGroups(providerDocuments, area.id, verificationModel).current,
+					...areaDocumentGroups(providerDocuments, area.id, verificationModel).history,
+				].map((doc) => doc.id)
+			: []
+	)
+)
+const experienceDocuments = providerDocuments.filter((doc) => !accountDocumentIds.has(doc.id))
+const documentContext = (doc: (typeof providerDocuments)[number]) => {
+	const subject = verificationModel?.tourResources.find(
+		(resource) => resource.id === doc.subjectReference
+	)?.name
+	const products =
+		verificationModel?.tourProducts
+			.filter((product) => doc.scopes.some((scope) => scope.productId === product.id))
+			.map((product) => product.name) ?? []
+	return [subject, ...products].filter(Boolean).join(" · ")
+}
 const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" })
 const reuseDefinitions =
 	verifiedDocuments.length && view?.provider.status !== "archived"
@@ -247,9 +289,6 @@ function availabilityLabel(value: boolean | null) {
 						</div>
 						<Button href="/admin/commercial-agreement-templates" variant="onDark">
 							Plantillas de acuerdos
-						</Button>
-						<Button href="#historial" variant="onDark">
-							Ver historial
 						</Button>
 					</header>
 
@@ -416,12 +455,17 @@ function availabilityLabel(value: boolean | null) {
 								)}
 							</Card>
 
-							<Card>
-								<h2 class="text-lg font-semibold">Estado por área</h2>
-								<p class="mt-2 text-sm text-slate-600">
-									Las áreas y sus estados corresponden a la misma línea de negocio que ve el
-									proveedor.
-								</p>
+							<section
+								id="provider-verification"
+								class="fastt-card border border-slate-200 bg-white px-5 py-4 text-slate-900 sm:px-6"
+								aria-labelledby="provider-verification-title"
+							>
+								<header class="flex flex-wrap items-baseline justify-between gap-2">
+									<h2 id="provider-verification-title" class="text-lg font-semibold">
+										Verificación del proveedor
+									</h2>
+									<span class="text-xs text-slate-500">{functionalAreas.length} áreas</span>
+								</header>
 								{verificationModel?.navigation && verificationModel.navigation.lines.length > 1 && (
 									<nav aria-label="Línea de negocio" class="mt-4 flex gap-4">
 										{verificationModel.navigation.lines.map((line) => (
@@ -437,287 +481,171 @@ function availabilityLabel(value: boolean | null) {
 										))}
 									</nav>
 								)}
-								<div class="mt-4 grid gap-4 sm:grid-cols-2">
-									{functionalAreas.map((area) => {
-										const domain = area.id
-										const label = area.label
-										const grouped = areaDocumentGroups(
-											providerDocuments,
-											domain,
-											verificationModel!
-										)
-										const areaDocuments = grouped.current
-										const activeCase = pendingCases.find(
-											(item) =>
-												caseVerificationArea(item, providerDocuments, verificationModel!) === domain
-										)
-										return (
-											<article
-												id={`verification-${area.id}`}
-												class="scroll-mt-24 rounded-xl border border-slate-200 p-4"
-											>
-												<div class="flex items-start justify-between gap-3">
-													<h3 class="font-semibold text-slate-950">{label}</h3>
-													<span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold">
-														{area.stateLabel}
-													</span>
-												</div>
-												{area.reason && <p class="mt-3 text-sm text-slate-700">{area.reason}</p>}
-												{areaDocuments.length > 0 && (
-													<details open class="mt-4 border-y border-slate-200 py-3">
-														<summary class="cursor-pointer font-semibold">
-															Documentos ({areaDocuments.length})
-														</summary>
-														{areaDocuments.map((doc) => (
-															<div class="mt-3 rounded-lg border border-slate-200 p-3">
-																<div class="flex items-start gap-2.5">
-																	<FileText
-																		class="mt-0.5 size-4 shrink-0 text-slate-500"
-																		aria-hidden="true"
-																	/>
-																	<div class="min-w-0 flex-1">
-																		<p class="text-sm font-semibold text-slate-950">
-																			{doc.typeLabel}
-																		</p>
-																		{doc.fileName && (
-																			<p class="mt-1 text-xs break-all text-slate-500">
-																				{doc.fileName}
-																			</p>
-																		)}
-																	</div>
-																	<span
-																		class={`shrink-0 text-xs font-medium ${doc.status === "verified" ? "text-emerald-700" : doc.status === "rejected" ? "text-rose-700" : "text-slate-600"}`}
-																	>
-																		{doc.statusLabel}
-																	</span>
-																</div>
-																<ProviderDocumentAccess
-																	document={doc}
-																	canPreview={canPreviewDocuments}
-																	cases={view?.cases ?? []}
-																/>
-																{doc.status === "verified" && (
-																	<>
-																		<DocumentReuseForm
-																			document={doc}
-																			definitions={reuseDefinitions.filter(
-																				(def) =>
-																					definedUploadType(def) === doc.type &&
-																					def.id !== doc.definitionVersionId
-																			)}
-																		/>
-																		<details class="group mt-3">
-																			<summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-																				<ShieldMinus class="size-4" aria-hidden="true" />
-																				Retirar verificación
-																				<ChevronDown
-																					class="size-4 transition-transform group-open:rotate-180"
-																					aria-hidden="true"
-																				/>
-																			</summary>
-																			<form
-																				action="/api/admin/providers/documents"
-																				method="post"
-																				data-agreement-form
-																				data-idempotent-command
-																				class="mt-2 space-y-3 border-t border-slate-200 pt-3"
-																			>
-																				<input type="hidden" name="providerId" value={providerId} />
-																				<input type="hidden" name="documentId" value={doc.id} />
-																				<input type="hidden" name="status" value="rejected" />
-																				<input
-																					type="hidden"
-																					name="withdrawVerification"
-																					value="true"
-																				/>
-																				<label class="block text-sm font-medium text-slate-800">
-																					Motivo visible para el proveedor
-																					<textarea
-																						name="reviewNotes"
-																						required
-																						minlength="10"
-																						maxlength="500"
-																						rows="3"
-																						class="fastt-field mt-1 block w-full resize-y"
-																					/>
-																				</label>
-																				<Button
-																					type="submit"
-																					variant="secondary"
-																					class="border-rose-200 text-rose-700 hover:bg-rose-50"
-																				>
-																					Confirmar retiro
-																				</Button>
-																				<p role="status" data-agreement-feedback class="text-sm" />
-																			</form>
-																		</details>
-																	</>
-																)}
-															</div>
-														))}
-													</details>
+								{functionalAreas.map((area) => {
+									const grouped = areaDocumentGroups(providerDocuments, area.id, verificationModel!)
+									const activeCase = pendingCases.find(
+										(item) =>
+											caseVerificationArea(item, providerDocuments, verificationModel!) === area.id
+									)
+									return (
+										<section
+											id={`verification-${area.id}`}
+											class="mt-5 scroll-mt-24"
+											aria-label={area.label}
+										>
+											<header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+												<h3 class="text-sm font-semibold">{area.label}</h3>
+												<span class="text-xs font-medium text-slate-600">{area.stateLabel}</span>
+											</header>
+											{area.reason && area.uiState !== "ready" && (
+												<p class="mt-2 text-xs text-slate-600">{area.reason}</p>
+											)}
+											{grouped.current.map((doc) => (
+												<ProviderEvidenceRow
+													document={namedDocument(doc)}
+													canPreview={canPreviewDocuments}
+													cases={view.cases}
+													definitions={reuseDefinitions.filter(
+														(def) =>
+															definedUploadType(def) === doc.type &&
+															def.id !== doc.definitionVersionId
+													)}
+													allowWithdrawal
+												/>
+											))}
+											{!grouped.current.length && (
+												<p class="py-3 text-sm text-slate-500">Sin documentos actuales.</p>
+											)}
+											{grouped.history.length > 0 && (
+												<details class="mt-2 text-xs text-slate-500">
+													<summary class="w-fit cursor-pointer py-2">
+														Versiones anteriores ({grouped.history.length})
+													</summary>
+													{grouped.history.map((doc) => (
+														<ProviderEvidenceRow
+															document={namedDocument(doc)}
+															canPreview={canPreviewDocuments}
+															cases={view.cases}
+														/>
+													))}
+												</details>
+											)}
+											{activeCase &&
+												!grouped.current.some(
+													(doc) =>
+														activeCase.sourceType === "ProviderDocument" &&
+														activeCase.sourceRef === doc.id
+												) && (
+													<a
+														href={`/admin/cases/${activeCase.id}`}
+														class="mt-2 inline-block text-sm font-semibold underline"
+													>
+														Abrir revisión activa
+													</a>
 												)}
-												{grouped.history.length > 0 && (
-													<details class="mt-4 border-t border-slate-200 pt-3">
-														<summary class="cursor-pointer text-sm font-semibold">
-															Versiones anteriores ({grouped.history.length})
-														</summary>
-														{grouped.history.map((doc) => (
-															<div class="mt-3">
-																<p class="text-sm font-medium">
-																	{doc.typeLabel} · {doc.statusLabel}
-																</p>
-																<ProviderDocumentAccess
-																	document={doc}
-																	canPreview={canPreviewDocuments}
-																	cases={view?.cases ?? []}
-																/>
-															</div>
-														))}
-													</details>
-												)}
-												{activeCase && (
-													<div class="mt-4">
+										</section>
+									)
+								})}
+							</section>
+							<section
+								id="experience-evidence"
+								class="fastt-card border border-slate-200 bg-white px-5 py-4 text-slate-900 sm:px-6"
+								aria-labelledby="experience-evidence-title"
+							>
+								<header class="flex flex-wrap items-baseline justify-between gap-2">
+									<h2 id="experience-evidence-title" class="text-lg font-semibold">
+										Respaldos de experiencias
+									</h2>
+									<span class="text-xs text-slate-500">
+										{experienceDocuments.length} documentos
+									</span>
+								</header>
+								{experienceDocuments.map((doc) => (
+									<ProviderEvidenceRow
+										document={namedDocument(doc)}
+										context={documentContext(doc)}
+										canPreview={canPreviewDocuments}
+										cases={view.cases}
+									/>
+								))}
+								{!experienceDocuments.length && (
+									<p class="py-4 text-sm text-slate-500">Sin respaldos de experiencias enviados.</p>
+								)}
+							</section>
+							<section id="historial" class="text-slate-900">
+								<details class="fastt-card border border-slate-200 bg-white px-5 py-4 sm:px-6">
+									<summary class="cursor-pointer text-sm font-medium text-slate-600">
+										Historial reciente · {view.caseCounts.total} revisiones
+									</summary>
+									{closedCases.length ? (
+										<ol class="mt-4 divide-y divide-slate-200">
+											{closedCases.map((item) => (
+												<li class="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
+													<div>
+														<p class="font-semibold text-slate-950">{caseTitle(item)}</p>
+														<p class="mt-1 text-sm text-slate-600">
+															{functionalAreas.find(
+																(area) =>
+																	area.id ===
+																	caseVerificationArea(
+																		item,
+																		providerDocuments,
+																		verificationModel ?? undefined
+																	)
+															)?.label ?? "Revisión específica"}{" "}
+															· Abierto {fmt.format(item.openedAt)}
+														</p>
+													</div>
+													<div class="flex items-center gap-3">
+														<CaseStatusBadge value={item.status} />
 														<a
-															href={`/admin/cases/${activeCase.id}`}
 															class="text-sm font-semibold text-slate-900 underline underline-offset-4"
+															href={`/admin/cases/${item.id}`}
 														>
-															Abrir revisión activa
+															Ver expediente
 														</a>
 													</div>
-												)}
-											</article>
-										)
-									})}
-								</div>
-								<p class="mt-4 text-xs text-slate-500">
-									Evaluación de esta ficha:{" "}
-									{operational ? fmt.format(operational.evaluatedAt) : "No disponible"}. Los casos
-									enlazados sirven para revisar o decidir; no sustituyen esta evaluación.
-								</p>
-							</Card>
-
-							{verificationModel &&
-								providerDocuments.some(
-									(doc) =>
-										!["government_id", "business_registration", "tax_document"].includes(
-											doc.type
-										) &&
-										!verificationModel.accountPolicyEvidence?.items.some((item) =>
-											item.documents.some((itemDoc) => itemDoc.id === doc.id)
-										)
-								) && (
-									<Card>
-										<details>
-											<summary class="cursor-pointer font-semibold">
-												Respaldos de experiencias y otros antecedentes
+												</li>
+											))}
+										</ol>
+									) : (
+										<p class="mt-4 text-sm text-slate-600">
+											{PROVIDER_WORK_VOCABULARY.results.noClosedCases}.
+										</p>
+									)}
+									{view.caseCounts.total > view.cases.length && (
+										<p class="mt-4 text-xs text-slate-500">
+											El historial muestra los 100 expedientes más recientes.
+										</p>
+									)}
+									{canReadComplianceHistory && (
+										<details class="mt-4 border-t border-slate-200 pt-4">
+											<summary class="cursor-pointer text-sm font-semibold">
+												Auditoría de cumplimiento
 											</summary>
-											<p class="mt-2 text-sm text-slate-600">
-												Estos archivos conservan su alcance específico y no son verificaciones
-												adicionales de la cuenta.
-											</p>
-											{providerDocuments
-												.filter(
-													(doc) =>
-														!["government_id", "business_registration", "tax_document"].includes(
-															doc.type
-														) &&
-														!verificationModel.accountPolicyEvidence?.items.some((item) =>
-															item.documents.some((itemDoc) => itemDoc.id === doc.id)
-														)
-												)
-												.map((doc) => (
-													<div class="mt-4">
-														<p class="text-sm font-semibold">
-															{doc.typeLabel} · {doc.statusLabel}
-														</p>
-														<ProviderDocumentAccess
-															document={doc}
-															canPreview={canPreviewDocuments}
-															cases={view?.cases ?? []}
-														/>
-													</div>
-												))}
+											{complianceHistory === null ? (
+												<p class="mt-3 text-sm text-slate-600">No se pudo cargar la auditoría.</p>
+											) : complianceHistory.length ? (
+												<ul class="mt-3 divide-y divide-slate-200">
+													{complianceHistory.map((event) => (
+														<li class="py-2 text-sm">
+															<p class="font-medium">{event.actionLabel}</p>
+															<p class="text-slate-600">
+																{event.createdAt
+																	? fmt.format(new Date(event.createdAt))
+																	: "Sin fecha"}
+																{event.actorEmail ? ` · ${event.actorEmail}` : ""}
+															</p>
+														</li>
+													))}
+												</ul>
+											) : (
+												<p class="mt-3 text-sm text-slate-600">Sin eventos recientes.</p>
+											)}
 										</details>
-									</Card>
-								)}
-							<Card id="historial">
-								<div class="flex items-baseline justify-between gap-3">
-									<>
-										<h2 class="text-lg font-semibold">Historial reciente</h2>
-										<span class="text-sm text-slate-500">
-											{view.caseCounts.total} revisiones en total
-										</span>
-									</>
-								</div>
-								{closedCases.length ? (
-									<ol class="mt-4 divide-y divide-slate-200">
-										{closedCases.map((item) => (
-											<li class="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center">
-												<div>
-													<p class="font-semibold text-slate-950">{caseTitle(item)}</p>
-													<p class="mt-1 text-sm text-slate-600">
-														{functionalAreas.find(
-															(area) =>
-																area.id ===
-																caseVerificationArea(
-																	item,
-																	providerDocuments,
-																	verificationModel ?? undefined
-																)
-														)?.label ?? "Revisión específica"}{" "}
-														· Abierto {fmt.format(item.openedAt)}
-													</p>
-												</div>
-												<div class="flex items-center gap-3">
-													<CaseStatusBadge value={item.status} />
-													<a
-														class="text-sm font-semibold text-slate-900 underline underline-offset-4"
-														href={`/admin/cases/${item.id}`}
-													>
-														Ver expediente
-													</a>
-												</div>
-											</li>
-										))}
-									</ol>
-								) : (
-									<p class="mt-4 text-sm text-slate-600">
-										{PROVIDER_WORK_VOCABULARY.results.noClosedCases}.
-									</p>
-								)}
-								{view.caseCounts.total > view.cases.length && (
-									<p class="mt-4 text-xs text-slate-500">
-										El historial muestra los 100 expedientes más recientes.
-									</p>
-								)}
-								{canReadComplianceHistory && (
-									<details class="mt-4 border-t border-slate-200 pt-4">
-										<summary class="cursor-pointer text-sm font-semibold">
-											Auditoría de cumplimiento
-										</summary>
-										{complianceHistory === null ? (
-											<p class="mt-3 text-sm text-slate-600">No se pudo cargar la auditoría.</p>
-										) : complianceHistory.length ? (
-											<ul class="mt-3 divide-y divide-slate-200">
-												{complianceHistory.map((event) => (
-													<li class="py-2 text-sm">
-														<p class="font-medium">{event.actionLabel}</p>
-														<p class="text-slate-600">
-															{event.createdAt
-																? fmt.format(new Date(event.createdAt))
-																: "Sin fecha"}
-															{event.actorEmail ? ` · ${event.actorEmail}` : ""}
-														</p>
-													</li>
-												))}
-											</ul>
-										) : (
-											<p class="mt-3 text-sm text-slate-600">Sin eventos recientes.</p>
-										)}
-									</details>
-								)}
-							</Card>
+									)}
+								</details>
+							</section>
 						</div>
 
 						<aside class="space-y-4">
@@ -808,7 +736,7 @@ function availabilityLabel(value: boolean | null) {
 									</dl>
 								)}
 							</Card>
-							<details class="fastt-card rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
+							<details class="fastt-card rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900 shadow-sm">
 								<>
 									<summary class="cursor-pointer font-semibold text-slate-700">
 										Herramientas técnicas
@@ -824,7 +752,7 @@ function availabilityLabel(value: boolean | null) {
 											</Button>
 											{funnelStatus && (
 												<div class="space-y-2 border-t border-slate-200 pt-3">
-													<h3 class="font-semibold">Diagnóstico de configuración</h3>
+													<h3 class="font-semibold text-slate-900">Diagnóstico de configuración</h3>
 													<p class="text-slate-600">{funnelStatus.hostLabel}</p>
 													{funnelSummary ? (
 														<dl class="flex flex-wrap gap-x-4 gap-y-1 text-slate-700">

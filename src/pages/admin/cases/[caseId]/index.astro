@@ -149,6 +149,8 @@ const caseActionable = Boolean(
 	workspace &&
 	["open", "in_review", "waiting_information", "blocked"].includes(workspace.case.status)
 )
+const documentCase = workspace?.case.sourceType === "ProviderDocument"
+const closedDocument = documentCase && !caseActionable
 const holderSource =
 	workspace &&
 	workspace.case.domain === "verification" &&
@@ -303,6 +305,7 @@ const noticeMessage =
 				<section
 					class="space-y-6"
 					data-case-workspace
+					data-document-review={documentCase ? "true" : undefined}
 					data-case-id={workspace.case.id}
 					data-actor-id={principal?.user.id}
 				>
@@ -342,7 +345,7 @@ const noticeMessage =
 								</div>
 							</div>
 						)}
-					<div class="fastt-card rounded-2xl border border-slate-700 bg-slate-900/95 p-4 shadow-xl">
+					<div class="py-2">
 						<div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
 							<div>
 								<>
@@ -356,16 +359,22 @@ const noticeMessage =
 											) : (
 												<CaseStatusBadge value={workspace.case.status} />
 											)}
-											<CaseStatusBadge value={workspace.case.priority} kind="priority" />
-											<CaseStatusBadge value={workspace.case.riskTier} kind="risk" />
+											{!closedDocument && (
+												<CaseStatusBadge value={workspace.case.priority} kind="priority" />
+											)}
+											{!closedDocument && (
+												<CaseStatusBadge value={workspace.case.riskTier} kind="risk" />
+											)}
 										</>
 									</div>
 									<h1 class="mt-2 text-2xl font-semibold text-white">
-										{workspace.case.summary ?? functionalLabel}
+										{documentCase
+											? (evidence?.title ?? "Documento")
+											: (workspace.case.summary ?? functionalLabel)}
 									</h1>
 									<p class="mt-1 text-sm text-slate-400">
 										{workspace.case.providerName || workspace.case.providerLegalName || "Proveedor"}{" "}
-										· {functionalLabel}
+										· {documentCase ? "Revisión documental" : functionalLabel}
 									</p>
 								</>
 							</div>
@@ -381,7 +390,7 @@ const noticeMessage =
 										variant="onDark"
 										size="sm"
 									>
-										Ficha del proveedor
+										Volver al proveedor
 									</Button>
 									{!(holderWorkspace && caseActionable) && (
 										<a
@@ -396,7 +405,7 @@ const noticeMessage =
 						</div>
 					</div>
 
-					<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+					<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
 						<div class="space-y-6">
 							<Card>
 								<>
@@ -436,7 +445,7 @@ const noticeMessage =
 											{caseActionable && <CaseStatusBadge value={workspace.case.stage} />}
 										</>
 									</div>
-									{workspace.tasks.length > 0 && (
+									{!closedDocument && workspace.tasks.length > 0 && (
 										<ul
 											aria-label="Responsable y plazo de la revisión"
 											class="mt-4 divide-y divide-slate-200 border-t border-slate-200"
@@ -536,7 +545,19 @@ const noticeMessage =
 												<Button href="#decision-composer">Registrar decisión</Button>
 											</div>
 										)}
-									<details class="mt-5" open={!holderWorkspace}>
+									{closedDocument && latestOutcome && (
+										<div class="mt-3 space-y-1 border-t border-slate-200 pt-3 text-sm text-slate-700">
+											<p>{fmt.format(latestOutcome.appliedAt ?? latestOutcome.createdAt)}</p>
+											<p>
+												{reasonById.get(latestOutcome.reasonCodeId)?.label ??
+													"Motivo no disponible"}
+											</p>
+											{latestOutcome.comment && (
+												<p class="whitespace-pre-wrap">{latestOutcome.comment}</p>
+											)}
+										</div>
+									)}
+									<details class="mt-5" open={!holderWorkspace && !documentCase}>
 										<summary class="cursor-pointer text-sm font-semibold">
 											Detalles del expediente
 										</summary>
@@ -608,213 +629,223 @@ const noticeMessage =
 								</Card>
 							)}
 
-							<Card id="decision-composer">
-								<div class="flex items-start justify-between gap-4">
-									<>
-										<div>
-											<>
-												<p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-													Resultado de la revisión
-												</p>
-												<h2 class="mt-1 text-lg font-semibold">
-													{caseActionable
-														? holderWorkspace
-															? "Registrar decisión"
-															: "Preparar decisión"
-														: "Decisiones del expediente"}
-												</h2>
-											</>
-										</div>
-										{caseActionable && !holderWorkspace && (
-											<span
-												class:list={[
-													"rounded-full px-3 py-1 text-xs font-semibold",
-													commandsEnabled && caseProviderAvailable && canProposeDecision
-														? "bg-emerald-100 text-emerald-800"
-														: "bg-amber-100 text-amber-800",
-												]}
-											>
-												{commandsEnabled && caseProviderAvailable && canProposeDecision
-													? "Puede registrar una propuesta"
-													: "Solo lectura"}
-											</span>
-										)}
-									</>
-								</div>
-								{commandsEnabled &&
-								caseProviderAvailable &&
-								caseActionable &&
-								workspace.case.status !== "waiting_information" &&
-								canProposeDecision &&
-								!pendingDecisionReview ? (
-									<form
-										class="mt-5 space-y-4"
-										data-case-command
-										data-endpoint={`/api/admin/v1/cases/${workspace.case.id}/propose-decision`}
-										data-approval-comment={evidence?.approvalWarnings.length ? "true" : "false"}
-										data-bank-review={workspace.case.domain === "payments" ? "true" : "false"}
-									>
-										<input type="hidden" name="caseVersion" value={workspace.case.version} />
-										<input type="hidden" name="evidenceRevision" value={evidence?.revision ?? ""} />
-										<fieldset class="text-sm">
-											<legend class="font-semibold">Resultado de la revisión</legend>
-											<div class="mt-2 flex flex-wrap gap-2">
-												{allowedDecisionValues.map((decision) => (
-													<label class="fastt-row-card flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 font-medium has-checked:border-slate-900 has-checked:bg-slate-100 has-disabled:cursor-not-allowed has-disabled:opacity-60">
-														<input
-															type="radio"
-															name="decision"
-															required
-															value={decision}
-															data-effect={decisionEffects[decision]}
-															disabled={
-																decision === "approved" &&
-																Boolean(evidence?.approvalBlockers.length)
-															}
-														/>
-														{decisionLabels[decision] ?? decision}
-													</label>
-												))}
+							{!closedDocument && (
+								<Card id="decision-composer">
+									<div class="flex items-start justify-between gap-4">
+										<>
+											<div>
+												<>
+													<p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+														Resultado de la revisión
+													</p>
+													<h2 class="mt-1 text-lg font-semibold">
+														{caseActionable
+															? holderWorkspace
+																? "Registrar decisión"
+																: "Preparar decisión"
+															: "Decisiones del expediente"}
+													</h2>
+												</>
 											</div>
-										</fieldset>
-										<div class="text-sm">
-											<label for="case-decision-reason" class="block font-medium">
-												Motivo de política
-											</label>
-											<p class="mt-2 text-slate-600" data-reason-display>
-												Elige un resultado para ver los motivos.
-											</p>
-											<div hidden data-reason-picker>
-												<Select
-													id="case-decision-reason"
-													name="reasonCode"
-													class="mt-2"
-													closeOnScroll
-													required
+											{caseActionable && !holderWorkspace && (
+												<span
+													class:list={[
+														"rounded-full px-3 py-1 text-xs font-semibold",
+														commandsEnabled && caseProviderAvailable && canProposeDecision
+															? "bg-emerald-100 text-emerald-800"
+															: "bg-amber-100 text-amber-800",
+													]}
 												>
-													<option value="">Selecciona un resultado primero</option>
-													{workspace.reasons.map((reason) => (
-														<option
-															value={reason.code}
-															data-decision={reason.decision}
-															data-requires-comment={reason.requiresComment ? "true" : "false"}
-														>
-															{reason.label}
-														</option>
-													))}
-												</Select>
-											</div>
-										</div>
-										{coverageContext?.kind && <CoverageReviewFields kind={coverageContext.kind} />}
-										<label class="block text-sm font-medium">
-											Comentario{" "}
-											<span data-comment-requirement class="text-slate-500">
-												Opcional según el motivo
-											</span>
-											<Textarea
-												name="comment"
-												class="mt-2"
-												rows="4"
-												placeholder="Explica discrepancias o información solicitada."
-											/>
-										</label>
-										<div
-											class="fastt-notice rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
-											data-decision-effect
+													{commandsEnabled && caseProviderAvailable && canProposeDecision
+														? "Puede registrar una propuesta"
+														: "Solo lectura"}
+												</span>
+											)}
+										</>
+									</div>
+									{commandsEnabled &&
+									caseProviderAvailable &&
+									caseActionable &&
+									workspace.case.status !== "waiting_information" &&
+									canProposeDecision &&
+									!pendingDecisionReview ? (
+										<form
+											class="mt-5 space-y-4"
+											data-case-command
+											data-endpoint={`/api/admin/v1/cases/${workspace.case.id}/propose-decision`}
+											data-approval-comment={evidence?.approvalWarnings.length ? "true" : "false"}
+											data-bank-review={workspace.case.domain === "payments" ? "true" : "false"}
 										>
-											<strong>Efecto antes de decidir:</strong> selecciona un resultado para ver qué
-											fuente cambiará. La propuesta quedará ligada a la versión{" "}
-											{workspace.case.version}, la política citada y la revisión de evidencia{" "}
-											{evidence?.revision.slice(0, 8)}.
-										</div>
-										{evidence?.approvalBlockers.length ? (
-											<p class="text-sm text-amber-800">
-												La aprobación está deshabilitada hasta resolver la evidencia faltante.
-												Puedes pedir información o rechazarla con el motivo correspondiente.
-											</p>
-										) : null}
-										{evidence?.approvalWarnings.length ? (
-											<p class="text-sm text-amber-800">
-												La aprobación requiere justificar estas señales:{" "}
-												{evidence.approvalWarnings.join(" · ")}.
-											</p>
-										) : null}
-										<p
-											class="hidden rounded-xl px-4 py-3 text-sm"
-											data-command-message
-											role="status"
-											aria-live="polite"
-										/>
-										<Button type="submit">Proponer decisión</Button>
-									</form>
-								) : pendingDecisionReview ? (
-									<p class="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
-										Ya existe una decisión pendiente de control o de reconciliación. Revisa su
-										estado y la auditoría antes de registrar otra propuesta.
-									</p>
-								) : workspace.case.status === "waiting_information" ? (
-									<div class="fastt-notice mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
-										Revisa el estado de la solicitud abajo. El caso volverá a revisión cuando se
-										reciba una respuesta; no se creará otra propuesta mientras espera información.
-									</div>
-								) : !caseActionable ? (
-									<div
-										class="fastt-notice mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"
-										data-case-closed
-									>
-										<p class="font-semibold">Caso cerrado: no admite nuevas decisiones</p>
-										<p class="mt-1">
-											{latestOutcome
-												? `Última decisión aplicada: ${decisionLabels[latestOutcome.decision] ?? latestOutcome.decision}, el ${fmt.format(latestOutcome.appliedAt ?? latestOutcome.createdAt)}.`
-												: "No hay una decisión aplicada en este expediente. El cierre no equivale a una aprobación."}
-										</p>
-										<div class="mt-3">
-											<Button
-												href={`/admin/audit?providerId=${workspace.case.providerId}&caseId=${workspace.case.id}`}
-												variant="secondary"
-												size="sm"
+											<input type="hidden" name="caseVersion" value={workspace.case.version} />
+											<input
+												type="hidden"
+												name="evidenceRevision"
+												value={evidence?.revision ?? ""}
+											/>
+											<fieldset class="text-sm">
+												<legend class="font-semibold">Resultado de la revisión</legend>
+												<div class="mt-2 flex flex-wrap gap-2">
+													{allowedDecisionValues.map((decision) => (
+														<label class="fastt-row-card flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 font-medium has-checked:border-slate-900 has-checked:bg-slate-100 has-disabled:cursor-not-allowed has-disabled:opacity-60">
+															<input
+																type="radio"
+																name="decision"
+																required
+																value={decision}
+																data-effect={decisionEffects[decision]}
+																disabled={
+																	decision === "approved" &&
+																	Boolean(evidence?.approvalBlockers.length)
+																}
+															/>
+															{decisionLabels[decision] ?? decision}
+														</label>
+													))}
+												</div>
+											</fieldset>
+											<div class="text-sm">
+												<label for="case-decision-reason" class="block font-medium">
+													Motivo de política
+												</label>
+												<p class="mt-2 text-slate-600" data-reason-display>
+													Elige un resultado para ver los motivos.
+												</p>
+												<div hidden data-reason-picker>
+													<Select
+														id="case-decision-reason"
+														name="reasonCode"
+														class="mt-2"
+														closeOnScroll
+														required
+													>
+														<option value="">Selecciona un resultado primero</option>
+														{workspace.reasons.map((reason) => (
+															<option
+																value={reason.code}
+																data-decision={reason.decision}
+																data-requires-comment={reason.requiresComment ? "true" : "false"}
+															>
+																{reason.label}
+															</option>
+														))}
+													</Select>
+												</div>
+											</div>
+											{coverageContext?.kind && (
+												<CoverageReviewFields kind={coverageContext.kind} />
+											)}
+											<label class="block text-sm font-medium">
+												Comentario{" "}
+												<span data-comment-requirement class="text-slate-500">
+													Opcional según el motivo
+												</span>
+												<Textarea
+													name="comment"
+													class="mt-2"
+													rows="4"
+													placeholder="Explica discrepancias o información solicitada."
+												/>
+											</label>
+											<div
+												class="fastt-notice rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+												data-decision-effect
 											>
-												Ver auditoría del expediente
-											</Button>
-										</div>
-									</div>
-								) : !commandsEnabled ? (
-									<div class="fastt-card mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-										<p class="text-sm text-slate-700">
-											Las decisiones están en modo consulta en este entorno. Esta configuración no
-											indica que falten permisos en tu cuenta.
+												<strong>Efecto antes de decidir:</strong> selecciona un resultado para ver
+												qué fuente cambiará. La propuesta quedará ligada a la versión{" "}
+												{workspace.case.version}, la política citada y la revisión de evidencia{" "}
+												{evidence?.revision.slice(0, 8)}.
+											</div>
+											{evidence?.approvalBlockers.length ? (
+												<p class="text-sm text-amber-800">
+													La aprobación está deshabilitada hasta resolver la evidencia faltante.
+													Puedes pedir información o rechazarla con el motivo correspondiente.
+												</p>
+											) : null}
+											{evidence?.approvalWarnings.length ? (
+												<p class="text-sm text-amber-800">
+													La aprobación requiere justificar estas señales:{" "}
+													{evidence.approvalWarnings.join(" · ")}.
+												</p>
+											) : null}
+											<p
+												class="hidden rounded-xl px-4 py-3 text-sm"
+												data-command-message
+												role="status"
+												aria-live="polite"
+											/>
+											<Button type="submit">Proponer decisión</Button>
+										</form>
+									) : pendingDecisionReview ? (
+										<p class="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+											Ya existe una decisión pendiente de control o de reconciliación. Revisa su
+											estado y la auditoría antes de registrar otra propuesta.
 										</p>
-										{legacyReviewHref ? (
-											<div class="mt-4">
-												<Button href={legacyReviewHref} reload variant="secondary">
-													Continuar revisión del área
+									) : workspace.case.status === "waiting_information" ? (
+										<div class="fastt-notice mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+											Revisa el estado de la solicitud abajo. El caso volverá a revisión cuando se
+											reciba una respuesta; no se creará otra propuesta mientras espera información.
+										</div>
+									) : !caseActionable ? (
+										<div
+											class="fastt-notice mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"
+											data-case-closed
+										>
+											<p class="font-semibold">Caso cerrado: no admite nuevas decisiones</p>
+											<p class="mt-1">
+												{latestOutcome
+													? `Última decisión aplicada: ${decisionLabels[latestOutcome.decision] ?? latestOutcome.decision}, el ${fmt.format(latestOutcome.appliedAt ?? latestOutcome.createdAt)}.`
+													: "No hay una decisión aplicada en este expediente. El cierre no equivale a una aprobación."}
+											</p>
+											<div class="mt-3">
+												<Button
+													href={`/admin/audit?providerId=${workspace.case.providerId}&caseId=${workspace.case.id}`}
+													variant="secondary"
+													size="sm"
+												>
+													Ver auditoría del expediente
 												</Button>
 											</div>
-										) : (
-											<p class="mt-2 text-sm text-slate-600">
-												Solicita al responsable de operaciones que habilite el flujo de revisión
-												correspondiente a este caso.
+										</div>
+									) : !commandsEnabled ? (
+										<div class="fastt-card mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+											<p class="text-sm text-slate-700">
+												Las decisiones están en modo consulta en este entorno. Esta configuración no
+												indica que falten permisos en tu cuenta.
 											</p>
-										)}
-									</div>
-								) : !caseProviderAvailable ? (
-									<div class="fastt-notice mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
-										<p class="font-semibold">Operaciones no habilitadas para este proveedor</p>
-										<p class="mt-1">
-											Consulta la evidencia en esta vista. Las operaciones requieren un proveedor
-											vigente y habilitado en la cohorte del Centro de Mando.
-										</p>
-									</div>
-								) : (
-									<div class="fastt-notice mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-										<p class="font-semibold">No tienes permiso para decidir en {functionalLabel}</p>
-										<p class="mt-1">
-											Puedes consultar la evidencia, el historial y el estado del segundo control.
-											Solicita el permiso del área para proponer, aprobar o devolver una decisión.
-										</p>
-									</div>
-								)}
-							</Card>
+											{legacyReviewHref ? (
+												<div class="mt-4">
+													<Button href={legacyReviewHref} reload variant="secondary">
+														Continuar revisión del área
+													</Button>
+												</div>
+											) : (
+												<p class="mt-2 text-sm text-slate-600">
+													Solicita al responsable de operaciones que habilite el flujo de revisión
+													correspondiente a este caso.
+												</p>
+											)}
+										</div>
+									) : !caseProviderAvailable ? (
+										<div class="fastt-notice mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+											<p class="font-semibold">Operaciones no habilitadas para este proveedor</p>
+											<p class="mt-1">
+												Consulta la evidencia en esta vista. Las operaciones requieren un proveedor
+												vigente y habilitado en la cohorte del Centro de Mando.
+											</p>
+										</div>
+									) : (
+										<div class="fastt-notice mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+											<p class="font-semibold">
+												No tienes permiso para decidir en {functionalLabel}
+											</p>
+											<p class="mt-1">
+												Puedes consultar la evidencia, el historial y el estado del segundo control.
+												Solicita el permiso del área para proponer, aprobar o devolver una decisión.
+											</p>
+										</div>
+									)}
+								</Card>
+							)}
 
 							{signerReview && (
 								<CaseSignerReview
@@ -827,68 +858,70 @@ const noticeMessage =
 								/>
 							)}
 							<Card id="review-history">
-								<h2 class="mt-1 text-lg font-semibold">
-									{holderWorkspace ? "Historial de la revisión" : "Cronología operacional"}
-								</h2>
-								{historicalWorkspaces.length > 0 && (
-									<ul class="mt-4 space-y-2 text-sm">
-										{historicalWorkspaces.map((previous) => (
-											<li>
-												<details
-													id={`history-${previous.id}`}
-													open={Astro.url.searchParams.get("history") === previous.id}
-													class="scroll-mt-6 border-b border-slate-200 py-2"
-												>
-													<summary class="cursor-pointer font-medium">
-														{previous.caseNumber} · {fmt.format(previous.openedAt)}
-													</summary>
-													<ul class="mt-2 space-y-2 pl-4">
-														{previous.detail?.activities.map((event) => (
-															<li>
-																{event.summary} · {fmt.format(event.createdAt)}
-															</li>
-														))}
-														{previous.detail?.decisions
-															.filter((decision) => decision.status === "applied")
-															.map((decision) => (
+								<details open={!documentCase}>
+									<summary class="cursor-pointer text-sm font-semibold">
+										{holderWorkspace ? "Historial de la revisión" : "Cronología operacional"}
+									</summary>
+									{historicalWorkspaces.length > 0 && (
+										<ul class="mt-4 space-y-2 text-sm">
+											{historicalWorkspaces.map((previous) => (
+												<li>
+													<details
+														id={`history-${previous.id}`}
+														open={Astro.url.searchParams.get("history") === previous.id}
+														class="scroll-mt-6 border-b border-slate-200 py-2"
+													>
+														<summary class="cursor-pointer font-medium">
+															{previous.caseNumber} · {fmt.format(previous.openedAt)}
+														</summary>
+														<ul class="mt-2 space-y-2 pl-4">
+															{previous.detail?.activities.map((event) => (
 																<li>
-																	Decisión registrada:{" "}
-																	{decisionLabels[decision.decision] ?? decision.decision}
-																	{" · "}
-																	{fmt.format(decision.appliedAt ?? decision.createdAt)}
-																	{decision.comment && (
-																		<p class="whitespace-pre-wrap">{decision.comment}</p>
-																	)}
+																	{event.summary} · {fmt.format(event.createdAt)}
 																</li>
 															))}
-														{!previous.detail?.activities.length &&
-															!previous.detail?.decisions.some(
-																(decision) => decision.status === "applied"
-															) && <li>No hay actividad ni decisiones aplicadas registradas.</li>}
-													</ul>
-												</details>
-											</li>
-										))}
-									</ul>
-								)}
-								{workspace.activities.length ? (
-									<ol class="mt-4 space-y-3">
-										{workspace.activities.map((event) => (
-											<li class="border-l-2 border-slate-200 pl-4">
-												<p class="text-sm font-medium">{event.summary}</p>
-												<p class="mt-1 text-xs text-slate-500">{fmt.format(event.createdAt)}</p>
-											</li>
-										))}
-									</ol>
-								) : (
-									<p class="mt-4 text-sm text-slate-600">
-										Todavía no hay acciones registradas en este expediente.
-									</p>
-								)}
+															{previous.detail?.decisions
+																.filter((decision) => decision.status === "applied")
+																.map((decision) => (
+																	<li>
+																		Decisión registrada:{" "}
+																		{decisionLabels[decision.decision] ?? decision.decision}
+																		{" · "}
+																		{fmt.format(decision.appliedAt ?? decision.createdAt)}
+																		{decision.comment && (
+																			<p class="whitespace-pre-wrap">{decision.comment}</p>
+																		)}
+																	</li>
+																))}
+															{!previous.detail?.activities.length &&
+																!previous.detail?.decisions.some(
+																	(decision) => decision.status === "applied"
+																) && <li>No hay actividad ni decisiones aplicadas registradas.</li>}
+														</ul>
+													</details>
+												</li>
+											))}
+										</ul>
+									)}
+									{workspace.activities.length ? (
+										<ol class="mt-4 space-y-3">
+											{workspace.activities.map((event) => (
+												<li class="border-l-2 border-slate-200 pl-4">
+													<p class="text-sm font-medium">{event.summary}</p>
+													<p class="mt-1 text-xs text-slate-500">{fmt.format(event.createdAt)}</p>
+												</li>
+											))}
+										</ol>
+									) : (
+										<p class="mt-4 text-sm text-slate-600">
+											Todavía no hay acciones registradas en este expediente.
+										</p>
+									)}
+								</details>
 							</Card>
 						</div>
 
-						<aside class="space-y-4">
+						<aside class="min-w-0 space-y-4" aria-label="Detalles operativos de la revisión">
 							<CaseNextAction
 								assignmentOnly={holderWorkspace}
 								caseId={workspace.case.id}
@@ -906,10 +939,12 @@ const noticeMessage =
 								legacyReviewHref={legacyReviewHref}
 								commercialAgreement={workspace.case.sourceType === "ProviderCommercialAgreement"}
 							/>
-							<CaseRelatedReviews
-								reviews={relatedReviews}
-								returnTo={requestedReturn ? returnHref : Astro.url.pathname}
-							/>
+							{!documentCase && (
+								<CaseRelatedReviews
+									reviews={relatedReviews}
+									returnTo={requestedReturn ? returnHref : Astro.url.pathname}
+								/>
+							)}
 							<Card>
 								<h2 class="font-semibold">Plazo de revisión · Bolivia</h2>
 								{workspace.timers.map((timer) => (
@@ -1160,6 +1195,33 @@ const noticeMessage =
 		)
 	}
 </InternalAdminLayout>
+
+<style>
+	[data-document-review="true"] :global(summary) {
+		cursor: pointer;
+		min-height: 44px;
+		padding: 12px 8px;
+		border-radius: 8px;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 20px;
+		color: #334155;
+		transition: background-color 120ms ease;
+	}
+	[data-document-review="true"] :global(summary:hover) {
+		background-color: #f1f5f9;
+	}
+	[data-document-review="true"] :global(summary:focus-visible) {
+		outline: 2px solid #475569;
+		outline-offset: 3px;
+	}
+	[data-document-review="true"] :global(summary::marker) {
+		color: #64748b;
+	}
+	[data-document-review="true"] :global(details[open] > summary) {
+		margin-bottom: 12px;
+	}
+</style>
 
 <script>
 	import {
