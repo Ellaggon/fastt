@@ -117,11 +117,19 @@ const processingErrorMessages: Record<string, string> = {
 >
 	<header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 		<div>
-			<p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-				Investigación de evidencia
-			</p>
+			{
+				!documentReview && (
+					<p class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+						Investigación de evidencia
+					</p>
+				)
+			}
 			<h2 id="case-evidence-title" class="mt-1 text-lg font-semibold">{evidence.title}</h2>
-			<p class="mt-2 max-w-3xl text-sm text-slate-600">{evidence.description}</p>
+			{
+				!documentReview && (
+					<p class="mt-2 max-w-3xl text-sm text-slate-600">{evidence.description}</p>
+				)
+			}
 		</div>
 		{
 			!focusedReview && (
@@ -305,10 +313,12 @@ const processingErrorMessages: Record<string, string> = {
 				.map((fact) => (
 					<div
 						class:list={[
-							"rounded-xl border p-3",
+							documentReview ? "min-w-0 border-t border-slate-200 py-3" : "rounded-xl border p-3",
 							fact.tone === "critical"
 								? "border-red-200 bg-red-50"
-								: "border-slate-200 bg-slate-50",
+								: documentReview
+									? ""
+									: "border-slate-200 bg-slate-50",
 						]}
 					>
 						<>
@@ -432,47 +442,49 @@ const processingErrorMessages: Record<string, string> = {
 		)
 	}
 
-	<div>
-		<h3 class="text-sm font-semibold text-slate-900">
-			{focusedReview ? "Respaldos del proveedor" : "Criterios de decisión"}
-		</h3>
-		{
-			documentReview && (
-				<p class="mt-1 text-xs text-slate-600">
-					Estado de otros respaldos de la cuenta. La decisión de este expediente solo afecta al
-					archivo asociado.
-				</p>
-			)
-		}
-		<ul class="mt-3 grid gap-3 lg:grid-cols-2">
-			{
-				evidence.signals
-					.filter((signal) => signal.key !== "source_integrity")
-					.filter((signal) => !paymentReview || signal.key !== "holder_match")
-					.filter((signal) => !fiscalReview || !["tin_bureau", "fiscal_state"].includes(signal.key))
-					.map((signal) => (
-						<li class:list={["rounded-xl border p-3", signalClass[signal.status]]}>
-							<>
-								<div class="flex items-center justify-between gap-3">
-									<>
-										<span class="text-sm font-semibold">{signal.label}</span>
-										<span class="text-[11px] font-semibold tracking-wide uppercase">
-											{signal.statusLabel ?? signalLabel[signal.status]}
-										</span>
-									</>
-								</div>
-								{signal.area && (
-									<p class="mt-2 text-xs font-medium opacity-80">
-										Área: {verificationTabLabel(signal.area)}
-									</p>
-								)}
-								<p class="mt-1 text-xs leading-5 opacity-80">{signal.detail}</p>
-							</>
-						</li>
-					))
-			}
-		</ul>
-	</div>
+	{
+		!documentReview && (
+			<div>
+				<h3 class="text-sm font-semibold text-slate-900">
+					{focusedReview ? "Respaldos del proveedor" : "Criterios de decisión"}
+				</h3>
+				{documentReview && (
+					<p class="mt-1 text-xs text-slate-600">
+						Estado de otros respaldos de la cuenta. La decisión de este expediente solo afecta al
+						archivo asociado.
+					</p>
+				)}
+				<ul class="mt-3 grid gap-3 lg:grid-cols-2">
+					{evidence.signals
+						.filter((signal) => signal.key !== "source_integrity")
+						.filter((signal) => !paymentReview || signal.key !== "holder_match")
+						.filter(
+							(signal) => !fiscalReview || !["tin_bureau", "fiscal_state"].includes(signal.key)
+						)
+						.map((signal) => (
+							<li class:list={["rounded-xl border p-3", signalClass[signal.status]]}>
+								<>
+									<div class="flex items-center justify-between gap-3">
+										<>
+											<span class="text-sm font-semibold">{signal.label}</span>
+											<span class="text-[11px] font-semibold tracking-wide uppercase">
+												{signal.statusLabel ?? signalLabel[signal.status]}
+											</span>
+										</>
+									</div>
+									{signal.area && (
+										<p class="mt-2 text-xs font-medium opacity-80">
+											Área: {verificationTabLabel(signal.area)}
+										</p>
+									)}
+									<p class="mt-1 text-xs leading-5 opacity-80">{signal.detail}</p>
+								</>
+							</li>
+						))}
+				</ul>
+			</div>
+		)
+	}
 
 	{
 		evidence.artifact?.kind === "document" && (

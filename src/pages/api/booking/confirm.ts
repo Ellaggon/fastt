@@ -29,7 +29,7 @@ import {
 import { createBookingFromHold } from "@/modules/booking/public"
 import { bookingFromHoldRepository } from "@/container/booking.container"
 import { tourTrustRepository } from "@/container"
-import { applyInventoryMutation } from "@/modules/inventory/public"
+import { applyInventoryMutation, isHoldCommercialSnapshot } from "@/modules/inventory/public"
 import { logger } from "@/lib/observability/logger"
 import { incrementCounter } from "@/lib/observability/metrics"
 import { getFeatureFlags } from "@/config/featureFlags"
@@ -123,6 +123,7 @@ async function findHoldMeta(holdId: string): Promise<{
 	isTourSlot: boolean
 	policySnapshotJson: unknown
 	priceQuoteId: string | null
+	commercialSnapshotJson: unknown
 }> {
 	const row = await db
 		.select({
@@ -133,6 +134,7 @@ async function findHoldMeta(holdId: string): Promise<{
 			productType: Product.productType,
 			policySnapshotJson: Hold.policySnapshotJson,
 			priceQuoteId: Hold.priceQuoteId,
+			commercialSnapshotJson: Hold.commercialSnapshotJson,
 			departureDate: Hold.checkIn,
 		})
 		.from(InventoryLock)
@@ -151,6 +153,7 @@ async function findHoldMeta(holdId: string): Promise<{
 		isTourSlot: variantKind === "tour_slot" || productType === "tour",
 		policySnapshotJson: row?.policySnapshotJson ?? null,
 		priceQuoteId: String(row?.priceQuoteId ?? "").trim() || null,
+		commercialSnapshotJson: row?.commercialSnapshotJson ?? null,
 	}
 }
 
@@ -284,6 +287,10 @@ export const POST: APIRoute = async ({ request }) => {
 			capability: "booking",
 			resourceIds: departure.map((resource) => resource.resourceId),
 			forceForTour: true,
+			existingHold:
+				holdMeta.isTourSlot && isHoldCommercialSnapshot(holdMeta.commercialSnapshotJson)
+					? { hasAgreementSnapshot: Boolean(holdMeta.commercialSnapshotJson.commercialAgreement) }
+					: undefined,
 		})
 		await assertProductLineGate({
 			providerId: providerIdForHold,

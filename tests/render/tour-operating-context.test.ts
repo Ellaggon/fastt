@@ -243,7 +243,7 @@ describe("experience operation and applicable licenses", () => {
 		})
 		expect(html).toContain("Licencias aplicables")
 		expect(html).toContain("type=operating_license#tour-evidence-tour-activity")
-		expect(html).toContain("/product/tour-a?type=")
+		expect(html).toContain("/product/tour-a/requirements?type=")
 	})
 	it("keeps the stored declaration visible without offering a save action to a read-only user", async () => {
 		const container = await AstroContainer.create()

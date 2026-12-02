@@ -409,7 +409,7 @@ describe("tour document detours", () => {
 			})!,
 			base
 		)
-		expect(result.pathname).toBe("/product/tour-a")
+		expect(result.pathname).toBe("/product/tour-a/requirements")
 		expect(result.hash).toBe("#experience-safety")
 		expect(Object.fromEntries(result.searchParams)).toMatchObject({
 			returnTo,

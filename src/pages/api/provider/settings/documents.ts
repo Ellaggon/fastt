@@ -37,6 +37,9 @@ const submitSchema = z.object({
 		"operating_license",
 		"insurance",
 		"address_proof",
+		"guide_credential",
+		"route_review",
+		"safety_protocol",
 	]),
 	fileUrl: z
 		.string()

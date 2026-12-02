@@ -44,6 +44,6 @@ it("places a synthetic safety licence and its correction link in Safety only", a
 	expect(safety).toContain(
 		"type=operating_license%3A%3Atest.safety-permit#tour-evidence-tour-safety"
 	)
-	expect(safety).toContain("/product/a?type=")
+	expect(safety).toContain("/product/a/requirements?type=")
 	expect(activity).not.toContain("Respaldo de seguridad de prueba")
 })

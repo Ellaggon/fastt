@@ -31,7 +31,8 @@ const {
 	resourceChoices,
 } = Astro.props as Props
 const tourSurface = true
-const guideCredential = selectedType === "operating_license::tour.guide_credential"
+const guideCredential =
+	selectedType === "operating_license::tour.guide_credential" || selectedType === "guide_credential"
 const operatorLicense = selectedType === "operating_license::tour.operator_license"
 const insurance = selectedType?.split("::")[0] === "insurance"
 const subjectOptions = guideCredential

@@ -97,6 +97,9 @@ export type ProviderDocumentType =
 	| "operating_license"
 	| "insurance"
 	| "address_proof"
+	| "guide_credential"
+	| "route_review"
+	| "safety_protocol"
 
 export type ProviderDocumentStatus = "pending" | "verified" | "rejected" | "superseded"
 export type ProviderDocumentSubjectType =
@@ -251,6 +254,23 @@ export const providerDocumentTypes: Array<{
 		value: "address_proof",
 		label: "Comprobante de domicilio",
 		description: "Factura de servicios u otro respaldo de dirección (payouts).",
+	},
+	{
+		value: "guide_credential",
+		label: "Credencial personal del guía",
+		description:
+			"Credencial del guía declarado, sujeta a revisión de identidad, alcance y vigencia.",
+	},
+	{
+		value: "route_review",
+		label: "Revisión de permisos del itinerario",
+		description:
+			"Respaldo de la revisión de permisos y aplicabilidad del recorrido; no equivale a un permiso.",
+	},
+	{
+		value: "safety_protocol",
+		label: "Protocolo de seguridad y emergencias",
+		description: "Protocolo correspondiente a la actividad y al recorrido declarados.",
 	},
 ]
 
@@ -1481,8 +1501,14 @@ async function submitProviderDocumentAttempt(
 	const evidence = validateProviderDocumentEvidence(
 		{
 			...params.evidence,
-			requireOperationScope:
-				type === "ownership_proof" || type === "operating_license" || type === "insurance",
+			requireOperationScope: [
+				"ownership_proof",
+				"operating_license",
+				"insurance",
+				"guide_credential",
+				"route_review",
+				"safety_protocol",
+			].includes(type),
 		},
 		{
 			requireProductScope: params.requireProductScope,

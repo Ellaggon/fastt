@@ -80,7 +80,7 @@ export function buildTourDiagnostic(input: {
 		const href =
 			definition.axis === "authorization"
 				? id === "experience_authorization"
-					? `/product/${encodeURIComponent(productId)}#experience-requirements`
+					? `/product/${encodeURIComponent(productId)}/requirements#experience-requirements`
 					: `/provider/settings/verification?line=tour`
 				: completeToPublishStepHref(
 						productId,
@@ -117,7 +117,7 @@ export function buildTourDiagnostic(input: {
 			const target = new URL(result.action.href, "http://fastt.local")
 			if (
 				target.pathname.startsWith("/provider/settings/verification") ||
-				(target.pathname === `/product/${encodeURIComponent(productId)}` &&
+				(target.pathname === `/product/${encodeURIComponent(productId)}/requirements` &&
 					target.hash === "#experience-requirements")
 			) {
 				target.searchParams.set("line", "tour")

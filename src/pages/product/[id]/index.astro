@@ -5,7 +5,6 @@ import ProductLocationSummary from "@/components/product/ProductLocationSummary.
 import ProductMediaGallery from "@/components/product/ProductMediaGallery.astro"
 import ProductStayPreparationRow from "@/components/product/ProductStayPreparationRow.astro"
 import ProductTourWorkspaceSidebar from "@/components/product/ProductTourWorkspaceSidebar.astro"
-import TourExperienceRequirements from "@/components/tours/TourExperienceRequirements.astro"
 import Badge from "@/components/ui/Badge.astro"
 import Button from "@/components/ui/Button.astro"
 import Card from "@/components/ui/Card.astro"
@@ -24,8 +23,8 @@ import {
 } from "@/lib/playbook/product-preparation-coach"
 import { summarizeProductPreparation } from "@/lib/playbook/summarize-product-preparation"
 import { getProductOperationalSurface } from "@/lib/product/productOperationalSurface"
-import { loadProviderVerificationWorkspace } from "@/lib/provider-verification-workspace"
 import { routes } from "@/lib/routes"
+import { experienceRequirementsHref } from "@/lib/verification/experience-requirements-navigation"
 import { loadTourCommercialContext } from "@/lib/tours/loadTourCommercialContext"
 import { presentTourCatalogItem } from "@/lib/tours/tourCatalogPresentation"
 import { buildTourCommercialLinksForLoadedContext } from "@/lib/tours/tourProviderNavigation"
@@ -64,18 +63,11 @@ if (!owned) return Astro.redirect("/product/create")
 const vertical = getProductVerticalEntry(owned.productType)
 const isHotel = vertical.vertical === "hotel"
 const isTour = vertical.vertical === "tour"
-const requirementsModelPromise = isTour
-	? loadProviderVerificationWorkspace({
-			providerId,
-			sessionPermissions: providerSession.permissions,
-			providerRoleLabel: "Operaciones",
-			url: new URL(
-				`/provider/settings/verification?line=tour&experience=${encodeURIComponent(productId)}&${Astro.url.searchParams}`,
-				Astro.url
-			),
-			experienceWorkspace: true,
-		})
-	: null
+if (
+	isTour &&
+	(Astro.url.searchParams.has("type") || Astro.url.searchParams.has("documentSubmissionKey"))
+)
+	return Astro.redirect(experienceRequirementsHref(productId, Astro.url), 302)
 const isPackage = vertical.vertical === "package"
 const publicDetailHref = vertical.routes.publicDetailHref(productId)
 const publicationSuccess = Astro.url.searchParams.get("published") === "1"
@@ -227,7 +219,6 @@ const tourContinueHref =
 const tourDeleteLabel = `Eliminar ${vertical.labels.workspaceSingular.toLowerCase()}`
 
 timing.addTotal("productPage")
-const requirementsModel = await requirementsModelPromise
 timing.setHeader(Astro.response.headers)
 logRoutePerformance({
 	name: "product-page",
@@ -532,11 +523,6 @@ logRoutePerformance({
 				}
 
 				{
-					requirementsModel && (
-						<TourExperienceRequirements model={requirementsModel} productId={productId} />
-					)
-				}
-				{
 					isHotel ? (
 						<Card variant="flush" className="overflow-hidden bg-white text-slate-900">
 							<header class="border-b border-sky-100 bg-sky-50/80 px-5 py-4 md:px-6">
@@ -648,6 +634,14 @@ logRoutePerformance({
 	</section>
 
 	<script>
+		function forwardLegacyRequirements() {
+			if (!["#experience-requirements", "#experience-safety"].includes(location.hash)) return
+			const path = location.pathname.replace(/\/$/, "")
+			if (!/^\/product\/[^/]+$/.test(path)) return
+			location.replace(path + "/requirements" + location.search + location.hash)
+		}
+		forwardLegacyRequirements()
+		document.addEventListener("astro:page-load", forwardLegacyRequirements)
 		import "@/pages/product/_client/product-summary-hydration"
 	</script>
 </WorkspaceLayout>

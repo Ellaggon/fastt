@@ -31,7 +31,16 @@ describe("admin agreement next action", () => {
 	})
 	it("does not hide a renewal request behind an existing valid agreement", () => {
 		expect(adminAgreementPresentation("property_collect", "active", "requested").action).toBe(
-			"Preparar propuesta"
+			"Revisar solicitud anterior"
 		)
+	})
+	it("directs a standard prepared snapshot to the representative, never manual drafting", () => {
+		expect(
+			adminAgreementPresentation("property_collect", "proposal_requested", "requested", true)
+		).toMatchObject({
+			label: "Propuesta preparada",
+			actionable: false,
+			action: "Consultar firmante",
+		})
 	})
 })

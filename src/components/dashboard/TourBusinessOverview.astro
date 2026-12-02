@@ -226,15 +226,16 @@ const darkMetricCardClass =
 								</div>
 							)}
 							{preparation?.tourPresentation?.publicationBlockers.some(
-								(blocker) => blocker.id === "experience_authorization"
+								(blocker) =>
+									blocker.id === "experience_authorization" && blocker.responsible === "provider"
 							) && (
 								<p class="text-sm text-slate-600">
 									Revisa qué respaldos faltan para este paseo en{" "}
 									<a
-										href={resume.publicationHref}
+										href={`/product/${encodeURIComponent(session.productId)}/requirements`}
 										class="font-semibold underline underline-offset-4"
 									>
-										Pendientes para publicar
+										Operación y requisitos
 									</a>
 									.
 								</p>

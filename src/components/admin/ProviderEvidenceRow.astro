@@ -1,0 +1,129 @@
+---
+import Button from "@/components/ui/Button.astro"
+import type { ProviderDocumentRecord } from "@/lib/provider-documents"
+import { FileText, ShieldMinus } from "@lucide/astro"
+import DocumentReuseForm from "./DocumentReuseForm.astro"
+import ProviderDocumentAccess from "./ProviderDocumentAccess.astro"
+interface Props {
+	document: ProviderDocumentRecord
+	canPreview: boolean
+	cases: { id: string; sourceType: string; sourceRef: string; status: string }[]
+	definitions?: { id: string; label: string; capture: unknown }[]
+	allowWithdrawal?: boolean
+	context?: string
+}
+const {
+	document: doc,
+	canPreview,
+	cases,
+	definitions = [],
+	allowWithdrawal = false,
+	context,
+} = Astro.props
+const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "America/La_Paz" })
+---
+
+<article
+	class="min-w-0 border-b border-slate-200 py-4 last:border-b-0"
+	data-provider-evidence-row={doc.id}
+>
+	<div class="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+		<div class="flex min-w-0 items-start gap-3">
+			<FileText size={18} class="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+			<div class="min-w-0">
+				<h4 class="text-sm font-semibold text-slate-950">{doc.typeLabel}</h4>
+				{context && <p class="mt-1 text-xs text-slate-600">{context}</p>}
+				{doc.fileName && <p class="mt-1 text-xs break-all text-slate-500">{doc.fileName}</p>}
+			</div>
+		</div>
+		<div class="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+			<span
+				class:list={[
+					"text-xs font-semibold",
+					doc.status === "verified"
+						? "text-emerald-700"
+						: doc.status === "rejected"
+							? "text-rose-700"
+							: "text-slate-600",
+				]}>{doc.statusLabel}</span
+			>
+			<ProviderDocumentAccess document={doc} canPreview={canPreview} cases={cases} compact />
+		</div>
+	</div>
+	<details class="mt-2 pl-7 text-sm">
+		<summary class="w-fit cursor-pointer py-1 text-xs font-medium text-slate-600">Detalles</summary>
+		<dl class="mt-2 grid gap-3 text-xs sm:grid-cols-3">
+			<div>
+				<dt class="text-slate-500">Emisor</dt><dd class="mt-1 text-slate-800">
+					{doc.issuer || "No informado"}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-slate-500">Vencimiento</dt><dd class="mt-1 text-slate-800">
+					{doc.expiresAt ? fmt.format(doc.expiresAt) : "No informado"}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-slate-500">Última revisión</dt><dd class="mt-1 text-slate-800">
+					{doc.reviewedAt ? fmt.format(doc.reviewedAt) : "Pendiente"}
+				</dd>
+			</div>
+		</dl>
+		{
+			doc.reviewNotes && (
+				<p class="mt-3 text-xs whitespace-pre-wrap text-slate-700">{doc.reviewNotes}</p>
+			)
+		}
+		{
+			doc.submissionNotes && (
+				<p class="mt-2 text-xs whitespace-pre-wrap text-slate-500">{doc.submissionNotes}</p>
+			)
+		}
+		{
+			doc.status === "verified" && (
+				<>
+					<DocumentReuseForm document={doc} definitions={definitions} />
+					{allowWithdrawal && (
+						<details class="mt-3">
+							<summary class="flex w-fit cursor-pointer items-center gap-2 py-2 text-xs font-medium text-rose-700">
+								<ShieldMinus size={14} aria-hidden="true" />
+								Retirar verificación
+							</summary>
+							<form
+								action="/api/admin/providers/documents"
+								method="post"
+								data-agreement-form
+								data-idempotent-command
+								class="mt-2 space-y-3 border-t border-slate-200 pt-3"
+							>
+								<input type="hidden" name="providerId" value={doc.providerId} />
+								<input type="hidden" name="documentId" value={doc.id} />
+								<input type="hidden" name="status" value="rejected" />
+								<input type="hidden" name="withdrawVerification" value="true" />
+								<label class="block text-sm font-medium text-slate-800">
+									Motivo visible para el proveedor
+									<textarea
+										name="reviewNotes"
+										required
+										minlength="10"
+										maxlength="500"
+										rows="3"
+										class="fastt-field mt-1 block w-full resize-y"
+									/>
+								</label>
+								<Button
+									type="submit"
+									variant="secondary"
+									class="border-rose-200 text-rose-700 hover:bg-rose-50"
+								>
+									Confirmar retiro
+								</Button>
+								<p role="status" data-agreement-feedback class="text-sm" />
+							</form>
+						</details>
+					)}
+				</>
+			)
+		}
+	</details>
+</article>

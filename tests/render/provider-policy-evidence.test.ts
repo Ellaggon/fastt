@@ -35,6 +35,28 @@ function model(state: "missing" | "pending_review" | null) {
 	} as unknown as ProviderVerificationWorkspaceModel
 }
 describe("provider versioned evidence", () => {
+	it.each([
+		["bo.tour.guide_credential", "operational_resources", "guide_credential"],
+		["bo.tour.route_applicability_review", "regulated_place", "route_review"],
+		["bo.tour.operational_safety", "platform_standards", "safety_protocol"],
+		["bo.tour.liability_insurance", "platform_standards", "insurance"],
+	])("connects upload for %s to its exact policy and definition", async (key, family, type) => {
+		const data = model("missing")
+		data.documentDefinitions = [
+			{ id: "identity-v1", key, family, label: "Respaldo operativo requerido" },
+		] as ProviderVerificationWorkspaceModel["documentDefinitions"]
+		data.tourResources = [
+			{ id: "guide-a", type: "guide", name: "Guía de prueba" },
+		] as ProviderVerificationWorkspaceModel["tourResources"]
+		const html = await (
+			await AstroContainer.create()
+		).renderToString(Evidence, { props: { model: data, productId: "tour-a" } })
+		expect(html).toContain("data-optional-upload-form")
+		expect(html).toContain(`name="type" value="${type}"`)
+		expect(html).toContain('name="policyVersionId" value="policy-a"')
+		expect(html).toContain('name="definitionVersionId"')
+		expect(html).toContain('value="identity-v1"')
+	})
 	it("names distinct entity requirements instead of repeating the transport file type", async () => {
 		const data = model(null)
 		data.documentDefinitions = [

@@ -12,8 +12,8 @@ export function tourCommercialAction(id: string, productId: string) {
 		id === "collection_model_undecided"
 			? "Configurar cobro"
 			: id === "agreement_proposal_required"
-				? "Solicitar propuesta"
-				: id === "agreement_acceptance_required"
+				? "Revisar condiciones"
+				: ["agreement_acceptance_required", "agreement_proposal_ready"].includes(id)
 					? "Revisar propuesta"
 					: id.startsWith("agreement_")
 						? "Revisar acuerdo comercial"
