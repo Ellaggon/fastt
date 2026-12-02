@@ -1,8 +1,11 @@
 import { safeVerificationReturn } from "@/lib/auth/returnTo"
 
-/** Canonical experience editor destination; legacy verification URLs remain entry adapters. */
+/** Canonical requirements workspace; legacy verification URLs remain entry adapters. */
 export function experienceRequirementsHref(productId: string, source?: URL): string {
-	const target = new URL(`/product/${encodeURIComponent(productId)}`, "http://fastt.local")
+	const target = new URL(
+		`/product/${encodeURIComponent(productId)}/requirements`,
+		"http://fastt.local"
+	)
 	for (const key of [
 		"type",
 		"renewDocumentId",

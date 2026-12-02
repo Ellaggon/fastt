@@ -1,9 +1,6 @@
 ---
 import TourPublishedReviewAction from "@/components/tours/TourPublishedReviewAction.astro"
 import TourReviewStatus from "@/components/tours/TourReviewStatus.astro"
-import TourExperienceRequirements from "@/components/tours/TourExperienceRequirements.astro"
-import { getProviderSessionSurfaceFromRequest } from "@/lib/auth/providerSessionSurface"
-import { loadProviderVerificationWorkspace } from "@/lib/provider-verification-workspace"
 import { requireInternalPermission } from "@/lib/auth/internal-authorization"
 import { findActiveComplianceCase } from "@/lib/casework/compliance-casework"
 import { readProviderHolderProfile } from "@/lib/provider-holder-profile"
@@ -80,10 +77,10 @@ const vertical = getProductVerticalEntry(owned.productType)
 const isHotel = vertical.vertical === "hotel"
 const isTour = vertical.vertical === "tour"
 const verificationHref = isTour
-	? `/product/${encodeURIComponent(productId)}#experience-requirements`
+	? `/product/${encodeURIComponent(productId)}/requirements?${new URLSearchParams({ returnTo: Astro.url.pathname + Astro.url.search })}#experience-requirements`
 	: `${routes.providerSettingsVerification()}?line=lodging&tab=identity`
 const verificationDocumentsHref = isTour
-	? `/product/${encodeURIComponent(productId)}#experience-requirements`
+	? `/product/${encodeURIComponent(productId)}/requirements?${new URLSearchParams({ returnTo: Astro.url.pathname + Astro.url.search })}#experience-requirements`
 	: routes.providerSettingsVerificationDocuments()
 const publicDetailHref = vertical.routes.publicDetailHref(productId)
 const tourCommercialContext = isTour
@@ -243,29 +240,9 @@ const reviewUrl = new URL(Astro.url)
 reviewUrl.searchParams.delete("view")
 const reviewHref = reviewUrl.pathname + reviewUrl.search
 const evidenceUrl = new URL(reviewUrl)
-evidenceUrl.searchParams.set("view", "requirements")
-const evidenceSession = evidenceStep
-	? await getProviderSessionSurfaceFromRequest(Astro.request)
-	: null
-const experienceEvidence =
-	evidenceSession?.providerId === providerId
-		? await loadProviderVerificationWorkspace({
-				providerId,
-				sessionPermissions: evidenceSession.permissions,
-				providerRoleLabel: "Operaciones",
-				url: new URL(
-					`/provider/settings/verification?${new URLSearchParams({
-						line: "tour",
-						experience: productId,
-						returnTo: reviewHref,
-					})}`,
-					Astro.url
-				),
-				experienceWorkspace: true,
-			})
-		: null
-if (evidenceStep && !experienceEvidence)
-	return new Response("Acceso no disponible", { status: 403 })
+evidenceUrl.pathname = `/product/${encodeURIComponent(productId)}/requirements`
+evidenceUrl.search = new URLSearchParams({ returnTo: reviewHref }).toString()
+if (evidenceStep) return Astro.redirect(evidenceUrl.pathname + evidenceUrl.search, 302)
 const blockerLabels = publishState.blockers
 	.filter((check) => check.sectionKey !== "preview")
 	.map((check) => check.label)
@@ -478,14 +455,7 @@ if (!isTour) {
 	hideFooter={playbook.active && stepId === "preview" && playbookId !== "complete-to-publish"}
 >
 	{
-		evidenceStep && experienceEvidence ? (
-			<div class="space-y-5">
-				<Button href={reviewHref} variant="secondary">
-					Volver a pendientes para publicar
-				</Button>
-				<TourExperienceRequirements model={experienceEvidence} productId={productId} lightSurface />
-			</div>
-		) : (
+		(
 			<section class="space-y-7">
 				{isPublished && publicDetailHref ? (
 					<div class="flex justify-end">

@@ -1,0 +1,62 @@
+---
+import TourExperienceRequirements from "@/components/tours/TourExperienceRequirements.astro"
+import Button from "@/components/ui/Button.astro"
+import { productRepository } from "@/container"
+import WorkspaceLayout from "@/layouts/WorkspaceLayout.astro"
+import { getProviderSessionSurfaceFromRequest } from "@/lib/auth/providerSessionSurface"
+import { safeProductPreviewReturn } from "@/lib/auth/returnTo"
+import { getProductVerticalEntry } from "@/lib/catalog/productVerticalRegistry"
+import { loadProviderVerificationWorkspace } from "@/lib/provider-verification-workspace"
+import { ArrowLeft } from "@lucide/astro"
+
+const session = await getProviderSessionSurfaceFromRequest(Astro.request)
+if (!session) return Astro.redirect("/SignInPage")
+const productId = String(Astro.params.id ?? "")
+const product = await productRepository.ensureProductOwnedByProvider(productId, session.providerId)
+if (!product || getProductVerticalEntry(product.productType).vertical !== "tour")
+	return new Response("Experiencia no encontrada", { status: 404 })
+const modelUrl = new URL(Astro.url)
+modelUrl.searchParams.set("line", "tour")
+modelUrl.searchParams.set("experience", productId)
+const model = await loadProviderVerificationWorkspace({
+	providerId: session.providerId,
+	sessionPermissions: session.permissions,
+	providerRoleLabel: "Operaciones",
+	url: modelUrl,
+	experienceWorkspace: true,
+})
+const requestedReturn = safeProductPreviewReturn(Astro.url.searchParams.get("returnTo"))
+const previewReturn =
+	requestedReturn &&
+	new URL(requestedReturn, Astro.url).pathname ===
+		`/product/${encodeURIComponent(productId)}/preview`
+		? requestedReturn
+		: null
+const returnHref = previewReturn ?? `/product/${encodeURIComponent(productId)}`
+---
+
+<WorkspaceLayout
+	title={`Operación y requisitos · ${product.name}`}
+	productType={product.productType}
+>
+	<div class="mx-auto w-full max-w-5xl space-y-6 py-6">
+		<header class="flex flex-wrap items-start justify-between gap-4">
+			<div class="min-w-0">
+				<h1 id="experience-requirements-title" class="text-2xl font-semibold text-white">
+					Operación y requisitos
+				</h1>
+				<p class="mt-2 break-words text-sm text-slate-300">{product.name}</p>
+			</div>
+			<Button href={returnHref} variant="onDark"
+				><ArrowLeft class="size-4" aria-hidden="true" />{
+					previewReturn ? "Volver a publicación" : "Volver a la ficha"
+				}</Button
+			>
+		</header>
+		{
+			model && (
+				<TourExperienceRequirements model={model} productId={productId} lightSurface standalone />
+			)
+		}
+	</div>
+</WorkspaceLayout>

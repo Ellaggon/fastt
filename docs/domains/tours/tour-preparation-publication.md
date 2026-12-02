@@ -352,6 +352,17 @@ La ficha administrativa separa Ficha del tour, Opciones y horarios y Publicació
 Participantes pertenece al contenido; categorías se edita dentro de Presentación.
 No conserva un bloque adicional de Operación que repita estas herramientas.
 
+Operación y requisitos tiene un destino propio por experiencia en
+`/product/[id]/requirements`; no se inserta debajo de la ficha editorial ni dentro
+del diagnóstico de publicación. Gestión conserva el único acceso permanente.
+Resumen ofrece un atajo sólo si hay un pendiente de la experiencia a cargo del
+proveedor; Publicación enlaza la corrección documental correspondiente. No se
+añaden accesos documentales en Reservas, Actividades de hoy ni el menú general.
+Los respaldos generales del negocio se reutilizan, sin nuevas copias por tour.
+Los enlaces anteriores, resultados de carga y reintentos conservan contexto; el
+regreso a publicación debe pertenecer a la misma experiencia. Una visita no crea
+documentos, decisiones ni publicaciones.
+
 Vista previa abre la presentación al viajero en modo proveedor, conservando opción
 y tarifa validadas. Revisar publicación abre el diagnóstico y la confirmación expresa.
 Una corrección guiada regresa a publicación; una edición desde la ficha regresa al

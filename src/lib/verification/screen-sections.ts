@@ -197,7 +197,7 @@ function documentsHref(uploadValue: string) {
 function tourContextHref(productIds: readonly string[]) {
 	const productId = productIds.find((id) => id.trim().length > 0)
 	if (!productId) return routes.productCreate()
-	return `/product/${encodeURIComponent(productId)}#experience-requirements`
+	return `/product/${encodeURIComponent(productId)}/requirements#experience-requirements`
 }
 
 function sellingNote(line: "lodging" | "tour", paymentsCount: boolean) {

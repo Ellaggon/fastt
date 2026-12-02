@@ -69,6 +69,12 @@ async function render(
 	})
 }
 describe("requirement-specific tour evidence", () => {
+	it("keeps inline submission in the tour and experience context even without line in the page URL", async () => {
+		const html = await render("guide_credential")
+		expect(html).toMatch(/action="[^"]*[?&](?:amp;|#38;)?line=tour/)
+		expect(html).toMatch(/action="[^"]*[?&](?:amp;|#38;)?experience=tour-a/)
+		expect(html).toMatch(/action="[^"]*[?&](?:amp;|#38;)?tab=activity/)
+	})
 	it("keeps national holder evidence independent from tour and territorial scopes", async () => {
 		const html = await (
 			await AstroContainer.create()

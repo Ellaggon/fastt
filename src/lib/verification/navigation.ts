@@ -412,7 +412,9 @@ export function tourDocumentWorkspaceHref(input: {
 		target.searchParams.set("tab", tab)
 		return input.navigation.experienceId &&
 			(input.url.searchParams.has("experience") ||
-				input.url.pathname === `/product/${encodeURIComponent(input.navigation.experienceId)}`)
+				input.url.pathname === `/product/${encodeURIComponent(input.navigation.experienceId)}` ||
+				input.url.pathname ===
+					`/product/${encodeURIComponent(input.navigation.experienceId)}/requirements`)
 			? experienceRequirementsHref(input.navigation.experienceId, target)
 			: "/catalog/tours?scope=tour"
 	}

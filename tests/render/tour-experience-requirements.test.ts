@@ -50,6 +50,17 @@ function model(complete: boolean, pending: boolean): ProviderVerificationWorkspa
 	} as unknown as ProviderVerificationWorkspaceModel
 }
 
+it("uses an unframed body without a repeated title on the dedicated page", async () => {
+	const container = await AstroContainer.create()
+	const html = await container.renderToString(Workspace, {
+		props: { model: model(true, true), productId: "tour-a", standalone: true, lightSurface: true },
+	})
+	expect(html).not.toContain("<h2")
+	expect(html).not.toContain("md:!mt-16")
+	expect(html).toContain("Datos de operación")
+	expect(html).toContain("data-experience-requirements")
+})
+
 it("shows a single pending Fastt decision without asking for more documents", async () => {
 	const container = await AstroContainer.create()
 	const html = await container.renderToString(Workspace, {

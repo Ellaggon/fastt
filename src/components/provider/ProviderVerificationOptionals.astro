@@ -150,7 +150,12 @@ const uploadAction = copyVerificationNavigationQuery(
 	Astro.url,
 	surface === "tour-activity" ? "activity" : surface === "tour-safety" ? "safety" : undefined
 )
-if (tourSurface && scopeProductId) uploadAction.searchParams.set("experience", scopeProductId)
+if (tourSurface) {
+	uploadAction.searchParams.set("line", "tour")
+	uploadAction.searchParams.set("tab", surface === "tour-safety" ? "safety" : "activity")
+	uploadAction.searchParams.set("tourTab", surface === "tour-safety" ? "safety" : "activity")
+	if (scopeProductId) uploadAction.searchParams.set("experience", scopeProductId)
+}
 ---
 
 <section

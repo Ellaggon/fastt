@@ -11,7 +11,7 @@ it.each(["context_saved", "invalid_context", "invalid_territory", "forbidden"])(
 		const response = tourOperatingContextRedirect(new Request(source), "a", result)
 		const target = new URL(response.headers.get("location")!)
 		expect(response.status).toBe(303)
-		expect(target.pathname).toBe("/product/a")
+		expect(target.pathname).toBe("/product/a/requirements")
 		expect(target.hash).toBe("#experience-requirements")
 		expect(target.searchParams.has("tourTab")).toBe(false)
 		expect(target.searchParams.get("returnTo")).toBe("/product/a/preview?variantId=v&ratePlanId=r")
