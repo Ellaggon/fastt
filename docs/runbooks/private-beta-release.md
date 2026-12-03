@@ -176,6 +176,9 @@ documentos reales. Aplicar el runbook documental enlazado.
 
 ## Orden de ejecucion y control de salida
 
+Antes de verificar entornos, [fijar version y evidencia de la candidata](beta-release-evidence.md).
+Su cierre tecnico no sustituye ninguna puerta operativa ni la aprobacion del titular.
+
 Usar el [mapa de procesos y evidencia](../domains/tours/marketplace-process-map.md)
 para recorrer actores y paginas, reutilizar certificaciones con sus limites y localizar
 la puerta pendiente. El recorrido local de publicacion/reserva no cierra este registro.
