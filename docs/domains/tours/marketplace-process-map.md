@@ -151,6 +151,8 @@ tecnica interna no sustituye revision legal, fiscal ni documentos autenticos.
 ## 5. Del recorrido local a la beta
 
 **Estado actual: recorrido local completado; apertura comercial no autorizada.**
+Version y evidencia se fijan con el [procedimiento de candidata](../../runbooks/beta-release-evidence.md),
+antes de comenzar la verificacion alojada. Su resultado no cambia los pendientes siguientes.
 "Falta certificar" no significa "falta construir desde cero". El codigo, las pruebas
 y los servicios existentes se reutilizan; las brechas de implementacion se corrigen
 solo cuando la comprobacion concreta las identifica.
