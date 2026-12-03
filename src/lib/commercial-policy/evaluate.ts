@@ -13,7 +13,7 @@ import {
 } from "@/shared/domain/territorial-coverage"
 import type { ProviderDocumentActivityClass } from "@/lib/provider-documents"
 import {
-	diagnoseVerificationEvidence,
+	verificationEvidenceMatchesRequirement,
 	normalizeVerificationEvidence,
 } from "@/lib/verification/evidence-diagnosis"
 
@@ -412,14 +412,14 @@ function evidenceAppliesToContext(
 		return "out_of_scope" as const
 	if (context.vertical === "tour" && evidence.type === "operating_license") {
 		const role = context.operatingRole
-		const diagnosis = diagnoseVerificationEvidence({
-			requirement: {
+		const matchesScope = verificationEvidenceMatchesRequirement(
+			normalizeVerificationEvidence([evidence])[0],
+			{
 				id: role === "guide" ? "tour.guide_credential" : "tour.operator_license",
 				layer: "tour",
 				documentType: "operating_license",
 			},
-			evidence: normalizeVerificationEvidence([evidence]),
-			operation: {
+			{
 				territoryAncestors: context.territoryAncestors,
 				productId: context.productId,
 				operatorResourceId: context.operation?.operatorResourceId,
@@ -432,9 +432,9 @@ function evidenceAppliesToContext(
 				activityClasses: (context.activityClasses ?? []) as ProviderDocumentActivityClass[],
 				subjectReferences: context.subjectReferences,
 				at,
-			},
-		})
-		if (diagnosis.state !== "ready") return "out_of_scope" as const
+			}
+		)
+		if (!matchesScope) return "out_of_scope" as const
 	}
 	const scopes = evidence.scopes ?? []
 	// Legacy evidence without a recorded scope remains historical. It can only
@@ -507,6 +507,8 @@ function evidenceFailureState(
 		evidence.some(
 			(item) =>
 				item.status === "verified" &&
+				evidenceAppliesToContext({ ...item, expiresAt: null }, context, at, evidenceScope) ===
+					null &&
 				evidenceAppliesToContext(item, context, at, evidenceScope) === "expired"
 		)
 	)
@@ -847,7 +849,12 @@ export function evaluateCommercialPolicy(input: {
 				: undefined
 			: eligible[0]
 		if (!applicable) {
-			const failure = evidenceFailureState(accepted, evidenceContext, now, evidenceScope)
+			const failureCandidates = packageResult
+				? accepted.filter((item) =>
+						packageResult.subjects.some((subject) => subject.subjectId === item.subjectReference)
+					)
+				: accepted
+			const failure = evidenceFailureState(failureCandidates, evidenceContext, now, evidenceScope)
 			const submitted =
 				requirement.documentAcceptance && packageResult
 					? evaluateDocumentAcceptance(

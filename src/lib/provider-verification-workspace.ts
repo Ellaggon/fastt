@@ -227,6 +227,7 @@ export async function loadProviderVerificationWorkspace(params: {
 	url: URL
 	verificationResolution?: LoadedVerificationResolution
 	experienceWorkspace?: boolean
+	includeOperationalResources?: boolean
 }): Promise<ProviderVerificationWorkspaceModel> {
 	const permissions = (params.sessionPermissions ?? {}) as Partial<ProviderPermissions>
 	const canManageDocuments = Boolean(permissions.canManageDocuments)
@@ -268,7 +269,8 @@ export async function loadProviderVerificationWorkspace(params: {
 			.catch(() => []),
 		readProviderCommercialLineState(params.providerId),
 		resolutionPromise.then((resolution) =>
-			params.experienceWorkspace && resolution.lines.includes("tour")
+			(params.experienceWorkspace || params.includeOperationalResources) &&
+			resolution.lines.includes("tour")
 				? db
 						.select({
 							id: TourOperationalResource.id,

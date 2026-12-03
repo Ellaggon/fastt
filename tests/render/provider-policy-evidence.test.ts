@@ -35,6 +35,52 @@ function model(state: "missing" | "pending_review" | null) {
 	} as unknown as ProviderVerificationWorkspaceModel
 }
 describe("provider versioned evidence", () => {
+	it.each(["missing", "pending_review", null] as const)(
+		"keeps shared business evidence read-only for %s",
+		async (state) => {
+			const data = model(state)
+			data.holderType = "entidad"
+			data.documentDefinitions = [
+				{
+					id: "identity-v1",
+					key: "bo.holder.entity_existence",
+					family: "identity",
+					label: "Existencia de la entidad titular",
+				},
+			]
+			data.policyDiagnosis!.applicableRequirements![0].condition = {
+				evidenceScope: "provider",
+				evidenceSubjectSelector: "holder",
+			}
+			const html = await (
+				await AstroContainer.create()
+			).renderToString(Evidence, {
+				request: new Request(
+					"http://localhost:4321/product/tour-a/requirements?returnTo=%2Fproduct%2Ftour-a%2Fpreview%3FvariantId%3Doption"
+				),
+				props: { model: data, productId: "tour-a" },
+			})
+			expect(html).toContain("data-business-evidence-summary")
+			expect(html).toContain("Existencia de la entidad titular")
+			expect(html).toContain("tab=business")
+			expect(html).toContain("returnTo=")
+			expect(html).toContain(state === "missing" ? "Resolver en el negocio" : "Consultar")
+			expect(html).not.toContain("<form")
+			expect(html).not.toContain("Respaldos de la experiencia")
+		}
+	)
+	it("does not offer a guessed upload for an unresolved provider-wide definition", async () => {
+		const data = model("missing")
+		data.policyDiagnosis!.applicableRequirements![0].condition = {
+			evidenceScope: "provider",
+			evidenceSubjectSelector: "holder",
+		}
+		const html = await (
+			await AstroContainer.create()
+		).renderToString(Evidence, { props: { model: data, productId: "tour-a" } })
+		expect(html).toContain("Fastt debe revisar la definición")
+		expect(html).not.toContain("data-optional-upload-form")
+	})
 	it.each([
 		["bo.tour.guide_credential", "operational_resources", "guide_credential"],
 		["bo.tour.route_applicability_review", "regulated_place", "route_review"],

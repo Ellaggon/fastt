@@ -1,6 +1,10 @@
 import type { ProviderVerificationWorkspaceModel } from "@/lib/provider-verification-workspace"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 import { verificationTabLabel, type VerificationTab } from "./navigation"
+import {
+	classifyProviderEvidence,
+	documentVersionGroups,
+} from "@/lib/documents/evidence-classification"
 
 /** Public functional areas; casework domains remain internal routing keys. */
 export function verificationAreas(model: ProviderVerificationWorkspaceModel) {
@@ -24,16 +28,16 @@ export function verificationAreas(model: ProviderVerificationWorkspaceModel) {
 	})
 }
 export function documentVerificationArea(
-	doc: Pick<ProviderDocumentRecord, "type" | "id">,
+	doc: ProviderDocumentRecord,
 	model?: ProviderVerificationWorkspaceModel
 ): VerificationTab | null {
-	if (doc.type === "government_id") return "identity"
-	if (doc.type === "business_registration") return "business"
-	if (doc.type === "tax_document") return "fiscal"
-	return (
-		model?.accountPolicyEvidence?.items.find((item) => item.documents.some((d) => d.id === doc.id))
-			?.area ?? null
+	const candidate = model?.documentDefinitions?.find(
+		(definition) => definition.id === doc.definitionVersionId
 	)
+	const definition =
+		doc.definition ??
+		(candidate?.key ? { ...candidate, key: candidate.key, capture: candidate.capture } : null)
+	return classifyProviderEvidence({ ...doc, definition }).area
 }
 export function areaDocumentGroups(
 	documents: ProviderDocumentRecord[],
@@ -63,12 +67,23 @@ export function areaDocumentGroups(
 	const current = [...groups.values()].flatMap((group) => {
 		// Generic legacy files are history once exact policy-backed evidence exists.
 		if (!requirementFor(group[0].id) && policyDocumentTypes.has(group[0].type)) return []
+		if (requirementFor(group[0].id) || group[0].definitionVersionId) {
+			return documentVersionGroups(group).current.map((doc) => ({
+				...doc,
+				typeLabel: doc.definition?.label ?? requirementFor(doc.id)?.label ?? doc.typeLabel,
+			}))
+		}
 		const selected =
 			group.find((doc) => selectedIds.has(doc.id)) ??
 			group.find((doc) => doc.status !== "superseded")
 		if (!selected) return []
 		const requirement = requirementFor(selected.id)
-		return [{ ...selected, typeLabel: requirement?.label ?? selected.typeLabel }]
+		return [
+			{
+				...selected,
+				typeLabel: selected.definition?.label ?? requirement?.label ?? selected.typeLabel,
+			},
+		]
 	})
 	const currentIds = new Set(current.map((doc) => doc.id))
 	return { current, history: matching.filter((doc) => !currentIds.has(doc.id)) }
@@ -86,4 +101,31 @@ export function caseVerificationArea(
 	if (item.domain === "fiscal") return "fiscal"
 	if (item.domain === "payments") return "payments"
 	return null
+}
+
+export function experienceDocumentGroups(documents: ProviderDocumentRecord[]) {
+	const matching = documents.filter((doc) => classifyProviderEvidence(doc).group === "experience")
+	return documentVersionGroups(matching)
+}
+
+export function documentCaseLabel(
+	item: { sourceType?: string; sourceRef?: string },
+	documents: ProviderDocumentRecord[]
+) {
+	if (item.sourceType !== "ProviderDocument") return null
+	const doc = documents.find((document) => document.id === item.sourceRef)
+	return doc ? classifyProviderEvidence(doc).label : null
+}
+
+export function missingAreaRequirements(
+	current: ProviderDocumentRecord[],
+	area: VerificationTab,
+	model: ProviderVerificationWorkspaceModel
+) {
+	const currentIds = new Set(current.map((doc) => doc.id))
+	return (
+		model.accountPolicyEvidence?.items.filter(
+			(item) => item.area === area && !item.documents.some((doc) => currentIds.has(doc.id))
+		) ?? []
+	)
 }

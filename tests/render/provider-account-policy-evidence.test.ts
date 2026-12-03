@@ -81,3 +81,82 @@ it("shows the fiscal backing separately from business requirements", async () =>
 	})
 	expect(html).not.toContain("Existencia de la entidad titular")
 })
+
+it("shows one current version and folds prior versions without creating another uploader", async () => {
+	const document: AccountPolicyEvidence["documents"][number] = {
+		id: "new",
+		providerId: "provider-a",
+		type: "business_registration",
+		typeLabel: "Existencia",
+		status: "verified",
+		statusLabel: "Verificado",
+		tone: "success",
+		fileUrl: "private-key",
+		fileName: "vigente.pdf",
+		mimeType: "application/pdf",
+		sizeBytes: 1000,
+		submissionNotes: null,
+		issuer: null,
+		issuedAt: null,
+		expiresAt: null,
+		subjectType: "legal_entity",
+		subjectReference: "provider-a",
+		scopes: [],
+		reviewNotes: null,
+		reviewedAt: null,
+		reviewedBy: null,
+		createdAt: null,
+		updatedAt: null,
+		definitionVersionId: "definition-0",
+	}
+	const data = {
+		...model,
+		accountPolicyEvidence: {
+			unresolvedOffers: 0,
+			items: [
+				{
+					...items[0],
+					state: "verified",
+					canUpload: false,
+					documents: [
+						document,
+						{ ...document, id: "old", fileName: "anterior.pdf", status: "superseded" as const },
+					],
+				},
+			],
+		},
+	}
+	const html = await (
+		await AstroContainer.create()
+	).renderToString(ProviderAccountPolicyEvidence, { props: { model: data, area: "business" } })
+	expect(html.match(/vigente.pdf/g)).toHaveLength(1)
+	expect(html).toContain("Versiones anteriores (1)")
+	expect(html.indexOf("anterior.pdf")).toBeGreaterThan(html.indexOf("Versiones anteriores"))
+	expect(html).not.toContain("data-optional-upload-form")
+	expect(html).not.toContain("private-key")
+	for (const status of ["pending", "rejected"] as const) {
+		const renewalData = {
+			...data,
+			accountPolicyEvidence: {
+				...data.accountPolicyEvidence,
+				items: [
+					{
+						...data.accountPolicyEvidence.items[0],
+						documents: [
+							{ ...document, id: "renewal", fileName: "renovacion.pdf", status },
+							...data.accountPolicyEvidence.items[0].documents,
+						],
+					},
+				],
+			},
+		}
+		const renewal = await (
+			await AstroContainer.create()
+		).renderToString(ProviderAccountPolicyEvidence, {
+			props: { model: renewalData, area: "business" },
+		})
+		expect(renewal.indexOf("vigente.pdf")).toBeLessThan(renewal.indexOf("Versiones anteriores"))
+		expect(renewal.indexOf("renovacion.pdf")).toBeLessThan(renewal.indexOf("Versiones anteriores"))
+		expect(renewal).toContain("Versiones anteriores (1)")
+	}
+})

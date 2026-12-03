@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { presentExperienceDocument } from "@/lib/verification/document-list-presentation"
+import {
+	presentExperienceDocument,
+	presentEvidenceContext,
+} from "@/lib/verification/document-list-presentation"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 import type { VerificationRequirement } from "@/lib/verification/requirement-resolver"
 const requirement = {
@@ -37,9 +40,34 @@ const present = (overrides: Partial<ProviderDocumentRecord> = {}) =>
 		resources: [],
 	})
 describe("document file and applicability separation", () => {
+	it("shares human context without granting applicability or leaking opaque subject references", () => {
+		const context = presentEvidenceContext({
+			document: {
+				...document,
+				providerId: "provider",
+				subjectType: "person",
+				subjectReference: "guide",
+				scopes: [scope, { ...scope, id: "duplicate" }],
+			},
+			products: [{ id: "a", name: "Recorrido por La Paz" }],
+			resources: [{ id: "guide", name: "Guía de prueba" }],
+		})
+		expect(context).toEqual({ subjectLabel: "Guía de prueba", scopeLabel: "Recorrido por La Paz" })
+		expect(
+			presentEvidenceContext({
+				document: {
+					...document,
+					subjectReference: "a56649be-e710-4319-8a47-963a47361327",
+					scopes: [],
+				},
+				products: [],
+				resources: [],
+			})
+		).toEqual({ subjectLabel: "Titular del negocio", scopeLabel: "Sin alcance declarado" })
+	})
 	it("does not present generic approved evidence as applicable", () => {
 		expect(present({ scopes: [] })).toMatchObject({
-			fileLabel: "Aprobado",
+			fileLabel: "Verificado",
 			applicability: "review_scope",
 		})
 	})

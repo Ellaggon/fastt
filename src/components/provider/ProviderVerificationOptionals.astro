@@ -31,6 +31,7 @@ type OptionalDocType = { value: string; label: string; description?: string }
 
 type Props = {
 	compact?: boolean
+	hideDocumentList?: boolean
 	holderSubject?: { type: "person" | "legal_entity"; reference: string }
 	uploadLabel?: string
 	policyRequirement?: { key: string; versionId: string; contextProductId?: string }
@@ -189,149 +190,153 @@ if (tourSurface) {
 			</Notice>
 		) : null
 	}
-	<div
-		class:list={["space-y-3", compact && !documents.length && "hidden"]}
-		data-optional-documents-list
-	>
-		{
-			documents.length ? (
-				documents.map((doc) => (
-					<Card variant="soft" class="space-y-3">
-						<div class="flex flex-wrap items-start justify-between gap-3">
-							<div>
-								<p class="text-sm font-semibold text-slate-950">{doc.typeLabel}</p>
-								<details class="mt-2 text-sm" data-evidence-document-detail>
-									<summary class="cursor-pointer font-semibold text-slate-700">Ver detalle</summary>
-									<p class="mt-1 text-sm text-slate-600">
-										{doc.fileName || "Sin nombre de archivo"}
-									</p>
-									{doc.submissionNotes ? (
+	{
+		!Astro.props.hideDocumentList && (
+			<div
+				class:list={["space-y-3", compact && !documents.length && "hidden"]}
+				data-optional-documents-list
+			>
+				{documents.length ? (
+					documents.map((doc) => (
+						<Card variant="soft" class="space-y-3">
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div>
+									<p class="text-sm font-semibold text-slate-950">{doc.typeLabel}</p>
+									<details class="mt-2 text-sm" data-evidence-document-detail>
+										<summary class="cursor-pointer font-semibold text-slate-700">
+											Ver detalle
+										</summary>
+										<p class="mt-1 text-sm text-slate-600">
+											{doc.fileName || "Sin nombre de archivo"}
+										</p>
+										{doc.submissionNotes ? (
+											<p class="mt-2 text-sm leading-6 text-slate-600">
+												Nota de envío: {doc.submissionNotes}
+											</p>
+										) : null}
+										{doc.expiresAt ? (
+											<p class="mt-2 text-sm text-slate-600">
+												Vence:{" "}
+												{new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" }).format(
+													doc.expiresAt
+												)}
+											</p>
+										) : null}
+										{tourSurface && documentPresentation[doc.id] ? (
+											<div class="mt-3 space-y-2 text-sm text-slate-600">
+												<p>
+													<strong>Archivo:</strong> {documentPresentation[doc.id].fileLabel}
+												</p>
+												<p>
+													<strong>Para esta experiencia:</strong>{" "}
+													{documentPresentation[doc.id].applicabilityLabel}
+												</p>
+												<p>{documentPresentation[doc.id].detail}</p>
+												<p>
+													<strong>Titular:</strong> {documentPresentation[doc.id].subjectLabel}
+												</p>
+												<p>
+													<strong>Alcance:</strong> {documentPresentation[doc.id].scopeLabel}
+												</p>
+											</div>
+										) : doc.scopes.length ? (
+											<p class="mt-2 text-sm leading-6 text-slate-600">
+												Alcance:{" "}
+												{doc.scopes
+													.map((scope) =>
+														scope.productId
+															? "oferta vinculada"
+															: scope.territoryLabel ||
+																scope.territoryCode ||
+																scope.activityClass ||
+																"recurso"
+													)
+													.join(" · ")}
+											</p>
+										) : null}
+										{canManageDocuments && doc.fileUrl && (
+											<Button
+												variant="secondary"
+												size="sm"
+												class="mt-3"
+												href={`/api/provider/settings/documents/preview?documentId=${encodeURIComponent(doc.id)}`}
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												Abrir archivo seguro
+											</Button>
+										)}
+									</details>
+									{doc.status === "rejected" && doc.reviewNotes ? (
+										<Notice variant="error" title="Motivo del rechazo" class="mt-3">
+											{doc.reviewNotes}
+										</Notice>
+									) : doc.reviewNotes ? (
 										<p class="mt-2 text-sm leading-6 text-slate-600">
-											Nota de envío: {doc.submissionNotes}
+											Nota de revisión: {doc.reviewNotes}
 										</p>
 									) : null}
-									{doc.expiresAt ? (
-										<p class="mt-2 text-sm text-slate-600">
-											Vence:{" "}
-											{new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" }).format(
-												doc.expiresAt
-											)}
-										</p>
-									) : null}
-									{tourSurface && documentPresentation[doc.id] ? (
-										<div class="mt-3 space-y-2 text-sm text-slate-600">
-											<p>
-												<strong>Archivo:</strong> {documentPresentation[doc.id].fileLabel}
-											</p>
-											<p>
-												<strong>Para esta experiencia:</strong>{" "}
-												{documentPresentation[doc.id].applicabilityLabel}
-											</p>
-											<p>{documentPresentation[doc.id].detail}</p>
-											<p>
-												<strong>Titular:</strong> {documentPresentation[doc.id].subjectLabel}
-											</p>
-											<p>
-												<strong>Alcance:</strong> {documentPresentation[doc.id].scopeLabel}
-											</p>
-										</div>
-									) : doc.scopes.length ? (
-										<p class="mt-2 text-sm leading-6 text-slate-600">
-											Alcance:{" "}
-											{doc.scopes
-												.map((scope) =>
-													scope.productId
-														? "oferta vinculada"
-														: scope.territoryLabel ||
-															scope.territoryCode ||
-															scope.activityClass ||
-															"recurso"
-												)
-												.join(" · ")}
-										</p>
-									) : null}
-									{canManageDocuments && doc.fileUrl && (
-										<Button
-											variant="secondary"
-											size="sm"
-											class="mt-3"
-											href={`/api/provider/settings/documents/preview?documentId=${encodeURIComponent(doc.id)}`}
-											target="_blank"
-											rel="noopener noreferrer"
-										>
-											Abrir archivo seguro
-										</Button>
-									)}
-								</details>
-								{doc.status === "rejected" && doc.reviewNotes ? (
-									<Notice variant="error" title="Motivo del rechazo" class="mt-3">
-										{doc.reviewNotes}
-									</Notice>
-								) : doc.reviewNotes ? (
-									<p class="mt-2 text-sm leading-6 text-slate-600">
-										Nota de revisión: {doc.reviewNotes}
-									</p>
-								) : null}
+								</div>
+								<Badge
+									variant={
+										doc.tone === "success"
+											? "success"
+											: doc.tone === "error"
+												? "error"
+												: doc.tone === "warning"
+													? "warning"
+													: "neutral"
+									}
+								>
+									{doc.status === "pending"
+										? documentTechnicalPresentation(doc.technicalInspection).label
+										: doc.status === "verified" && isProviderDocumentExpired(doc.expiresAt)
+											? "Renovación necesaria"
+											: tourSurface
+												? (documentPresentation[doc.id]?.fileLabel ?? doc.statusLabel)
+												: doc.statusLabel}
+								</Badge>
 							</div>
-							<Badge
-								variant={
-									doc.tone === "success"
-										? "success"
-										: doc.tone === "error"
-											? "error"
-											: doc.tone === "warning"
-												? "warning"
-												: "neutral"
-								}
-							>
-								{doc.status === "pending"
-									? documentTechnicalPresentation(doc.technicalInspection).label
-									: doc.status === "verified" && isProviderDocumentExpired(doc.expiresAt)
-										? "Renovación necesaria"
-										: tourSurface
-											? (documentPresentation[doc.id]?.fileLabel ?? doc.statusLabel)
-											: doc.statusLabel}
-							</Badge>
-						</div>
 
-						{doc.status === "pending" &&
-							!documentTechnicalPresentation(doc.technicalInspection).ready && (
-								<p class="mt-3 text-sm text-slate-600" role="status">
-									{documentTechnicalPresentation(doc.technicalInspection).message}
-								</p>
-							)}
-						{doc.status === "pending" &&
-						documentTechnicalPresentation(doc.technicalInspection).ready ? (
-							<ProviderReviewWaitNotice
-								domain="document"
-								assignment={documentAssignments[doc.id] ?? null}
-								class="mt-3"
-							/>
-						) : null}
-						{!readOnlyArchive &&
-						(doc.status === "rejected" ||
-							(doc.status === "verified" && documentRenewalNotice(doc))) &&
-						(!tourSurface || doc.scopes.some((scope) => scope.productId === scopeProductId)) ? (
-							<a
-								href={renewalHref(doc.id)}
-								class="inline-flex text-sm font-semibold text-slate-900 underline underline-offset-2"
-							>
-								{doc.status === "rejected" ? "Reemplazar documento" : "Renovar esta evidencia"}
-							</a>
-						) : null}
+							{doc.status === "pending" &&
+								!documentTechnicalPresentation(doc.technicalInspection).ready && (
+									<p class="mt-3 text-sm text-slate-600" role="status">
+										{documentTechnicalPresentation(doc.technicalInspection).message}
+									</p>
+								)}
+							{doc.status === "pending" &&
+							documentTechnicalPresentation(doc.technicalInspection).ready ? (
+								<ProviderReviewWaitNotice
+									domain="document"
+									assignment={documentAssignments[doc.id] ?? null}
+									class="mt-3"
+								/>
+							) : null}
+							{!readOnlyArchive &&
+							(doc.status === "rejected" ||
+								(doc.status === "verified" && documentRenewalNotice(doc))) &&
+							(!tourSurface || doc.scopes.some((scope) => scope.productId === scopeProductId)) ? (
+								<a
+									href={renewalHref(doc.id)}
+									class="inline-flex text-sm font-semibold text-slate-900 underline underline-offset-2"
+								>
+									{doc.status === "rejected" ? "Reemplazar documento" : "Renovar esta evidencia"}
+								</a>
+							) : null}
+						</Card>
+					))
+				) : !compact ? (
+					<Card variant="soft" class="text-sm text-slate-600" data-optional-empty>
+						{holderSubject
+							? "Todavía no hay un respaldo enviado para este requisito del titular."
+							: tourSurface
+								? "Todavía no hay evidencia enviada para esta área de la experiencia."
+								: "Todavía no hay evidencia enviada para esta línea."}
 					</Card>
-				))
-			) : !compact ? (
-				<Card variant="soft" class="text-sm text-slate-600" data-optional-empty>
-					{holderSubject
-						? "Todavía no hay un respaldo enviado para este requisito del titular."
-						: tourSurface
-							? "Todavía no hay evidencia enviada para esta área de la experiencia."
-							: "Todavía no hay evidencia enviada para esta línea."}
-				</Card>
-			) : null
-		}
-	</div>
+				) : null}
+			</div>
+		)
+	}
 
 	{
 		!readOnlyArchive && canManageDocuments && uploadTypes.length && !documentPipelineEnabled() ? (

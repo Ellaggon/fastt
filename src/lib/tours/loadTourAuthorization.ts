@@ -4,7 +4,10 @@ import { loadProductLineGate } from "@/lib/verification/line-gate"
 import { resolveProductCommercialDiagnosis } from "@/lib/commercial-policy/enforcement"
 import { commercialBlockerIsWaiting, tourCommercialAction } from "./tourCommercialNavigation"
 import { experienceRequirementsHref } from "@/lib/verification/experience-requirements-navigation"
-import { commercialAgreementStatus } from "@/modules/financial/commercial-agreements"
+import {
+	commercialAgreementStatus,
+	readStandardAgreementSource,
+} from "@/modules/financial/commercial-agreements"
 import { projectAuthorizationDecisions } from "./tourPublicationDecisions"
 import { classifyCommercialFinding } from "@/lib/commercial-policy/findings"
 import { commercialReadOnce, withCommercialReadScope } from "@/lib/commercial-policy/read-scope"
@@ -96,7 +99,11 @@ async function loadAuthorization(
 					}
 				: null,
 		agreement: agreement
-			? { state: agreement.state, hasProposal: agreement.agreement !== null }
+			? {
+					state: agreement.state,
+					hasProposal: agreement.agreement !== null,
+					standard: Boolean(readStandardAgreementSource(agreement.agreement)),
+				}
 			: null,
 	})
 	if (!publication.eligible) {

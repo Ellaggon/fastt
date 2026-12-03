@@ -119,7 +119,8 @@ function hasDeclaredTourScope(document: VerificationEvidenceDocument): boolean {
 	)
 }
 
-function appliesToRequirement(
+/** Subject/scope predicate only; approval and validity are evaluated separately. */
+export function verificationEvidenceMatchesRequirement(
 	document: VerificationEvidenceDocument,
 	requirement: Pick<VerificationRequirement, "id" | "layer" | "documentType">,
 	operation: VerificationEvidenceOperation,
@@ -186,7 +187,9 @@ export function diagnoseVerificationEvidence(params: {
 		return { state: "not_started", reason: "missing", documentId: null }
 	}
 	const typed = evidence.filter((document) => document.type === requirement.documentType)
-	const scoped = typed.filter((document) => appliesToRequirement(document, requirement, operation))
+	const scoped = typed.filter((document) =>
+		verificationEvidenceMatchesRequirement(document, requirement, operation)
+	)
 	const verified = scoped.find(
 		(document) =>
 			document.status === "verified" && !isProviderDocumentExpired(document.expiresAt, operation.at)
@@ -200,7 +203,9 @@ export function diagnoseVerificationEvidence(params: {
 	const expired = [
 		...scoped,
 		...typed.filter((document) =>
-			appliesToRequirement(document, requirement, operation, { allowUnboundGuide: true })
+			verificationEvidenceMatchesRequirement(document, requirement, operation, {
+				allowUnboundGuide: true,
+			})
 		),
 	].find(
 		(document) =>

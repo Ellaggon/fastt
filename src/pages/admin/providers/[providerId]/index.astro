@@ -4,6 +4,9 @@ import {
 	verificationAreas,
 	areaDocumentGroups,
 	caseVerificationArea,
+	experienceDocumentGroups,
+	missingAreaRequirements,
+	documentCaseLabel,
 } from "@/lib/verification/areas"
 import { ChevronDown } from "@lucide/astro"
 import { getFeatureFlag } from "@/config/featureFlags"
@@ -20,6 +23,8 @@ import { listProviderDocuments, providerDocumentTypes } from "@/lib/provider-doc
 import ProviderEvidenceRow from "@/components/admin/ProviderEvidenceRow.astro"
 import { listPublishedDocumentDefinitions } from "@/lib/documents/document-definitions"
 import { definedUploadType } from "@/lib/documents/definition-upload-type"
+import { classifyProviderEvidence } from "@/lib/documents/evidence-classification"
+import { presentEvidenceContext } from "@/lib/verification/document-list-presentation"
 import {
 	and,
 	db,
@@ -27,7 +32,6 @@ import {
 	inArray,
 	ProviderDocument,
 	ComplianceCase,
-	DocumentDefinitionVersion,
 	sql,
 } from "@/shared/infrastructure/db/compat"
 import { listRecentProviderComplianceAudit } from "@/lib/provider-admin-compliance"
@@ -86,51 +90,27 @@ const verificationModel = view
 	? await loadProviderVerificationWorkspace({
 			providerId,
 			providerRoleLabel: "Administrador",
+			includeOperationalResources: true,
 			url: Astro.url,
 		})
 	: null
 const functionalAreas = verificationModel ? verificationAreas(verificationModel) : []
-const definitionIds = [
-	...new Set(
-		providerDocuments
-			.map((doc) => doc.definitionVersionId)
-			.filter((id): id is string => Boolean(id))
-	),
-]
-const definitionLabels = new Map(
-	definitionIds.length
-		? (
-				await db
-					.select({ id: DocumentDefinitionVersion.id, label: DocumentDefinitionVersion.label })
-					.from(DocumentDefinitionVersion)
-					.where(inArray(DocumentDefinitionVersion.id, definitionIds))
-			).map((row) => [row.id, row.label])
-		: []
-)
 const namedDocument = (doc: (typeof providerDocuments)[number]) => ({
 	...doc,
-	typeLabel: definitionLabels.get(doc.definitionVersionId ?? "") ?? doc.typeLabel,
+	typeLabel: classifyProviderEvidence(doc).label,
 })
-const accountDocumentIds = new Set(
-	functionalAreas.flatMap((area) =>
-		verificationModel
-			? [
-					...areaDocumentGroups(providerDocuments, area.id, verificationModel).current,
-					...areaDocumentGroups(providerDocuments, area.id, verificationModel).history,
-				].map((doc) => doc.id)
-			: []
-	)
+const { current: currentExperienceDocuments, history: historicalExperienceDocuments } =
+	experienceDocumentGroups(providerDocuments)
+const unclassifiedDocuments = providerDocuments.filter(
+	(doc) => classifyProviderEvidence(doc).group === "unclassified"
 )
-const experienceDocuments = providerDocuments.filter((doc) => !accountDocumentIds.has(doc.id))
 const documentContext = (doc: (typeof providerDocuments)[number]) => {
-	const subject = verificationModel?.tourResources.find(
-		(resource) => resource.id === doc.subjectReference
-	)?.name
-	const products =
-		verificationModel?.tourProducts
-			.filter((product) => doc.scopes.some((scope) => scope.productId === product.id))
-			.map((product) => product.name) ?? []
-	return [subject, ...products].filter(Boolean).join(" · ")
+	const context = presentEvidenceContext({
+		document: doc,
+		products: verificationModel?.tourProducts ?? [],
+		resources: verificationModel?.tourResources ?? [],
+	})
+	return `${context.subjectLabel} · ${context.scopeLabel}`
 }
 const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium" })
 const reuseDefinitions =
@@ -197,7 +177,14 @@ const accountPurposeLabels: Record<string, string> = {
 }
 const operational = view?.operational ?? null
 
-function caseTitle(item: { summary: string | null; domain: string }) {
+function caseTitle(item: {
+	summary: string | null
+	domain: string
+	sourceType?: string
+	sourceRef?: string
+}) {
+	const documentLabel = documentCaseLabel(item, providerDocuments)
+	if (documentLabel) return documentLabel
 	return (
 		item.summary
 			?.trim()
@@ -419,7 +406,12 @@ function availabilityLabel(value: boolean | null) {
 											<li class="flex flex-wrap items-center justify-between gap-3 py-4">
 												<div class="min-w-0">
 													<p class="font-semibold">
-														{providerDocumentTypes.find(({ value }) => value === doc.type)?.label ??
+														{documentCaseLabel(
+															{ sourceType: "ProviderDocument", sourceRef: doc.id },
+															providerDocuments
+														) ??
+															providerDocumentTypes.find(({ value }) => value === doc.type)
+																?.label ??
 															"Documento"}
 													</p>
 													<p class="text-sm break-words text-slate-600">Sin expediente</p>
@@ -462,7 +454,7 @@ function availabilityLabel(value: boolean | null) {
 							>
 								<header class="flex flex-wrap items-baseline justify-between gap-2">
 									<h2 id="provider-verification-title" class="text-lg font-semibold">
-										Verificación del proveedor
+										Verificación del negocio
 									</h2>
 									<span class="text-xs text-slate-500">{functionalAreas.length} áreas</span>
 								</header>
@@ -483,6 +475,11 @@ function availabilityLabel(value: boolean | null) {
 								)}
 								{functionalAreas.map((area) => {
 									const grouped = areaDocumentGroups(providerDocuments, area.id, verificationModel!)
+									const missingRequirements = missingAreaRequirements(
+										grouped.current,
+										area.id,
+										verificationModel!
+									)
 									const activeCase = pendingCases.find(
 										(item) =>
 											caseVerificationArea(item, providerDocuments, verificationModel!) === area.id
@@ -513,7 +510,16 @@ function availabilityLabel(value: boolean | null) {
 													allowWithdrawal
 												/>
 											))}
-											{!grouped.current.length && (
+											{missingRequirements.map((item) => (
+												<div
+													class="flex flex-wrap justify-between gap-2 border-b border-slate-200 py-4 text-sm"
+													data-missing-business-evidence={item.key}
+												>
+													<span class="font-semibold">{item.label}</span>
+													<span class="text-slate-600">{item.stateLabel}</span>
+												</div>
+											))}
+											{!grouped.current.length && !missingRequirements.length && (
 												<p class="py-3 text-sm text-slate-500">Sin documentos actuales.</p>
 											)}
 											{grouped.history.length > 0 && (
@@ -554,13 +560,17 @@ function availabilityLabel(value: boolean | null) {
 							>
 								<header class="flex flex-wrap items-baseline justify-between gap-2">
 									<h2 id="experience-evidence-title" class="text-lg font-semibold">
-										Respaldos de experiencias
+										Verificación de las experiencias
 									</h2>
 									<span class="text-xs text-slate-500">
-										{experienceDocuments.length} documentos
+										{currentExperienceDocuments.length} documentos actuales
 									</span>
 								</header>
-								{experienceDocuments.map((doc) => (
+								<p class="mt-2 text-xs text-slate-600">
+									Respaldos de experiencias. La aprobación de un archivo no acredita por sí sola su
+									aplicación a todas las experiencias.
+								</p>
+								{currentExperienceDocuments.map((doc) => (
 									<ProviderEvidenceRow
 										document={namedDocument(doc)}
 										context={documentContext(doc)}
@@ -568,10 +578,46 @@ function availabilityLabel(value: boolean | null) {
 										cases={view.cases}
 									/>
 								))}
-								{!experienceDocuments.length && (
+								{!currentExperienceDocuments.length && (
 									<p class="py-4 text-sm text-slate-500">Sin respaldos de experiencias enviados.</p>
 								)}
+								{historicalExperienceDocuments.length > 0 && (
+									<details class="mt-2 text-xs text-slate-500" data-experience-evidence-history>
+										<summary class="w-fit cursor-pointer py-2">
+											Versiones anteriores ({historicalExperienceDocuments.length})
+										</summary>
+										{historicalExperienceDocuments.map((doc) => (
+											<ProviderEvidenceRow
+												document={namedDocument(doc)}
+												context={documentContext(doc)}
+												canPreview={canPreviewDocuments}
+												cases={view.cases}
+											/>
+										))}
+									</details>
+								)}
 							</section>
+							{unclassifiedDocuments.length > 0 && (
+								<details
+									class="fastt-card border border-slate-200 bg-white px-5 py-4 text-slate-900 sm:px-6"
+									data-unclassified-evidence
+								>
+									<summary class="cursor-pointer text-sm font-semibold text-amber-800">
+										Antecedentes por clasificar ({unclassifiedDocuments.length})
+									</summary>
+									<p class="mt-2 text-sm text-slate-600">
+										Su definición, sujeto o alcance requiere revisión. No se consideran respaldos de
+										la experiencia por descarte.
+									</p>
+									{unclassifiedDocuments.map((doc) => (
+										<ProviderEvidenceRow
+											document={namedDocument(doc)}
+											canPreview={canPreviewDocuments}
+											cases={view.cases}
+										/>
+									))}
+								</details>
+							)}
 							<section id="historial" class="text-slate-900">
 								<details class="fastt-card border border-slate-200 bg-white px-5 py-4 sm:px-6">
 									<summary class="cursor-pointer text-sm font-medium text-slate-600">

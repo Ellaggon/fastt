@@ -5,14 +5,63 @@ import {
 } from "./evidence-diagnosis"
 import type { VerificationRequirement } from "./requirement-resolver"
 import { tourComplianceActivityLabels } from "@/lib/tours/tour-compliance-context"
+import {
+	classifyProviderEvidence,
+	presentEvidenceReview,
+	type EvidenceClassification,
+} from "@/lib/documents/evidence-classification"
 
 export type DocumentListPresentation = {
+	classification: EvidenceClassification
 	fileLabel: string
 	applicability: "applicable" | "review_scope" | "history"
 	applicabilityLabel: string
 	detail: string
 	scopeLabel: string
 	subjectLabel: string
+}
+
+/** Context labels only; this does not evaluate document applicability. */
+export function presentEvidenceContext(input: {
+	document: ProviderDocumentRecord
+	products: readonly { id: string; name: string | null }[]
+	resources: readonly { id: string; name: string }[]
+}) {
+	const doc = input.document
+	return {
+		subjectLabel:
+			input.resources.find((resource) => resource.id === doc.subjectReference)?.name ??
+			(doc.subjectReference &&
+			doc.subjectReference !== doc.providerId &&
+			!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(doc.subjectReference)
+				? doc.subjectReference
+				: null) ??
+			(doc.subjectType === "provider"
+				? "Titular del negocio"
+				: doc.subjectType === "legal_entity"
+					? "Entidad legal"
+					: "Titular sin identificar"),
+		scopeLabel:
+			[
+				...new Set(
+					doc.scopes.map((scope) =>
+						scope.productId
+							? input.products.find((product) => product.id === scope.productId)?.name ||
+								"Oferta no disponible en esta línea"
+							: scope.resourceId
+								? input.resources.find((resource) => resource.id === scope.resourceId)?.name ||
+									"Recurso no disponible"
+								: scope.territoryLabel ||
+									scope.territoryCode ||
+									(scope.activityClass
+										? tourComplianceActivityLabels[
+												scope.activityClass as keyof typeof tourComplianceActivityLabels
+											] || scope.activityClass
+										: "Alcance pendiente de identificar")
+					)
+				),
+			].join(" · ") || "Sin alcance declarado",
+	}
 }
 export function presentExperienceDocument(input: {
 	document: ProviderDocumentRecord
@@ -23,16 +72,7 @@ export function presentExperienceDocument(input: {
 }): DocumentListPresentation {
 	const { document: doc, operation } = input
 	const expired = isProviderDocumentExpired(doc.expiresAt, operation.at)
-	const fileLabel =
-		doc.status === "superseded"
-			? "Reemplazado"
-			: expired
-				? "Vencido"
-				: doc.status === "verified"
-					? "Aprobado"
-					: doc.status === "rejected"
-						? "Rechazado"
-						: "Enviado"
+	const fileLabel = presentEvidenceReview(doc, operation.at).label
 	const productScopes = doc.scopes.filter((scope) => scope.scopeType === "product")
 	const history =
 		doc.status === "superseded" ||
@@ -48,6 +88,8 @@ export function presentExperienceDocument(input: {
 	)
 	const applicability = history ? "history" : scopeMatches ? "applicable" : "review_scope"
 	return {
+		...presentEvidenceContext(input),
+		classification: classifyProviderEvidence(doc),
 		fileLabel,
 		applicability,
 		applicabilityLabel: history
@@ -66,33 +108,5 @@ export function presentExperienceDocument(input: {
 						? "Corrige el motivo de rechazo antes de volver a enviarlo."
 						: "El archivo debe aprobarse antes de completar el requisito."
 					: "Su aprobación documental no acredita titular, territorio y actividad para esta selección.",
-		subjectLabel:
-			input.resources.find((resource) => resource.id === doc.subjectReference)?.name ??
-			(doc.subjectReference && !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(doc.subjectReference)
-				? doc.subjectReference
-				: null) ??
-			(doc.subjectType === "provider"
-				? "Titular del negocio"
-				: doc.subjectType === "legal_entity"
-					? "Entidad legal"
-					: "Titular sin identificar"),
-		scopeLabel:
-			doc.scopes
-				.map((scope) =>
-					scope.productId
-						? input.products.find((product) => product.id === scope.productId)?.name ||
-							"Oferta no disponible en esta línea"
-						: scope.resourceId
-							? input.resources.find((resource) => resource.id === scope.resourceId)?.name ||
-								"Recurso no disponible"
-							: scope.territoryLabel ||
-								scope.territoryCode ||
-								(scope.activityClass
-									? tourComplianceActivityLabels[
-											scope.activityClass as keyof typeof tourComplianceActivityLabels
-										] || scope.activityClass
-									: "Alcance pendiente de identificar")
-				)
-				.join(" · ") || "Sin alcance declarado",
 	}
 }

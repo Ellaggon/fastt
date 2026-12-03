@@ -132,6 +132,7 @@ export type ProviderDocumentEvidenceInput = {
 }
 
 export type ProviderDocumentRecord = {
+	definition?: import("./documents/evidence-classification").EvidenceDefinition | null
 	technicalInspection?: import("./documents/inspection-presentation").DocumentTechnicalState | null
 	id: string
 	definitionVersionId?: string | null
@@ -1106,7 +1107,28 @@ type DocumentRow = Parameters<typeof mapRow>[0]
 async function withDocumentScopes(rows: DocumentRow[]): Promise<ProviderDocumentRecord[]> {
 	const ids = rows.map((row) => row.id)
 	if (ids.length === 0) return []
-	const [inspections, scopes] = await Promise.all([
+	const definitionIds = [
+		...new Set(
+			rows.map((row) => row.definitionVersionId).filter((id): id is string => Boolean(id))
+		),
+	]
+	const [definitions, inspections, scopes] = await Promise.all([
+		definitionIds.length
+			? db
+					.select({
+						id: DocumentDefinitionVersion.id,
+						key: DocumentDefinition.key,
+						label: DocumentDefinitionVersion.label,
+						family: DocumentDefinitionVersion.family,
+						capture: DocumentDefinitionVersion.captureJson,
+					})
+					.from(DocumentDefinitionVersion)
+					.innerJoin(
+						DocumentDefinition,
+						eq(DocumentDefinition.id, DocumentDefinitionVersion.definitionId)
+					)
+					.where(inArray(DocumentDefinitionVersion.id, definitionIds))
+			: [],
 		db
 			.select({
 				documentId: ProviderDocumentInspection.documentId,
@@ -1135,6 +1157,7 @@ async function withDocumentScopes(rows: DocumentRow[]): Promise<ProviderDocument
 	const inspectionByDocument = new Map(
 		inspections.map((inspection) => [inspection.documentId, inspection])
 	)
+	const definitionById = new Map(definitions.map((definition) => [definition.id, definition]))
 	const byDocument = new Map<string, ProviderDocumentScopeRecord[]>()
 	for (const scope of scopes) {
 		const list = byDocument.get(scope.documentId) ?? []
@@ -1151,10 +1174,16 @@ async function withDocumentScopes(rows: DocumentRow[]): Promise<ProviderDocument
 		})
 		byDocument.set(scope.documentId, list)
 	}
-	return rows.map((row) => ({
-		...mapRow({ ...row, scopes: byDocument.get(row.id) ?? [] }),
-		technicalInspection: inspectionByDocument.get(row.id) ?? null,
-	}))
+	return rows.map((row) => {
+		const document = mapRow({ ...row, scopes: byDocument.get(row.id) ?? [] })
+		const definition = definitionById.get(row.definitionVersionId ?? "") ?? null
+		return {
+			...document,
+			definition,
+			typeLabel: definition?.label ?? document.typeLabel,
+			technicalInspection: inspectionByDocument.get(row.id) ?? null,
+		}
+	})
 }
 
 async function getProviderRole(providerId: string, userId: string) {

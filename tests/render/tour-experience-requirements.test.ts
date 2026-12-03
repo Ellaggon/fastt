@@ -59,6 +59,10 @@ it("uses an unframed body without a repeated title on the dedicated page", async
 	expect(html).not.toContain("md:!mt-16")
 	expect(html).toContain("Datos de operación")
 	expect(html).toContain("data-experience-requirements")
+	expect(html).toContain("xl:grid-cols-[minmax(0,1fr)_20rem]")
+	expect(html).toMatch(/<aside[^>]*xl:order-2/)
+	expect(html).toContain("data-operation-compact")
+	expect(html).toContain("data-experience-evidence-main")
 })
 
 it("shows a single pending Fastt decision without asking for more documents", async () => {

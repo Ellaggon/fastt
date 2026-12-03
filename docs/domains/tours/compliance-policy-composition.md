@@ -56,6 +56,35 @@ La simulación descarta respuestas si cambia la selección y permite reintentar 
 
 ## Gobierno y evidencia
 
+La clasificacion de lectura se comparte en
+`src/lib/documents/evidence-classification.ts`: negocio, experiencia o sin clasificar.
+La definicion exacta (incluso retirada), su familia, sujeto y alcance prevalecen
+sobre el tipo de carga. Solo los archivos sin version usan compatibilidad heredada;
+una definicion ausente o incompatible no se sustituye por una equivalencia generica.
+Administracion no clasifica como experiencia el complemento de los documentos del
+negocio. Los antecedentes no identificables permanecen consultables por separado.
+La etiqueta de revision/vigencia es comun; la aplicabilidad sigue siendo resultado
+de los evaluadores existentes por sujeto, territorio, actividad y experiencia.
+Clasificar no aprueba, reutiliza, publica ni modifica documentos persistidos.
+La ficha administrativa separa Verificacion del negocio (Identidad, Negocio y Datos
+fiscales) de Verificacion de las experiencias. Los requisitos generales sin archivo
+actual conservan nombre y estado del evaluador; no desaparecen como una lista vacia.
+Los respaldos operativos muestran sujeto y alcance con la misma presentacion de
+contexto del proveedor. Solo los archivos marcados reemplazados pasan al historial
+plegado; fecha, tipo o definicion iguales no descartan otro sujeto o alcance.
+Los archivos vencidos o rechazados permanecen visibles con su estado, sin habilitar
+la experiencia. Los expedientes conservan su decision independiente y sus permisos.
+Una renovacion pendiente o rechazada no oculta al predecesor que aun esta verificado;
+solo la sustitucion confirmada lo marca reemplazado. Retirar la aprobacion del sucesor
+no reactiva al anterior. El alcance de una licencia se comprueba independientemente
+de su estado de revision. El diagnostico de paquetes explica el estado de los sujetos
+exigidos actualmente, no el rechazo o vencimiento de un guia u operador anterior.
+La matriz de regresion `tests/unit/verification-lifecycle-coherence.test.ts` cruza
+evaluacion, presentacion documental y Publicacion; la renovacion y retirada persistidas
+se prueban en `tests/integration/document-renewal-withdrawal.test.ts` sobre base aislada.
+Pruebas: `tests/unit/evidence-classification.test.ts`,
+`tests/unit/verification-areas.test.ts` y `tests/unit/document-list-presentation.test.ts`.
+
 Lectura y ratificación comparten parser de selectores, condiciones y requisitos. Cada firma
 registra en auditoría la huella del contrato evaluado, sin inventar firmas históricas. Los
 requisitos nuevos componibles referencian definiciones documentales publicadas; admiten paquetes
