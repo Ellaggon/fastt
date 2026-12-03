@@ -28,6 +28,9 @@ Review trigger: cambio del contrato o de las superficies públicas y del proveed
 
 ## Operación y evidencia
 
+- [Mapa de procesos y evidencia de beta](./marketplace-process-map.md): actores, paginas,
+  retornos, certificaciones reutilizables y puertas pendientes de apertura.
+
 - [Certificación multinacional técnica](../../certifications/tours/multinational-compliance-2026-10-31.md): BO/CL sintéticos, conservación de registros y archivo documental; no habilita países ni ratifica normativa.
 
 - [Preparación y sesiones v2](../../certifications/tours/preparation-parity-2026-10-01.md): paridad local en escritorio/móvil y persistencia por producto en producción; revalidación de las últimas correcciones en producción y caso HTTP negativo pendientes.
