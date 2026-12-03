@@ -107,26 +107,30 @@ it("still checks agreements for holds that captured one and for all publications
 		})
 	).rejects.toThrow("COMMERCIAL_POLICY_BLOCKED")
 })
-it("preserves operational evidence blockers for legacy holds", async () => {
-	mocks.policy.mockImplementation(async () => ({
-		...ready(),
-		capabilities: { ...ready().capabilities, booking: false },
-		blockers: [
-			{ id: "requirement_insurance", capabilities: ["booking"], action: "Completa el seguro" },
-		],
-	}))
-	await expect(
-		assertProductCommercialCapability({ ...params, existingHold: { hasAgreementSnapshot: false } })
-	).rejects.toMatchObject({
-		details: { blockers: [expect.objectContaining({ id: "requirement_insurance" })] },
-	})
-	expect(mocks.agreement).not.toHaveBeenCalled()
-})
+it.each([false, true])(
+	"preserves operational evidence blockers (agreement snapshot=%s)",
+	async (hasAgreementSnapshot) => {
+		mocks.agreement.mockResolvedValue({ state: "active", agreement: {} })
+		mocks.policy.mockImplementation(async () => ({
+			...ready(),
+			capabilities: { ...ready().capabilities, booking: false },
+			blockers: [
+				{ id: "requirement_insurance", capabilities: ["booking"], action: "Completa el seguro" },
+			],
+		}))
+		await expect(
+			assertProductCommercialCapability({ ...params, existingHold: { hasAgreementSnapshot } })
+		).rejects.toMatchObject({
+			details: { blockers: [expect.objectContaining({ id: "requirement_insurance" })] },
+		})
+		if (!hasAgreementSnapshot) expect(mocks.agreement).not.toHaveBeenCalled()
+	}
+)
 it("allows a current agreement without bypassing policy requirements", async () => {
 	mocks.agreement.mockResolvedValue({ state: "active", agreement: {} })
 	await expect(assertProductCommercialCapability(params)).resolves.toBeUndefined()
 })
-it.each(["expired", "not_started", "review_required", "acceptance_required"])(
+it.each(["expired", "not_started", "review_required", "acceptance_required", "disabled"])(
 	"blocks publication and new bookings when agreement is %s",
 	async (state) => {
 		mocks.agreement.mockResolvedValue({ state, agreement: { termsJson: {} } })

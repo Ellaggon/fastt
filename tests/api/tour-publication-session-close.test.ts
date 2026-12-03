@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { readFileSync } from "node:fs"
 const mocks = vi.hoisted(() => ({
 	owned: vi.fn(),
 	context: vi.fn(),
@@ -58,6 +59,28 @@ beforeEach(() => {
 	mocks.publish.mockResolvedValue({ ok: true, state: "published" })
 })
 describe("tour publication and session lifecycle", () => {
+	it("uses the authoritative publish command without a separate mutating preflight", () => {
+		const preview = readFileSync("src/pages/product/[id]/preview.astro", "utf8")
+		expect(preview).toContain('fetch("/api/product/publish"')
+		expect(preview).not.toContain('fetch("/api/product/evaluate"')
+	})
+	it.each(["provider", "commercial", "line"] as const)(
+		"does not publish or complete sessions when the %s guard rejects",
+		async (guard) => {
+			mocks[guard].mockRejectedValue(new Error("Blocked by authoritative guard"))
+			expect((await send()).status).not.toBe(200)
+			expect(mocks.publish).not.toHaveBeenCalled()
+			expect(mocks.close).not.toHaveBeenCalled()
+			expect(mocks.refresh).not.toHaveBeenCalled()
+		}
+	)
+	it("does not publish a product belonging to another provider", async () => {
+		mocks.owned.mockResolvedValue(null)
+		expect((await send()).status).toBe(404)
+		expect(mocks.validation).not.toHaveBeenCalled()
+		expect(mocks.publish).not.toHaveBeenCalled()
+		expect(mocks.close).not.toHaveBeenCalled()
+	})
 	it("reevaluates the selected offer and closes both playbooks only after confirmed publication", async () => {
 		expect((await send()).status).toBe(200)
 		expect(mocks.validation).toHaveBeenCalledWith(

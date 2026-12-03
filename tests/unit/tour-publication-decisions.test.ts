@@ -31,6 +31,28 @@ const base = {
 }
 
 describe("publication decision read projection", () => {
+	it.each([true, false])(
+		"distinguishes automatic proposals from legacy requests (standard=%s)",
+		(standard) => {
+			const row = projectAuthorizationDecisions({
+				...base,
+				agreement: { state: "proposal_requested", hasProposal: true, standard },
+			})[2]
+			expect(row.status).toBe(standard ? "Propuesta preparada" : "Pendiente de Fastt")
+			expect(row.actions.map((action) => action.label)).toEqual(
+				standard ? ["Revisar propuesta"] : []
+			)
+			expect(row.tone).not.toBe("success")
+		}
+	)
+	it("does not send a verified business back to its general verification for experience evidence", () => {
+		const rows = projectAuthorizationDecisions({
+			...base,
+			verification: { ready: false, businessReady: true, labels: ["Falta seguro"] },
+		})
+		expect(rows[1].actions).toHaveLength(1)
+		expect(rows[1].actions[0].href).toBe("/product/tour/requirements#experience-requirements")
+	})
 	it("keeps the three authorization decisions separate and stable", () => {
 		const rows = projectAuthorizationDecisions(base)
 		expect(rows.map((r) => r.id)).toEqual(["admission", "verification", "agreement"])

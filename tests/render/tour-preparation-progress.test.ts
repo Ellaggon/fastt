@@ -15,6 +15,71 @@ const pending = {
 const reviewHref = "/product/tour/preview?variantId=option&ratePlanId=rate"
 
 describe("tour preparation and review rendered contract", () => {
+	it("folds successful authorizations without links or duplicate document management", async () => {
+		const diagnosis = fixture()
+		diagnosis.publicationDecisions = ["admission", "verification", "agreement"].map((id) => ({
+			id: id as "admission" | "verification" | "agreement",
+			label: id,
+			status: "Verificado",
+			tone: "success" as const,
+			message: "Comprobado",
+			actions: [{ label: "Editar", href: "/provider/settings/verification" }],
+		}))
+		const html = await (
+			await AstroContainer.create()
+		).renderToString(Review, {
+			props: { diagnosis, reviewHref, published: false },
+		})
+		expect(html).toContain("Comprobaciones satisfactorias (13)")
+		expect(html).not.toContain('href="/provider/settings/verification')
+		expect(html).not.toContain("Resolver pendiente")
+		expect(html).not.toMatch(/<details[^>]*open/)
+		expect(html).not.toContain("<form")
+	})
+	it("distinguishes a Fastt wait from an unknown read with a retry", async () => {
+		const diagnosis = fixture()
+		diagnosis.publicationDecisions = [
+			{
+				id: "verification",
+				label: "Verificación y respaldos",
+				status: "En revisión",
+				tone: "neutral",
+				message: "Fastt revisa los respaldos.",
+				actions: [],
+			},
+		]
+		const container = await AstroContainer.create()
+		const waiting = await container.renderToString(Review, {
+			props: { diagnosis, reviewHref, published: false },
+		})
+		expect(waiting).toContain("Esperar revisión de Fastt")
+		expect(waiting).not.toContain("Resolver pendiente")
+		expect(waiting).not.toContain("Reintentar comprobación")
+		diagnosis.publicationDecisions[0].status = "No se pudo comprobar"
+		const unknown = await container.renderToString(Review, {
+			props: { diagnosis, reviewHref, published: false },
+		})
+		expect(unknown).toContain("Reintentar comprobación")
+		expect(unknown).not.toContain("Esperar revisión de Fastt")
+	})
+	it("preserves publication context when resolving a business requirement", async () => {
+		const diagnosis = fixture()
+		diagnosis.publicationDecisions = [
+			{
+				id: "verification",
+				label: "Verificación",
+				status: "Requiere información",
+				tone: "warning",
+				message: "Falta información del negocio.",
+				actions: [{ label: "Ver negocio", href: "/provider/settings/verification?line=tour" }],
+			},
+		]
+		const html = await (
+			await AstroContainer.create()
+		).renderToString(Review, { props: { diagnosis, reviewHref, published: false } })
+		expect(html).toContain("Resolver pendiente")
+		expect(html).toContain(encodeURIComponent(reviewHref))
+	})
 	it("renders four independent decisions without enabling activation from their badges", async () => {
 		const diagnosis = fixture()
 		diagnosis.publicationDecisions = projectAuthorizationDecisions({
@@ -28,12 +93,7 @@ describe("tour preparation and review rendered contract", () => {
 			props: { diagnosis, reviewHref, published: false },
 		})
 		expect(html.match(/data-publication-decision=/g)).toHaveLength(4)
-		for (const label of [
-			"Modalidad y territorio",
-			"Verificación y respaldos",
-			"Acuerdo comercial",
-			"Preparación de la ficha",
-		])
+		for (const label of ["Modalidad y territorio", "Verificación y respaldos", "Acuerdo comercial"])
 			expect(html).toContain(label)
 		expect(html).toContain("Revisar propuesta")
 		expect(html).toContain(encodeURIComponent(reviewHref))
@@ -111,10 +171,10 @@ describe("tour preparation and review rendered contract", () => {
 			props: { diagnosis, reviewHref, published: false },
 		})
 		expect(html).toContain("data-tour-publication-tasks")
-		expect(html).toContain('aria-label="Completar: Fotos"')
-		expect(html).toContain("Requisitos cumplidos (9)")
+		expect(html).toContain('aria-label="Resolver pendiente: Fotos"')
+		expect(html).toContain("Comprobaciones satisfactorias (9)")
 		expect(html).not.toContain("Ver etapas")
-		expect(html).toMatch(/<details[^>]*open/)
+		expect(html).not.toMatch(/<details[^>]*open/)
 		expect(html).toContain("tourFlowVersion=2")
 		expect(html).toContain("returnTo=")
 		expect(html).not.toMatch(/<button[^>]*data-tour-review-activate/)
@@ -181,9 +241,9 @@ it("marks a grouped stage pending without surfacing requirement copy in stage bo
 		props: { diagnosis, reviewHref, published: false },
 	})
 	expect(review).toContain("data-tour-publication-tasks")
-	expect(review).toContain('aria-label="Completar: Presentación"')
+	expect(review).toContain('aria-label="Resolver pendiente: Presentación"')
 	expect(review).not.toContain("Categorías de búsqueda")
 	expect(review).toContain("/product/tour/presentation?")
-	expect(review).toContain("Requisitos cumplidos (9)")
+	expect(review).toContain("Comprobaciones satisfactorias (9)")
 	expect(review).toContain("Presentación")
 })

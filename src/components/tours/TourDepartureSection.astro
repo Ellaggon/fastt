@@ -518,586 +518,596 @@ const initialGroupSummary = (() => {
 }
 
 <script>
-	const rootEl = document.querySelector<HTMLElement>("[data-tour-booking-root]")
-	if (rootEl) {
-		// Capture non-null for nested listeners (TS does not narrow across closures).
-		const root: HTMLElement = rootEl
-		const productId = String(root.dataset.productId ?? "")
-		const initialVariantId = String(root.dataset.initialVariantId ?? "")
-		const initialRatePlanId = String(root.dataset.initialRatePlanId ?? "")
-		const ticketTypes = JSON.parse(String(root.dataset.ticketTypes || "[]")) as Array<{
-			code: string
-			label?: string
-			isActive?: boolean
-			minAge?: number | null
-			maxAge?: number | null
-		}>
-		const departureInput = document.getElementById("tourDepartureDate") as HTMLInputElement | null
-		const searchBtn = document.getElementById("tourSearchBtn")
-		const reserveBtn = document.getElementById("tourReserveBtn") as HTMLButtonElement | null
-		const checkoutBtn = document.getElementById("tourCheckoutBtn") as HTMLButtonElement | null
-		const statusEl = document.getElementById("tourHoldStatus")
-		const selectionSummary = document.getElementById("tourSelectionSummary")
-		const selectionPanel = document.querySelector<HTMLElement>(".tour-selection-panel")
-		const selectionConfirmation = document.getElementById("tourSelectionConfirmation")
-		const selectionPayment = document.getElementById("tourSelectionPayment")
-		const selectionPaymentDetail = document.getElementById("tourSelectionPaymentDetail")
-		const selectionCancellation = document.getElementById("tourSelectionCancellation")
-		const selectionPrice = document.getElementById("tourSelectionPrice")
-		const selectionPriceHint = document.getElementById("tourSelectionPriceHint")
-		const quoteSummary = document.getElementById("tourQuoteSummary")
-		const resultsState = document.getElementById("tourResultsState")
-		const groupSummary = document.getElementById("tourGroupSummary")
-		const mobileStatus = document.querySelector("[data-mobile-booking-status]")
-		const mobileBookingCta = document.querySelector<HTMLButtonElement>("[data-mobile-booking-cta]")
-		let selectedVariantId = ""
-		let selectedRatePlanId = ""
-		let latestHoldId = ""
-		let latestPriceQuoteId = ""
-		let privateVariantId = ""
-		let selectionMotion: Animation | null = null
-		let groupDisclosureMotion: Animation | null = null
-		const sharedCheckout = document.getElementById("tourSharedCheckout")
-		const privateQuote = document.getElementById("tourPrivateQuote")
-		const privateStatus = document.getElementById("tourPrivateStatus")
-		const privateSubmit = document.getElementById(
-			"tourPrivateSubmitBtn"
-		) as HTMLButtonElement | null
-		const privateCancel = document.getElementById("tourPrivateCancelBtn")
+	function initTourDepartureSection() {
+		const rootEl = document.querySelector<HTMLElement>("[data-tour-booking-root]")
+		if (!rootEl || rootEl.dataset.bookingBound === "true") return
+		rootEl.dataset.bookingBound = "true"
+		if (rootEl) {
+			// Capture non-null for nested listeners (TS does not narrow across closures).
+			const root: HTMLElement = rootEl
+			const productId = String(root.dataset.productId ?? "")
+			const initialVariantId = String(root.dataset.initialVariantId ?? "")
+			const initialRatePlanId = String(root.dataset.initialRatePlanId ?? "")
+			const ticketTypes = JSON.parse(String(root.dataset.ticketTypes || "[]")) as Array<{
+				code: string
+				label?: string
+				isActive?: boolean
+				minAge?: number | null
+				maxAge?: number | null
+			}>
+			const departureInput = document.getElementById("tourDepartureDate") as HTMLInputElement | null
+			const searchBtn = document.getElementById("tourSearchBtn")
+			const reserveBtn = document.getElementById("tourReserveBtn") as HTMLButtonElement | null
+			const checkoutBtn = document.getElementById("tourCheckoutBtn") as HTMLButtonElement | null
+			const statusEl = document.getElementById("tourHoldStatus")
+			const selectionSummary = document.getElementById("tourSelectionSummary")
+			const selectionPanel = document.querySelector<HTMLElement>(".tour-selection-panel")
+			const selectionConfirmation = document.getElementById("tourSelectionConfirmation")
+			const selectionPayment = document.getElementById("tourSelectionPayment")
+			const selectionPaymentDetail = document.getElementById("tourSelectionPaymentDetail")
+			const selectionCancellation = document.getElementById("tourSelectionCancellation")
+			const selectionPrice = document.getElementById("tourSelectionPrice")
+			const selectionPriceHint = document.getElementById("tourSelectionPriceHint")
+			const quoteSummary = document.getElementById("tourQuoteSummary")
+			const resultsState = document.getElementById("tourResultsState")
+			const groupSummary = document.getElementById("tourGroupSummary")
+			const mobileStatus = document.querySelector("[data-mobile-booking-status]")
+			const mobileBookingCta = document.querySelector<HTMLButtonElement>(
+				"[data-mobile-booking-cta]"
+			)
+			let selectedVariantId = ""
+			let selectedRatePlanId = ""
+			let latestHoldId = ""
+			let latestPriceQuoteId = ""
+			let privateVariantId = ""
+			let selectionMotion: Animation | null = null
+			let groupDisclosureMotion: Animation | null = null
+			const sharedCheckout = document.getElementById("tourSharedCheckout")
+			const privateQuote = document.getElementById("tourPrivateQuote")
+			const privateStatus = document.getElementById("tourPrivateStatus")
+			const privateSubmit = document.getElementById(
+				"tourPrivateSubmitBtn"
+			) as HTMLButtonElement | null
+			const privateCancel = document.getElementById("tourPrivateCancelBtn")
 
-		function setMobileStatus(message: string, action = "Ver disponibilidad") {
-			if (mobileStatus) mobileStatus.textContent = message
-			if (mobileBookingCta) mobileBookingCta.textContent = action
-		}
-
-		function reducedMotion() {
-			return window.matchMedia("(prefers-reduced-motion: reduce)").matches
-		}
-
-		function revealSelection() {
-			if (!(selectionSummary instanceof HTMLElement)) return
-			selectionMotion?.cancel()
-			selectionSummary.dataset.revealed = "true"
-			if (!reducedMotion()) {
-				selectionMotion = selectionSummary.animate(
-					[
-						{ opacity: 0, transform: "translateY(6px)" },
-						{ opacity: 1, transform: "translateY(0)" },
-					],
-					{ duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
-				)
+			function setMobileStatus(message: string, action = "Ver disponibilidad") {
+				if (mobileStatus) mobileStatus.textContent = message
+				if (mobileBookingCta) mobileBookingCta.textContent = action
 			}
-		}
 
-		function setSelectionPanelState(state: string) {
-			if (selectionPanel) selectionPanel.dataset.state = state
-		}
-
-		function setOfferActionsDisabled(disabled: boolean) {
-			root
-				.querySelectorAll<HTMLButtonElement>(
-					"[data-select-rateplan-id], [data-quote-private-variant]"
-				)
-				.forEach((button) => {
-					button.disabled = disabled
-				})
-		}
-
-		function describeGroup() {
-			const quantities = readQuantities()
-			const parts = ticketTypes
-				.filter((ticket) => ticket.isActive !== false)
-				.map((ticket) => {
-					const quantity = Number(quantities[ticket.code] ?? 0)
-					if (!quantity) return ""
-					return `${quantity} ${String(ticket.label ?? ticket.code).toLowerCase()}${quantity === 1 ? "" : "s"}`
-				})
-				.filter(Boolean)
-			return parts.join(" · ") || "Sin participantes"
-		}
-
-		function updateGroupSummary() {
-			const summary = describeGroup()
-			if (groupSummary) groupSummary.textContent = summary
-			root.querySelectorAll<HTMLElement>("[data-group-summary-copy]").forEach((element) => {
-				element.textContent = summary
-			})
-		}
-
-		function invalidateSelection(
-			message = "Hay cambios sin consultar. Actualiza la disponibilidad para continuar."
-		) {
-			selectedVariantId = ""
-			selectedRatePlanId = ""
-			latestHoldId = ""
-			latestPriceQuoteId = ""
-			if (reserveBtn) reserveBtn.disabled = true
-			if (checkoutBtn) checkoutBtn.disabled = true
-			if (quoteSummary) quoteSummary.classList.add("hidden")
-			if (selectionSummary) selectionSummary.classList.add("hidden")
-			selectionSummary?.removeAttribute("data-revealed")
-			selectionMotion?.cancel()
-			setSelectionPanelState("stale")
-			root.dataset.selectionState = "stale"
-			setOfferActionsDisabled(true)
-			if (resultsState) resultsState.textContent = "Hay cambios sin consultar."
-			setMobileStatus("Actualiza fecha o grupo", "Ver disponibilidad")
-			root
-				.querySelectorAll<HTMLButtonElement>("[data-select-rateplan-id]")
-				.forEach((button) => button.setAttribute("aria-pressed", "false"))
-			if (statusEl) statusEl.textContent = message
-			const url = new URL(window.location.href)
-			url.searchParams.delete("variantId")
-			url.searchParams.delete("ratePlanId")
-			window.history.replaceState({}, "", url)
-		}
-
-		function showPrivateQuote(variantId: string) {
-			if (!departureDate()) {
-				if (statusEl)
-					statusEl.textContent = "Elige una fecha antes de solicitar una experiencia privada."
-				setMobileStatus("Elige una fecha", "Ver disponibilidad")
-				return
+			function reducedMotion() {
+				return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 			}
-			privateVariantId = variantId
-			selectedVariantId = ""
-			selectedRatePlanId = ""
-			latestHoldId = ""
-			latestPriceQuoteId = ""
-			if (reserveBtn) reserveBtn.disabled = true
-			if (checkoutBtn) checkoutBtn.disabled = true
-			sharedCheckout?.classList.add("hidden")
-			privateQuote?.classList.remove("hidden")
-			setSelectionPanelState("private")
-			if (privateStatus) {
-				privateStatus.textContent = "Completa tus datos para enviar la solicitud."
-			}
-			setMobileStatus("Solicitud privada", "Revisar solicitud")
-		}
 
-		function hidePrivateQuote() {
-			privateVariantId = ""
-			privateQuote?.classList.add("hidden")
-			sharedCheckout?.classList.remove("hidden")
-			setSelectionPanelState("ready")
-			setMobileStatus("Elige fecha y horario", "Ver disponibilidad")
-		}
-
-		function readQuantities() {
-			const quantities: Record<string, number> = {}
-			root.querySelectorAll<HTMLInputElement>("[data-ticket-qty]").forEach((input) => {
-				const code = String(input.dataset.ticketQty ?? "")
-				quantities[code] = Math.max(0, Math.floor(Number(input.value) || 0))
-			})
-			if (!Object.keys(quantities).length) quantities.adult = 1
-			return quantities
-		}
-
-		function toOccupancy(quantities: Record<string, number>) {
-			const bands = ticketTypes.length
-				? ticketTypes
-				: [{ code: "adult", label: "Adulto", isActive: true }]
-			let adults = 0
-			let children = 0
-			let infants = 0
-			let cupo = 0
-			for (const ticket of bands) {
-				if (ticket.isActive === false) continue
-				const code = String(ticket.code ?? "")
-				const qty = Math.max(0, Math.floor(Number(quantities[code] ?? 0)))
-				cupo += qty
-				const minAge = ticket.minAge == null ? null : Number(ticket.minAge)
-				let bucket = code
-				if (code === "custom") {
-					if (minAge != null && minAge >= 12) bucket = "adult"
-					else if (minAge != null && minAge >= 3) bucket = "child"
-					else if (minAge != null) bucket = "infant"
-					else bucket = "adult"
+			function revealSelection() {
+				if (!(selectionSummary instanceof HTMLElement)) return
+				selectionMotion?.cancel()
+				selectionSummary.dataset.revealed = "true"
+				if (!reducedMotion()) {
+					selectionMotion = selectionSummary.animate(
+						[
+							{ opacity: 0, transform: "translateY(6px)" },
+							{ opacity: 1, transform: "translateY(0)" },
+						],
+						{ duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+					)
 				}
-				if (bucket === "adult") adults += qty
-				else if (bucket === "child") children += qty
-				else if (bucket === "infant") infants += qty
 			}
-			return {
-				occupancyDetail: { adults, children, infants },
-				rooms: cupo,
+
+			function setSelectionPanelState(state: string) {
+				if (selectionPanel) selectionPanel.dataset.state = state
 			}
-		}
 
-		function validParty(
-			occupancyDetail: { adults: number; children: number; infants: number },
-			rooms: number
-		) {
-			if (rooms < 1) return "Agrega al menos un participante para continuar."
-			if (occupancyDetail.adults < 1)
-				return "Esta reserva requiere al menos un adulto; ajusta el grupo antes de continuar."
-			return ""
-		}
-
-		function departureDate(): string {
-			return String(departureInput?.value ?? "").trim()
-		}
-
-		function nextDay(iso: string): string {
-			const d = new Date(`${iso}T00:00:00.000Z`)
-			d.setUTCDate(d.getUTCDate() + 1)
-			return d.toISOString().slice(0, 10)
-		}
-
-		function formatCancellationDeadline(value: unknown): string {
-			const raw = String(value ?? "").trim()
-			const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(raw)
-			if (!match) return raw.replace(/\[property_local\]/g, "hora local").trim()
-			const [, year, month, day, hour, minute] = match
-			return `${day}/${month}/${year} a las ${hour}:${minute} (hora local)`
-		}
-
-		searchBtn?.addEventListener("click", () => {
-			const date = departureDate()
-			const quantities = readQuantities()
-			const party = toOccupancy(quantities)
-			const partyError = validParty(party.occupancyDetail, party.rooms)
-			if (partyError) {
-				if (statusEl) statusEl.textContent = partyError
-				return
+			function setOfferActionsDisabled(disabled: boolean) {
+				root
+					.querySelectorAll<HTMLButtonElement>(
+						"[data-select-rateplan-id], [data-quote-private-variant]"
+					)
+					.forEach((button) => {
+						button.disabled = disabled
+					})
 			}
-			if (!productId || !date) {
-				if (statusEl) statusEl.textContent = "Elige una fecha."
-				return
-			}
-			root.dataset.selectionState = "loading"
-			setSelectionPanelState("loading")
-			root.setAttribute("aria-busy", "true")
-			if (statusEl) statusEl.textContent = "Consultando disponibilidad y precios para este grupo..."
-			setMobileStatus("Consultando disponibilidad...", "Ver disponibilidad")
-			if (searchBtn instanceof HTMLButtonElement) {
-				searchBtn.disabled = true
-				searchBtn.textContent = "Consultando..."
-			}
-			const url = new URL(window.location.href)
-			url.searchParams.set("departure", date)
-			url.searchParams.set("adults", String(quantities.adult ?? quantities.adulto ?? 0))
-			url.searchParams.set("children", String(quantities.child ?? 0))
-			url.searchParams.set("infants", String(quantities.infant ?? 0))
-			if (quantities.custom) url.searchParams.set("custom", String(quantities.custom))
-			url.searchParams.delete("participants")
-			window.location.href = url.toString()
-		})
 
-		root.querySelectorAll<HTMLButtonElement>("[data-select-variant-id]").forEach((btn) => {
-			btn.addEventListener("click", async () => {
-				hidePrivateQuote()
-				invalidateSelection("Consultando condiciones de la opción elegida…")
-				selectedVariantId = String(btn.dataset.selectVariantId ?? "")
-				selectedRatePlanId = String(btn.dataset.selectRateplanId ?? "")
-				const selectionToken = `${selectedVariantId}:${selectedRatePlanId}`
-				btn.setAttribute("aria-pressed", "true")
-				root.dataset.selectionState = "loading-selection"
-				setSelectionPanelState("loading")
-				root.setAttribute("aria-busy", "true")
-				setOfferActionsDisabled(true)
-				setMobileStatus("Revisando condiciones...", "Revisar reserva")
-				const selectedUrl = new URL(window.location.href)
-				selectedUrl.searchParams.set("variantId", selectedVariantId)
-				selectedUrl.searchParams.set("ratePlanId", selectedRatePlanId)
-				window.history.replaceState({}, "", selectedUrl)
+			function describeGroup() {
+				const quantities = readQuantities()
+				const parts = ticketTypes
+					.filter((ticket) => ticket.isActive !== false)
+					.map((ticket) => {
+						const quantity = Number(quantities[ticket.code] ?? 0)
+						if (!quantity) return ""
+						return `${quantity} ${String(ticket.label ?? ticket.code).toLowerCase()}${quantity === 1 ? "" : "s"}`
+					})
+					.filter(Boolean)
+				return parts.join(" · ") || "Sin participantes"
+			}
+
+			function updateGroupSummary() {
+				const summary = describeGroup()
+				if (groupSummary) groupSummary.textContent = summary
+				root.querySelectorAll<HTMLElement>("[data-group-summary-copy]").forEach((element) => {
+					element.textContent = summary
+				})
+			}
+
+			function invalidateSelection(
+				message = "Hay cambios sin consultar. Actualiza la disponibilidad para continuar."
+			) {
+				selectedVariantId = ""
+				selectedRatePlanId = ""
+				latestHoldId = ""
+				latestPriceQuoteId = ""
 				if (reserveBtn) reserveBtn.disabled = true
 				if (checkoutBtn) checkoutBtn.disabled = true
-				try {
-					const query = new URLSearchParams({
-						productId,
-						variantId: selectedVariantId,
-						ratePlanId: selectedRatePlanId,
-						departure: departureDate(),
-					})
-					const response = await fetch(`/api/tours/selection-summary?${query}`)
-					const payload = await response.json().catch(() => ({}))
-					if (!response.ok) throw new Error("selection_summary_unavailable")
-					if (`${selectedVariantId}:${selectedRatePlanId}` !== selectionToken) return
-					if (selectionSummary) {
-						const confirmation =
-							payload.bookingStatus === "instant"
-								? "Confirmación inmediata"
-								: payload.bookingStatus === "request"
-									? "Solicitud privada"
-									: "Confirmación sujeta a revisión"
-						const cancellationDeadline = formatCancellationDeadline(
-							payload.freeCancellationDeadline
-						)
-						if (selectionConfirmation) {
-							selectionConfirmation.textContent = [
-								btn.dataset.optionLabel || "Opción de la experiencia",
-								departureDate(),
-								btn.dataset.optionTime,
-								btn.dataset.optionLanguage,
-								describeGroup(),
-								confirmation,
-								payload.policySummary,
-							]
-								.filter(Boolean)
-								.join(" · ")
-						}
-						if (selectionPrice) {
-							const amount = String(btn.dataset.optionPrice ?? "").trim()
-							const currency = String(btn.dataset.optionCurrency ?? "USD").trim()
-							selectionPrice.textContent = amount
-								? `${currency} ${amount}`
-								: "Precio disponible al reservar cupo"
-						}
-						if (selectionPriceHint) {
-							selectionPriceHint.textContent = String(btn.dataset.optionPrice ?? "").trim()
-								? `Referencia para ${describeGroup()}. El total contractual y cargos se fijan al reservar cupo.`
-								: "El total contractual se muestra antes de continuar al checkout."
-						}
-						if (selectionPayment) {
-							selectionPayment.textContent =
-								payload.payment?.status === "provider_at_experience"
-									? `${payload.payment.timing} · recibe: ${payload.payment.recipient}`
-									: "Forma de pago pendiente"
-						}
-						if (selectionPaymentDetail) {
-							selectionPaymentDetail.textContent = String(payload.payment?.detail ?? "")
-						}
-						if (selectionCancellation) {
-							selectionCancellation.textContent = cancellationDeadline
-								? `Sin costo hasta ${cancellationDeadline}. Después se aplican las condiciones de la tarifa.`
-								: "Consulta las condiciones de cancelación antes de reservar."
-						}
-						selectionSummary.classList.remove("hidden")
-						revealSelection()
-					}
-					root.dataset.selectionState = "selected"
-					setSelectionPanelState("selected")
-					root.removeAttribute("aria-busy")
-					setOfferActionsDisabled(false)
-					if (reserveBtn) reserveBtn.disabled = !(selectedVariantId && selectedRatePlanId)
+				if (quoteSummary) quoteSummary.classList.add("hidden")
+				if (selectionSummary) selectionSummary.classList.add("hidden")
+				selectionSummary?.removeAttribute("data-revealed")
+				selectionMotion?.cancel()
+				setSelectionPanelState("stale")
+				root.dataset.selectionState = "stale"
+				setOfferActionsDisabled(true)
+				if (resultsState) resultsState.textContent = "Hay cambios sin consultar."
+				setMobileStatus("Actualiza fecha o grupo", "Ver disponibilidad")
+				root
+					.querySelectorAll<HTMLButtonElement>("[data-select-rateplan-id]")
+					.forEach((button) => button.setAttribute("aria-pressed", "false"))
+				if (statusEl) statusEl.textContent = message
+				const url = new URL(window.location.href)
+				url.searchParams.delete("variantId")
+				url.searchParams.delete("ratePlanId")
+				window.history.replaceState({}, "", url)
+			}
+
+			function showPrivateQuote(variantId: string) {
+				if (!departureDate()) {
 					if (statusEl)
-						statusEl.textContent =
-							payload.bookingStatus === "request"
-								? "Esta opción se gestiona por solicitud; completa tus datos abajo."
-								: "Tarifa seleccionada. Revisa las condiciones y reserva el cupo para continuar."
-					setMobileStatus("Condiciones listas", "Revisar reserva")
-				} catch {
-					if (`${selectedVariantId}:${selectedRatePlanId}` !== selectionToken) return
-					invalidateSelection(
-						"No se pudieron cargar las condiciones de esta opción. Elige otra opción o intenta de nuevo."
+						statusEl.textContent = "Elige una fecha antes de solicitar una experiencia privada."
+					setMobileStatus("Elige una fecha", "Ver disponibilidad")
+					return
+				}
+				privateVariantId = variantId
+				selectedVariantId = ""
+				selectedRatePlanId = ""
+				latestHoldId = ""
+				latestPriceQuoteId = ""
+				if (reserveBtn) reserveBtn.disabled = true
+				if (checkoutBtn) checkoutBtn.disabled = true
+				sharedCheckout?.classList.add("hidden")
+				privateQuote?.classList.remove("hidden")
+				setSelectionPanelState("private")
+				if (privateStatus) {
+					privateStatus.textContent = "Completa tus datos para enviar la solicitud."
+				}
+				setMobileStatus("Solicitud privada", "Revisar solicitud")
+			}
+
+			function hidePrivateQuote() {
+				privateVariantId = ""
+				privateQuote?.classList.add("hidden")
+				sharedCheckout?.classList.remove("hidden")
+				setSelectionPanelState("ready")
+				setMobileStatus("Elige fecha y horario", "Ver disponibilidad")
+			}
+
+			function readQuantities() {
+				const quantities: Record<string, number> = {}
+				root.querySelectorAll<HTMLInputElement>("[data-ticket-qty]").forEach((input) => {
+					const code = String(input.dataset.ticketQty ?? "")
+					quantities[code] = Math.max(0, Math.floor(Number(input.value) || 0))
+				})
+				if (!Object.keys(quantities).length) quantities.adult = 1
+				return quantities
+			}
+
+			function toOccupancy(quantities: Record<string, number>) {
+				const bands = ticketTypes.length
+					? ticketTypes
+					: [{ code: "adult", label: "Adulto", isActive: true }]
+				let adults = 0
+				let children = 0
+				let infants = 0
+				let cupo = 0
+				for (const ticket of bands) {
+					if (ticket.isActive === false) continue
+					const code = String(ticket.code ?? "")
+					const qty = Math.max(0, Math.floor(Number(quantities[code] ?? 0)))
+					cupo += qty
+					const minAge = ticket.minAge == null ? null : Number(ticket.minAge)
+					let bucket = code
+					if (code === "custom") {
+						if (minAge != null && minAge >= 12) bucket = "adult"
+						else if (minAge != null && minAge >= 3) bucket = "child"
+						else if (minAge != null) bucket = "infant"
+						else bucket = "adult"
+					}
+					if (bucket === "adult") adults += qty
+					else if (bucket === "child") children += qty
+					else if (bucket === "infant") infants += qty
+				}
+				return {
+					occupancyDetail: { adults, children, infants },
+					rooms: cupo,
+				}
+			}
+
+			function validParty(
+				occupancyDetail: { adults: number; children: number; infants: number },
+				rooms: number
+			) {
+				if (rooms < 1) return "Agrega al menos un participante para continuar."
+				if (occupancyDetail.adults < 1)
+					return "Esta reserva requiere al menos un adulto; ajusta el grupo antes de continuar."
+				return ""
+			}
+
+			function departureDate(): string {
+				return String(departureInput?.value ?? "").trim()
+			}
+
+			function nextDay(iso: string): string {
+				const d = new Date(`${iso}T00:00:00.000Z`)
+				d.setUTCDate(d.getUTCDate() + 1)
+				return d.toISOString().slice(0, 10)
+			}
+
+			function formatCancellationDeadline(value: unknown): string {
+				const raw = String(value ?? "").trim()
+				const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(raw)
+				if (!match) return raw.replace(/\[property_local\]/g, "hora local").trim()
+				const [, year, month, day, hour, minute] = match
+				return `${day}/${month}/${year} a las ${hour}:${minute} (hora local)`
+			}
+
+			searchBtn?.addEventListener("click", () => {
+				const date = departureDate()
+				const quantities = readQuantities()
+				const party = toOccupancy(quantities)
+				const partyError = validParty(party.occupancyDetail, party.rooms)
+				if (partyError) {
+					if (statusEl) statusEl.textContent = partyError
+					return
+				}
+				if (!productId || !date) {
+					if (statusEl) statusEl.textContent = "Elige una fecha."
+					return
+				}
+				root.dataset.selectionState = "loading"
+				setSelectionPanelState("loading")
+				root.setAttribute("aria-busy", "true")
+				if (statusEl)
+					statusEl.textContent = "Consultando disponibilidad y precios para este grupo..."
+				setMobileStatus("Consultando disponibilidad...", "Ver disponibilidad")
+				if (searchBtn instanceof HTMLButtonElement) {
+					searchBtn.disabled = true
+					searchBtn.textContent = "Consultando..."
+				}
+				const url = new URL(window.location.href)
+				url.searchParams.set("departure", date)
+				url.searchParams.set("adults", String(quantities.adult ?? quantities.adulto ?? 0))
+				url.searchParams.set("children", String(quantities.child ?? 0))
+				url.searchParams.set("infants", String(quantities.infant ?? 0))
+				if (quantities.custom) url.searchParams.set("custom", String(quantities.custom))
+				url.searchParams.delete("participants")
+				window.location.href = url.toString()
+			})
+
+			root.querySelectorAll<HTMLButtonElement>("[data-select-variant-id]").forEach((btn) => {
+				btn.addEventListener("click", async () => {
+					hidePrivateQuote()
+					invalidateSelection("Consultando condiciones de la opción elegida…")
+					selectedVariantId = String(btn.dataset.selectVariantId ?? "")
+					selectedRatePlanId = String(btn.dataset.selectRateplanId ?? "")
+					const selectionToken = `${selectedVariantId}:${selectedRatePlanId}`
+					btn.setAttribute("aria-pressed", "true")
+					root.dataset.selectionState = "loading-selection"
+					setSelectionPanelState("loading")
+					root.setAttribute("aria-busy", "true")
+					setOfferActionsDisabled(true)
+					setMobileStatus("Revisando condiciones...", "Revisar reserva")
+					const selectedUrl = new URL(window.location.href)
+					selectedUrl.searchParams.set("variantId", selectedVariantId)
+					selectedUrl.searchParams.set("ratePlanId", selectedRatePlanId)
+					window.history.replaceState({}, "", selectedUrl)
+					if (reserveBtn) reserveBtn.disabled = true
+					if (checkoutBtn) checkoutBtn.disabled = true
+					try {
+						const query = new URLSearchParams({
+							productId,
+							variantId: selectedVariantId,
+							ratePlanId: selectedRatePlanId,
+							departure: departureDate(),
+						})
+						const response = await fetch(`/api/tours/selection-summary?${query}`)
+						const payload = await response.json().catch(() => ({}))
+						if (!response.ok) throw new Error("selection_summary_unavailable")
+						if (`${selectedVariantId}:${selectedRatePlanId}` !== selectionToken) return
+						if (selectionSummary) {
+							const confirmation =
+								payload.bookingStatus === "instant"
+									? "Confirmación inmediata"
+									: payload.bookingStatus === "request"
+										? "Solicitud privada"
+										: "Confirmación sujeta a revisión"
+							const cancellationDeadline = formatCancellationDeadline(
+								payload.freeCancellationDeadline
+							)
+							if (selectionConfirmation) {
+								selectionConfirmation.textContent = [
+									btn.dataset.optionLabel || "Opción de la experiencia",
+									departureDate(),
+									btn.dataset.optionTime,
+									btn.dataset.optionLanguage,
+									describeGroup(),
+									confirmation,
+									payload.policySummary,
+								]
+									.filter(Boolean)
+									.join(" · ")
+							}
+							if (selectionPrice) {
+								const amount = String(btn.dataset.optionPrice ?? "").trim()
+								const currency = String(btn.dataset.optionCurrency ?? "USD").trim()
+								selectionPrice.textContent = amount
+									? `${currency} ${amount}`
+									: "Precio disponible al reservar cupo"
+							}
+							if (selectionPriceHint) {
+								selectionPriceHint.textContent = String(btn.dataset.optionPrice ?? "").trim()
+									? `Referencia para ${describeGroup()}. El total contractual y cargos se fijan al reservar cupo.`
+									: "El total contractual se muestra antes de continuar al checkout."
+							}
+							if (selectionPayment) {
+								selectionPayment.textContent =
+									payload.payment?.status === "provider_at_experience"
+										? `${payload.payment.timing} · recibe: ${payload.payment.recipient}`
+										: "Forma de pago pendiente"
+							}
+							if (selectionPaymentDetail) {
+								selectionPaymentDetail.textContent = String(payload.payment?.detail ?? "")
+							}
+							if (selectionCancellation) {
+								selectionCancellation.textContent = cancellationDeadline
+									? `Sin costo hasta ${cancellationDeadline}. Después se aplican las condiciones de la tarifa.`
+									: "Consulta las condiciones de cancelación antes de reservar."
+							}
+							selectionSummary.classList.remove("hidden")
+							revealSelection()
+						}
+						root.dataset.selectionState = "selected"
+						setSelectionPanelState("selected")
+						root.removeAttribute("aria-busy")
+						setOfferActionsDisabled(false)
+						if (reserveBtn) reserveBtn.disabled = !(selectedVariantId && selectedRatePlanId)
+						if (statusEl)
+							statusEl.textContent =
+								payload.bookingStatus === "request"
+									? "Esta opción se gestiona por solicitud; completa tus datos abajo."
+									: "Tarifa seleccionada. Revisa las condiciones y reserva el cupo para continuar."
+						setMobileStatus("Condiciones listas", "Revisar reserva")
+					} catch {
+						if (`${selectedVariantId}:${selectedRatePlanId}` !== selectionToken) return
+						invalidateSelection(
+							"No se pudieron cargar las condiciones de esta opción. Elige otra opción o intenta de nuevo."
+						)
+						setOfferActionsDisabled(false)
+						root.dataset.selectionState = "ready"
+						setSelectionPanelState("ready")
+						if (resultsState) resultsState.textContent = "Elige otra tarifa o vuelve a intentarlo."
+						root.removeAttribute("aria-busy")
+					}
+				})
+			})
+			if (initialVariantId && initialRatePlanId) {
+				root
+					.querySelector<HTMLButtonElement>(
+						`[data-select-variant-id="${CSS.escape(initialVariantId)}"][data-select-rateplan-id="${CSS.escape(initialRatePlanId)}"]`
 					)
-					setOfferActionsDisabled(false)
-					root.dataset.selectionState = "ready"
-					setSelectionPanelState("ready")
-					if (resultsState) resultsState.textContent = "Elige otra tarifa o vuelve a intentarlo."
-					root.removeAttribute("aria-busy")
+					?.click()
+			} else if (!initialVariantId && !initialRatePlanId && departureDate()) {
+				const choices = root.querySelectorAll<HTMLButtonElement>("[data-select-variant-id]")
+				const privateChoices = root.querySelectorAll("[data-quote-private-variant]")
+				if (choices.length === 1 && privateChoices.length === 0 && !choices[0].disabled)
+					choices[0].click()
+			}
+			updateGroupSummary()
+			if (departureDate() && !selectedVariantId)
+				setMobileStatus("Elige una opción", "Ver disponibilidad")
+			mobileBookingCta?.addEventListener("click", (event) => {
+				root.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" })
+				// A touch user keeps their current focus context. Keyboard activation moves focus to the date.
+				if (event.detail === 0) {
+					window.requestAnimationFrame(() => departureInput?.focus({ preventScroll: true }))
 				}
 			})
-		})
-		if (initialVariantId && initialRatePlanId) {
 			root
-				.querySelector<HTMLButtonElement>(
-					`[data-select-variant-id="${CSS.escape(initialVariantId)}"][data-select-rateplan-id="${CSS.escape(initialRatePlanId)}"]`
-				)
-				?.click()
-		} else if (!initialVariantId && !initialRatePlanId && departureDate()) {
-			const choices = root.querySelectorAll<HTMLButtonElement>("[data-select-variant-id]")
-			const privateChoices = root.querySelectorAll("[data-quote-private-variant]")
-			if (choices.length === 1 && privateChoices.length === 0 && !choices[0].disabled)
-				choices[0].click()
-		}
-		updateGroupSummary()
-		if (departureDate() && !selectedVariantId)
-			setMobileStatus("Elige una opción", "Ver disponibilidad")
-		mobileBookingCta?.addEventListener("click", (event) => {
-			root.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" })
-			// A touch user keeps their current focus context. Keyboard activation moves focus to the date.
-			if (event.detail === 0) {
-				window.requestAnimationFrame(() => departureInput?.focus({ preventScroll: true }))
-			}
-		})
-		root.querySelectorAll<HTMLDetailsElement>("[data-tour-group-disclosure]").forEach((details) => {
-			const content = details.querySelector<HTMLElement>("[data-tour-group-content]")
-			if (!content) return
-			details.addEventListener("toggle", () => {
-				groupDisclosureMotion?.cancel()
-				if (reducedMotion()) return
-				const height = content.getBoundingClientRect().height
-				if (!height) return
-				const opening = details.open
-				groupDisclosureMotion = content.animate(
-					opening
-						? [
-								{ opacity: 0, transform: "translateY(-4px)" },
-								{ opacity: 1, transform: "translateY(0)" },
-							]
-						: [
-								{ opacity: 1, transform: "translateY(0)" },
-								{ opacity: 0, transform: "translateY(-3px)" },
-							],
-					{ duration: opening ? 190 : 140, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
-				)
-			})
-		})
-		departureInput?.addEventListener("change", () => invalidateSelection())
-		root.querySelectorAll<HTMLInputElement>("[data-ticket-qty]").forEach((input) =>
-			input.addEventListener("input", () => {
-				updateGroupSummary()
-				invalidateSelection("El grupo cambió. Actualiza la disponibilidad para continuar.")
-			})
-		)
-
-		root.querySelectorAll<HTMLButtonElement>("[data-quote-private-variant]").forEach((btn) => {
-			btn.addEventListener("click", () => {
-				showPrivateQuote(String(btn.dataset.quotePrivateVariant ?? ""))
-			})
-		})
-		privateCancel?.addEventListener("click", () => hidePrivateQuote())
-		privateSubmit?.addEventListener("click", async () => {
-			if (!privateVariantId || !productId) return
-			const name = String(
-				(document.getElementById("privateContactName") as HTMLInputElement | null)?.value ?? ""
-			).trim()
-			const email = String(
-				(document.getElementById("privateContactEmail") as HTMLInputElement | null)?.value ?? ""
-			).trim()
-			const phone = String(
-				(document.getElementById("privateContactPhone") as HTMLInputElement | null)?.value ?? ""
-			).trim()
-			const message = String(
-				(document.getElementById("privateMessage") as HTMLTextAreaElement | null)?.value ?? ""
-			).trim()
-			const { occupancyDetail, rooms } = toOccupancy(readQuantities())
-			const partyError = validParty(occupancyDetail, rooms)
-			if (partyError) {
-				if (privateStatus) privateStatus.textContent = partyError
-				return
-			}
-			if (!name || !email) {
-				if (privateStatus) privateStatus.textContent = "Nombre y email son obligatorios."
-				return
-			}
-			if (privateStatus) privateStatus.textContent = "Enviando solicitud..."
-			if (privateSubmit) privateSubmit.disabled = true
-			try {
-				const response = await fetch("/api/tours/private-request", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						productId,
-						variantId: privateVariantId,
-						departureDate: departureDate(),
-						party: { ...occupancyDetail, rooms },
-						contactName: name,
-						contactEmail: email,
-						contactPhone: phone || null,
-						message: message || null,
-					}),
+				.querySelectorAll<HTMLDetailsElement>("[data-tour-group-disclosure]")
+				.forEach((details) => {
+					const content = details.querySelector<HTMLElement>("[data-tour-group-content]")
+					if (!content) return
+					details.addEventListener("toggle", () => {
+						groupDisclosureMotion?.cancel()
+						if (reducedMotion()) return
+						const height = content.getBoundingClientRect().height
+						if (!height) return
+						const opening = details.open
+						groupDisclosureMotion = content.animate(
+							opening
+								? [
+										{ opacity: 0, transform: "translateY(-4px)" },
+										{ opacity: 1, transform: "translateY(0)" },
+									]
+								: [
+										{ opacity: 1, transform: "translateY(0)" },
+										{ opacity: 0, transform: "translateY(-3px)" },
+									],
+							{ duration: opening ? 190 : 140, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+						)
+					})
 				})
-				const payload = await response.json().catch(() => ({}))
-				if (!response.ok) {
+			departureInput?.addEventListener("change", () => invalidateSelection())
+			root.querySelectorAll<HTMLInputElement>("[data-ticket-qty]").forEach((input) =>
+				input.addEventListener("input", () => {
+					updateGroupSummary()
+					invalidateSelection("El grupo cambió. Actualiza la disponibilidad para continuar.")
+				})
+			)
+
+			root.querySelectorAll<HTMLButtonElement>("[data-quote-private-variant]").forEach((btn) => {
+				btn.addEventListener("click", () => {
+					showPrivateQuote(String(btn.dataset.quotePrivateVariant ?? ""))
+				})
+			})
+			privateCancel?.addEventListener("click", () => hidePrivateQuote())
+			privateSubmit?.addEventListener("click", async () => {
+				if (!privateVariantId || !productId) return
+				const name = String(
+					(document.getElementById("privateContactName") as HTMLInputElement | null)?.value ?? ""
+				).trim()
+				const email = String(
+					(document.getElementById("privateContactEmail") as HTMLInputElement | null)?.value ?? ""
+				).trim()
+				const phone = String(
+					(document.getElementById("privateContactPhone") as HTMLInputElement | null)?.value ?? ""
+				).trim()
+				const message = String(
+					(document.getElementById("privateMessage") as HTMLTextAreaElement | null)?.value ?? ""
+				).trim()
+				const { occupancyDetail, rooms } = toOccupancy(readQuantities())
+				const partyError = validParty(occupancyDetail, rooms)
+				if (partyError) {
+					if (privateStatus) privateStatus.textContent = partyError
+					return
+				}
+				if (!name || !email) {
+					if (privateStatus) privateStatus.textContent = "Nombre y email son obligatorios."
+					return
+				}
+				if (privateStatus) privateStatus.textContent = "Enviando solicitud..."
+				if (privateSubmit) privateSubmit.disabled = true
+				try {
+					const response = await fetch("/api/tours/private-request", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							productId,
+							variantId: privateVariantId,
+							departureDate: departureDate(),
+							party: { ...occupancyDetail, rooms },
+							contactName: name,
+							contactEmail: email,
+							contactPhone: phone || null,
+							message: message || null,
+						}),
+					})
+					const payload = await response.json().catch(() => ({}))
+					if (!response.ok) {
+						if (privateStatus) {
+							privateStatus.textContent =
+								payload?.error === "not_private"
+									? "Esta opción ya no es privada."
+									: "No se pudo enviar la solicitud."
+						}
+						return
+					}
 					if (privateStatus) {
 						privateStatus.textContent =
-							payload?.error === "not_private"
-								? "Esta opción ya no es privada."
-								: "No se pudo enviar la solicitud."
+							payload?.message || "Solicitud enviada. El proveedor te contactará sin reservar cupo."
 					}
+				} catch {
+					if (privateStatus) privateStatus.textContent = "Error de red al enviar la solicitud."
+				} finally {
+					if (privateSubmit) privateSubmit.disabled = false
+				}
+			})
+
+			reserveBtn?.addEventListener("click", async () => {
+				const from = departureDate()
+				if (!selectedVariantId || !selectedRatePlanId || !from) {
+					if (statusEl) statusEl.textContent = "Selecciona opción, tarifa y fecha."
 					return
 				}
-				if (privateStatus) {
-					privateStatus.textContent =
-						payload?.message || "Solicitud enviada. El proveedor te contactará sin reservar cupo."
+				const { occupancyDetail, rooms } = toOccupancy(readQuantities())
+				const partyError = validParty(occupancyDetail, rooms)
+				if (partyError) {
+					if (statusEl) statusEl.textContent = partyError
+					return
 				}
-			} catch {
-				if (privateStatus) privateStatus.textContent = "Error de red al enviar la solicitud."
-			} finally {
-				if (privateSubmit) privateSubmit.disabled = false
-			}
-		})
-
-		reserveBtn?.addEventListener("click", async () => {
-			const from = departureDate()
-			if (!selectedVariantId || !selectedRatePlanId || !from) {
-				if (statusEl) statusEl.textContent = "Selecciona opción, tarifa y fecha."
-				return
-			}
-			const { occupancyDetail, rooms } = toOccupancy(readQuantities())
-			const partyError = validParty(occupancyDetail, rooms)
-			if (partyError) {
-				if (statusEl) statusEl.textContent = partyError
-				return
-			}
-			if (statusEl) statusEl.textContent = "Creando hold..."
-			root.dataset.selectionState = "holding"
-			setSelectionPanelState("holding")
-			root.setAttribute("aria-busy", "true")
-			setMobileStatus("Reservando cupo...", "Revisar reserva")
-			if (reserveBtn) reserveBtn.disabled = true
-			try {
-				const response = await fetch("/api/inventory/hold", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						variantId: selectedVariantId,
-						ratePlanId: selectedRatePlanId,
-						dateRange: { from, to: nextDay(from) },
-						occupancyDetail,
-						rooms,
-					}),
-				})
-				const payload = await response.json().catch(() => ({}))
-				if (!response.ok) {
+				if (statusEl) statusEl.textContent = "Creando hold..."
+				root.dataset.selectionState = "holding"
+				setSelectionPanelState("holding")
+				root.setAttribute("aria-busy", "true")
+				setMobileStatus("Reservando cupo...", "Revisar reserva")
+				if (reserveBtn) reserveBtn.disabled = true
+				try {
+					const response = await fetch("/api/inventory/hold", {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							variantId: selectedVariantId,
+							ratePlanId: selectedRatePlanId,
+							dateRange: { from, to: nextDay(from) },
+							occupancyDetail,
+							rooms,
+						}),
+					})
+					const payload = await response.json().catch(() => ({}))
+					if (!response.ok) {
+						if (statusEl) {
+							statusEl.textContent =
+								payload?.error === "tours_checkout_disabled"
+									? "Las reservas no están disponibles ahora. Intenta más tarde."
+									: payload?.error === "private_on_request"
+										? "Experiencia privada: envía una solicitud; no retiene cupos."
+										: payload?.error === "not_available" || payload?.error === "not_holdable"
+											? "No hay cupo suficiente para esa fecha y horario."
+											: "No se pudo crear el hold."
+						}
+						if (payload?.error === "tours_checkout_disabled" && reserveBtn) {
+							reserveBtn.disabled = true
+						}
+						if (checkoutBtn) checkoutBtn.disabled = true
+						return
+					}
+					latestHoldId = String(payload?.holdId ?? "")
+					latestPriceQuoteId = String(payload?.priceQuote?.quoteId ?? "")
+					if (quoteSummary && payload?.priceQuote) {
+						const quote = payload.priceQuote
+						const currency = quote.currency || "USD"
+						const total = Number(quote.totalAmount ?? 0).toFixed(2)
+						const fees = (Number(quote.totalAmount) - Number(quote.baseAmount)).toFixed(2)
+						quoteSummary.textContent = `Total confirmado: ${currency} ${total}. Incluye impuestos y cargos aplicables: ${currency} ${fees}.`
+						quoteSummary.classList.remove("hidden")
+						if (selectionPrice)
+							selectionPrice.textContent = `Total confirmado: ${currency} ${total}`
+						if (selectionPriceHint) {
+							selectionPriceHint.textContent = `Cupo retenido para ${describeGroup()}. Impuestos y cargos aplicables: ${currency} ${fees}.`
+						}
+					}
 					if (statusEl) {
-						statusEl.textContent =
-							payload?.error === "tours_checkout_disabled"
-								? "Las reservas no están disponibles ahora. Intenta más tarde."
-								: payload?.error === "private_on_request"
-									? "Experiencia privada: envía una solicitud; no retiene cupos."
-									: payload?.error === "not_available" || payload?.error === "not_holdable"
-										? "No hay cupo suficiente para esa fecha y horario."
-										: "No se pudo crear el hold."
+						statusEl.textContent = latestHoldId
+							? "Cupo reservado. Continúa al checkout para revisar y confirmar."
+							: "Hold creado."
 					}
-					if (payload?.error === "tours_checkout_disabled" && reserveBtn) {
-						reserveBtn.disabled = true
-					}
-					if (checkoutBtn) checkoutBtn.disabled = true
-					return
+					if (checkoutBtn) checkoutBtn.disabled = !latestHoldId
+					root.dataset.selectionState = latestHoldId ? "held" : "selected"
+					setSelectionPanelState(latestHoldId ? "held" : "selected")
+					setMobileStatus(latestHoldId ? "Cupo reservado" : "Revisa tu reserva", "Revisar reserva")
+				} catch {
+					if (statusEl) statusEl.textContent = "Error de red al crear hold."
+					setSelectionPanelState("error")
+				} finally {
+					root.removeAttribute("aria-busy")
+					if (reserveBtn) reserveBtn.disabled = !(selectedVariantId && selectedRatePlanId)
 				}
-				latestHoldId = String(payload?.holdId ?? "")
-				latestPriceQuoteId = String(payload?.priceQuote?.quoteId ?? "")
-				if (quoteSummary && payload?.priceQuote) {
-					const quote = payload.priceQuote
-					const currency = quote.currency || "USD"
-					const total = Number(quote.totalAmount ?? 0).toFixed(2)
-					const fees = Number(
-						quote.taxesAndFees?.totalAmount ?? quote.taxesAndFees?.total ?? 0
-					).toFixed(2)
-					quoteSummary.textContent = `Total confirmado: ${currency} ${total}. Incluye impuestos y cargos aplicables: ${currency} ${fees}.`
-					quoteSummary.classList.remove("hidden")
-					if (selectionPrice) selectionPrice.textContent = `Total confirmado: ${currency} ${total}`
-					if (selectionPriceHint) {
-						selectionPriceHint.textContent = `Cupo retenido para ${describeGroup()}. Impuestos y cargos aplicables: ${currency} ${fees}.`
-					}
-				}
-				if (statusEl) {
-					statusEl.textContent = latestHoldId
-						? "Cupo reservado. Continúa al checkout para revisar y confirmar."
-						: "Hold creado."
-				}
-				if (checkoutBtn) checkoutBtn.disabled = !latestHoldId
-				root.dataset.selectionState = latestHoldId ? "held" : "selected"
-				setSelectionPanelState(latestHoldId ? "held" : "selected")
-				setMobileStatus(latestHoldId ? "Cupo reservado" : "Revisa tu reserva", "Revisar reserva")
-			} catch {
-				if (statusEl) statusEl.textContent = "Error de red al crear hold."
-				setSelectionPanelState("error")
-			} finally {
-				root.removeAttribute("aria-busy")
-				if (reserveBtn) reserveBtn.disabled = !(selectedVariantId && selectedRatePlanId)
-			}
-		})
+			})
 
-		checkoutBtn?.addEventListener("click", () => {
-			if (!latestHoldId) return
-			const query = new URLSearchParams({ holdId: latestHoldId })
-			if (latestPriceQuoteId) query.set("priceQuoteId", latestPriceQuoteId)
-			window.location.href = `/checkout/tours?${query.toString()}`
-		})
+			checkoutBtn?.addEventListener("click", () => {
+				if (!latestHoldId) return
+				const query = new URLSearchParams({ holdId: latestHoldId })
+				if (latestPriceQuoteId) query.set("priceQuoteId", latestPriceQuoteId)
+				window.location.href = `/checkout/tours?${query.toString()}`
+			})
+		}
 	}
+	initTourDepartureSection()
+	document.addEventListener("astro:page-load", initTourDepartureSection)
 </script>

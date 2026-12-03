@@ -25,7 +25,7 @@ export function projectAuthorizationDecisions(input: {
 	policy: CommercialPolicyDiagnosis | null
 	provisionalCoverage?: CommercialPolicyDiagnosis | null
 	verification: { labels: string[]; ready: boolean; businessReady?: boolean } | null
-	agreement: { state: string; hasProposal: boolean } | null
+	agreement: { state: string; hasProposal: boolean; standard?: boolean } | null
 }): PublicationDecision[] {
 	const experience = `/product/${encodeURIComponent(input.productId)}/requirements#experience-requirements`
 	const payments = `/provider/settings/commercial-agreement?${new URLSearchParams({ scope: "tour", productId: input.productId, returnTo: `/product/${input.productId}/preview` })}`
@@ -76,7 +76,7 @@ export function projectAuthorizationDecisions(input: {
 	const agreementLabels: Record<string, string> = {
 		active: "Vigente",
 		disabled: "Contratación no habilitada",
-		proposal_requested: "Pendiente de Fastt",
+		proposal_requested: agreement?.standard ? "Propuesta preparada" : "Pendiente de Fastt",
 		acceptance_required: agreement?.hasProposal ? "Pendiente de aceptación" : "Sin acuerdo",
 		expired: "Vencido",
 		not_started: "Vigencia futura",
@@ -157,10 +157,14 @@ export function projectAuthorizationDecisions(input: {
 				!inReview &&
 				(coverageKnown || !input.verification.businessReady)
 					? [
-							{
-								label: "Ver verificación del negocio",
-								href: `/provider/settings/verification?line=tour`,
-							},
+							...(!input.verification.businessReady
+								? [
+										{
+											label: "Ver verificación del negocio",
+											href: `/provider/settings/verification?line=tour`,
+										},
+									]
+								: []),
 							...(coverageKnown
 								? [{ label: "Revisar respaldos de la experiencia", href: experience }]
 								: []),
@@ -175,15 +179,22 @@ export function projectAuthorizationDecisions(input: {
 				: "No se pudo comprobar",
 			tone: agreement?.state === "active" ? "success" : "neutral",
 			message:
-				agreement?.state === "disabled"
-					? "Fastt todavía no ha habilitado la contratación para esta línea. Declarar cobro directo no equivale a tener un acuerdo vigente."
-					: "El acuerdo se gestiona para la línea Experiencias del negocio, no por cada ficha.",
+				agreement?.state === "proposal_requested"
+					? agreement.standard
+						? "La propuesta automática está preparada. El representante debe revisarla antes de aceptar."
+						: "Fastt debe cerrar o revisar la solicitud anterior para continuar con el acuerdo estándar."
+					: agreement?.state === "disabled"
+						? "Fastt todavía no ha habilitado la contratación para esta línea. Declarar cobro directo no equivale a tener un acuerdo vigente."
+						: "El acuerdo se gestiona para la línea Experiencias del negocio, no por cada ficha.",
 			actions:
-				agreement && agreement.state !== "disabled" && agreement.state !== "proposal_requested"
+				agreement &&
+				agreement.state !== "disabled" &&
+				(agreement.state !== "proposal_requested" || agreement.standard)
 					? [
 							{
 								label:
-									agreement.state === "acceptance_required" && agreement.hasProposal
+									(agreement.state === "acceptance_required" && agreement.hasProposal) ||
+									(agreement.state === "proposal_requested" && agreement.standard)
 										? "Revisar propuesta"
 										: "Ver acuerdo comercial",
 								href: payments,

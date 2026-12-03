@@ -53,6 +53,28 @@ describe("materialize search unit governance hardening", () => {
 		resolveEffectivePoliciesMock.mockResolvedValue({ missingCategories: [] })
 	})
 
+	it("preserves the effective price currency instead of relabelling it with the caller default", async () => {
+		repoMock.loadMaterializationInputs.mockResolvedValue({
+			availabilityRow: { availableUnits: 5 },
+			pricingRow: { finalBasePrice: 121, currency: "BOB" },
+			restrictionRow: null,
+		})
+		await materializeSearchUnit({
+			variantId: "var-1",
+			ratePlanId: "rp-1",
+			date: "2026-12-04",
+			occupancy: { adults: 2 },
+			currency: "USD",
+		})
+		expect(repoMock.upsertSearchUnitViewRow).toHaveBeenCalledWith(
+			expect.objectContaining({
+				currency: "BOB",
+				pricePerNight: 121,
+				hasPrice: true,
+			})
+		)
+	})
+
 	it("is idempotent across repeated executions with unchanged sourceVersion", async () => {
 		const input = {
 			variantId: "var-1",
