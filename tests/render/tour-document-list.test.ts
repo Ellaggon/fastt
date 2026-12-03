@@ -4,7 +4,7 @@ import Evidence from "@/components/provider/ProviderVerificationOptionals.astro"
 import { presentExperienceDocument } from "@/lib/verification/document-list-presentation"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 import type { VerificationRequirement } from "@/lib/verification/requirement-resolver"
-it("renders approval separately from unresolved applicability without anonymous scope labels", async () => {
+it("renders document verification separately from unresolved applicability without anonymous scope labels", async () => {
 	const doc = {
 		providerId: "p",
 		fileUrl: null,
@@ -52,7 +52,7 @@ it("renders approval separately from unresolved applicability without anonymous 
 			scopeProductId: "a",
 		},
 	})
-	expect(html).toContain("Aprobado")
+	expect(html).toContain("Verificado")
 	expect(html).toContain("Requiere revisión de alcance")
 	expect(html).toContain("Sin alcance declarado")
 	expect(html).not.toContain("Sirve para esta experiencia")
