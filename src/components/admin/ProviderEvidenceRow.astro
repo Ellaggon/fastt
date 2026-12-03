@@ -1,5 +1,9 @@
 ---
 import Button from "@/components/ui/Button.astro"
+import {
+	classifyProviderEvidence,
+	presentEvidenceReview,
+} from "@/lib/documents/evidence-classification"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 import { FileText, ShieldMinus } from "@lucide/astro"
 import DocumentReuseForm from "./DocumentReuseForm.astro"
@@ -21,6 +25,8 @@ const {
 	context,
 } = Astro.props
 const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "America/La_Paz" })
+const classification = classifyProviderEvidence(doc)
+const review = presentEvidenceReview(doc)
 ---
 
 <article
@@ -31,7 +37,7 @@ const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "A
 		<div class="flex min-w-0 items-start gap-3">
 			<FileText size={18} class="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
 			<div class="min-w-0">
-				<h4 class="text-sm font-semibold text-slate-950">{doc.typeLabel}</h4>
+				<h4 class="text-sm font-semibold text-slate-950">{classification.label}</h4>
 				{context && <p class="mt-1 text-xs text-slate-600">{context}</p>}
 				{doc.fileName && <p class="mt-1 text-xs break-all text-slate-500">{doc.fileName}</p>}
 			</div>
@@ -40,12 +46,12 @@ const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "A
 			<span
 				class:list={[
 					"text-xs font-semibold",
-					doc.status === "verified"
+					review.tone === "success"
 						? "text-emerald-700"
-						: doc.status === "rejected"
+						: review.tone === "error"
 							? "text-rose-700"
 							: "text-slate-600",
-				]}>{doc.statusLabel}</span
+				]}>{review.label}</span
 			>
 			<ProviderDocumentAccess document={doc} canPreview={canPreview} cases={cases} compact />
 		</div>

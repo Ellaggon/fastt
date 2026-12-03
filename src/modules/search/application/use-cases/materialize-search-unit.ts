@@ -305,7 +305,7 @@ export async function materializeSearchUnit(
 		isAvailable,
 		availableUnits,
 		pricePerNight: hasPrice ? Number(pricingRow?.finalBasePrice ?? 0) : null,
-		currency: parsed.currency,
+		currency: pricingRow?.currency ?? parsed.currency,
 		primaryBlocker: blocker,
 		minStay,
 		maxStay,

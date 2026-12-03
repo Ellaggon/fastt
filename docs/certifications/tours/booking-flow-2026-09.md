@@ -3,7 +3,7 @@
 Status: pending-operational-evidence  
 Document type: certification  
 Owner: Tours / QA  
-Last verified: 2026-09-30
+Last verified: 2026-12-03
 Scope: ficha pública, selección, hold, checkout, confirmación, recuperación y persistencia del perfil de salida
 Source of truth: código de ficha, inventario y checkout; esta página registra evidencia
 Related code/tests: `src/pages/tours/`, `src/pages/booking/`, `tests/integration/tour-booking-e2e.test.ts`, `tests/catalog/tour-pdp-provider-preview-parity.test.ts`
@@ -75,3 +75,65 @@ pnpm exec vitest run tests/integration/tour-slot-profile-persistence.test.ts --r
 - `maxPax` actualiza el máximo de grupo en perfil y `VariantCapacity`; el cupo predeterminado se inicializa cuando falta o cambia con la acción explícita del formulario.
 
 La autenticación y el refresco de caché están simulados; las lecturas y escrituras PostgreSQL son reales. Los fixtures se eliminan al terminar. Esta evidencia no certifica autenticación real ni sustituye la matriz comercial pendiente.
+
+## Recorrido local sintetico del 3 de diciembre de 2026
+
+Ampliacion de evidencia, no sustitucion de la matriz historica pendiente.
+Responsable de ejecucion: agente Codex con autorizacion del titular; MFA administrativo
+completado por el titular. Portal local en terminal visible de VS Code, LibreWolf y
+base de desarrollo alojada previamente autorizada; no era staging aislado.
+Integracion automatizada adicional sobre PostgreSQL local desechable.
+
+Version: arbol de trabajo con cambios sin commit. Referencia Git observada al registrar
+esta evidencia: `536afdbca9c2219a0f6b54e322f75e2d0748c096`. Esa referencia **no identifica por si sola**
+el codigo probado ni un despliegue. Para certificar una liberacion se debe fijar el
+diff/version final y repetir las comprobaciones en el entorno objetivo.
+
+Observado desde la interfaz, con documentos y condiciones expresamente sinteticos:
+
+1. Credencial del guia, habilitacion del operador, itinerario, seguridad y seguro
+   conservaron revisiones independientes. Las aprobaciones de prueba no acreditan
+   personas, permisos o cobertura reales. La carga no aprobo por si sola.
+2. Publicacion reevaluada por servidor; oferta activada y experiencia publicada.
+3. Precio y cupo configurados desde calendario. Se corrigio la falta de refresco de
+   `SearchUnitView` al terminar la materializacion de precios. Se ejecuto el trabajador
+   habitual para los trabajos de prueba; **no se certifico su planificacion autonoma**.
+4. Se corrigio moneda de la proyeccion: conserva la de `EffectivePricing`, no etiqueta
+   BOB como USD. Busqueda, hold, checkout y confirmacion coincidieron en BOB 122.
+5. Checkout dejo de presentar el total como impuestos adicionales: servicio BOB 122,
+   adicionales BOB 0 y total BOB 122. Datos del viajero exclusivamente ficticios.
+6. Confirmacion con voucher y reserva visible en la cola Proximas del proveedor,
+   dos adultos, salida 4 de diciembre a las 09:00. Saldo pendiente; ningun cobro.
+
+Referencias locales de la muestra (pueden dejar de existir; no son fixtures reutilizables):
+producto `df7746a8-f728-4254-925e-a1e5a510ee7f`, reserva
+`b5bd45c2-58a1-4b7c-ba55-ac3ef7c55537`, consulta en
+`/trips/b5bd45c2-58a1-4b7c-ba55-ac3ef7c55537` y
+`/booking/b5bd45c2-58a1-4b7c-ba55-ac3ef7c55537` con la sesion correspondiente.
+No crear otra reserva para sustituir una respuesta perdida sin consultar la existente.
+
+Pruebas ejecutadas y observadas durante el trabajo:
+
+- Lote focalizado: 67 pruebas en nueve archivos, incluyendo decisiones de publicacion,
+  autorizacion, API de publicacion/seleccion, acuerdo, navegacion y proyeccion de precio.
+- Despues del ajuste de cargos: dos pruebas de navegacion/desglose aprobadas.
+- Tres guardrails de pureza de lectura y precio canonico aprobados.
+- Cinco casos de `tests/integration/tour-booking-e2e.test.ts` aprobaron en PostgreSQL
+  aislado, incluidos cambio de identidad/modalidad y snapshots incompatibles.
+- ESLint de archivos afectados y `git diff --check` aprobados. `astro check`:
+  cero errores, ocho advertencias y 291 hints. No se atribuye un build nuevo a esta corrida.
+
+Los lotes se superponen: no sumar sus recuentos como cobertura unica. Los resultados
+de consola y observaciones UI constan en la conversacion de ejecucion; no existe aun
+un paquete durable completo de capturas, reportes y huellas del diff. Los logs temporales
+no son evidencia permanente. Repetir y archivar la corrida de liberacion antes de abrir.
+
+Limites: checkout habilitado solo en configuracion local y cohorte del proveedor de
+prueba; no despliegue ni activacion productiva. No certifica cancelacion UI, concurrencia
+alojada, recuperacion de cuenta/correo, procesamiento documental hospedado, devoluciones,
+conciliacion, comision real, restauracion o alertas. No habilita operaciones ni convierte
+aprobaciones sinteticas en verificaciones reales. La fase E tiene recorrido feliz local
+completo; **la certificacion comercial/alojada sigue abierta**.
+
+El [mapa de procesos](../../domains/tours/marketplace-process-map.md) conecta esta evidencia
+con las anteriores y con las puertas del runbook de beta, sin declarar cerradas sus brechas.

@@ -1,30 +1,19 @@
 ---
 import TourExperienceRequirements from "@/components/tours/TourExperienceRequirements.astro"
 import Button from "@/components/ui/Button.astro"
-import { productRepository } from "@/container"
 import WorkspaceLayout from "@/layouts/WorkspaceLayout.astro"
-import { getProviderSessionSurfaceFromRequest } from "@/lib/auth/providerSessionSurface"
 import { safeProductPreviewReturn } from "@/lib/auth/returnTo"
-import { getProductVerticalEntry } from "@/lib/catalog/productVerticalRegistry"
-import { loadProviderVerificationWorkspace } from "@/lib/provider-verification-workspace"
+import {
+	experienceEvidenceHref,
+	legacyExperienceEvidenceSelection,
+} from "@/lib/verification/experience-evidence-workspace"
+import { loadExperienceVerification } from "@/lib/verification/load-experience-verification"
 import { ArrowLeft } from "@lucide/astro"
 
-const session = await getProviderSessionSurfaceFromRequest(Astro.request)
-if (!session) return Astro.redirect("/SignInPage")
 const productId = String(Astro.params.id ?? "")
-const product = await productRepository.ensureProductOwnedByProvider(productId, session.providerId)
-if (!product || getProductVerticalEntry(product.productType).vertical !== "tour")
-	return new Response("Experiencia no encontrada", { status: 404 })
-const modelUrl = new URL(Astro.url)
-modelUrl.searchParams.set("line", "tour")
-modelUrl.searchParams.set("experience", productId)
-const model = await loadProviderVerificationWorkspace({
-	providerId: session.providerId,
-	sessionPermissions: session.permissions,
-	providerRoleLabel: "Operaciones",
-	url: modelUrl,
-	experienceWorkspace: true,
-})
+const loaded = await loadExperienceVerification(Astro.request, Astro.url, productId)
+if (loaded instanceof Response) return loaded
+const { product, model } = loaded
 const requestedReturn = safeProductPreviewReturn(Astro.url.searchParams.get("returnTo"))
 const previewReturn =
 	requestedReturn &&
@@ -33,17 +22,42 @@ const previewReturn =
 		? requestedReturn
 		: null
 const returnHref = previewReturn ?? `/product/${encodeURIComponent(productId)}`
+const legacySelection = legacyExperienceEvidenceSelection(model, productId, Astro.url)
+if (legacySelection) {
+	const summary = `/product/${encodeURIComponent(productId)}/requirements${previewReturn ? `?${new URLSearchParams({ returnTo: previewReturn })}` : ""}`
+	const target = new URL(
+		experienceEvidenceHref(
+			productId,
+			legacySelection.requirement.key,
+			legacySelection.requirement.policyVersionId,
+			summary
+		),
+		Astro.url
+	)
+	for (const key of [
+		"result",
+		"error",
+		"type",
+		"renewDocumentId",
+		"documentSubmissionKey",
+		"documentSubmissionForm",
+	]) {
+		const value = Astro.url.searchParams.get(key)
+		if (value) target.searchParams.set(key, value)
+	}
+	return Astro.redirect(target.pathname + target.search, 302)
+}
 ---
 
 <WorkspaceLayout
-	title={`Operación y requisitos · ${product.name}`}
+	title={`Verificación de la experiencia · ${product.name}`}
 	productType={product.productType}
 >
-	<div class="mx-auto w-full max-w-5xl space-y-6 py-6">
+	<div class="mx-auto w-full max-w-7xl space-y-6 py-6">
 		<header class="flex flex-wrap items-start justify-between gap-4">
 			<div class="min-w-0">
 				<h1 id="experience-requirements-title" class="text-2xl font-semibold text-white">
-					Operación y requisitos
+					Verificación de la experiencia
 				</h1>
 				<p class="mt-2 break-words text-sm text-slate-300">{product.name}</p>
 			</div>

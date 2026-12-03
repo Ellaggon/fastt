@@ -57,7 +57,7 @@ export const pricingRuleCommandService = new PricingRuleCommandService({
 	createRule: createCommercialPriceRule,
 	rematerialize: async ({ variantId, ratePlanId, from, to, occupancy, fallbackCurrency }) => {
 		const { variantManagementRepository } = await import("./catalog.container")
-		return ensurePricingCoverage(
+		const result = await ensurePricingCoverage(
 			{
 				pricingRepo: pricingRepository,
 				variantRepo: variantManagementRepository,
@@ -73,6 +73,18 @@ export const pricingRuleCommandService = new PricingRuleCommandService({
 				fallbackCurrency,
 			}
 		)
+		// Complete the write-side projection before the durable job checkpoints it.
+		const { materializeSearchUnitRange } = await import("@/modules/search/public")
+		await materializeSearchUnitRange({
+			variantId,
+			ratePlanId,
+			from,
+			to,
+			occupancies: occupancy ? [occupancy] : undefined,
+			currency:
+				fallbackCurrency ?? (await effectivePricingRepository.getFallbackCurrency(ratePlanId)),
+		})
+		return result
 	},
 	invalidatePricingBatch: ({ variantIds, ratePlanIds }) =>
 		invalidatePricingBatch({ variantIds, ratePlanIds }),

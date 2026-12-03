@@ -7,7 +7,11 @@ import { experienceRequirementsHref } from "@/lib/verification/experience-requir
 import { ZodError, z } from "zod"
 
 import { requireProviderSessionSurface } from "@/lib/auth/requireProvider"
-import { safeVerificationReturn, safeRatePlanPlaybookReturn } from "@/lib/auth/returnTo"
+import {
+	safeVerificationReturn,
+	safeRatePlanPlaybookReturn,
+	safeExperienceVerificationReturn,
+} from "@/lib/auth/returnTo"
 import { invalidateProvider, invalidateProviderGovernance } from "@/lib/cache/invalidation"
 import { synchronizeComplianceCaseCompat } from "@/lib/casework/compliance-casework"
 import { assertHolderDeclarationAllowsDocuments } from "@/lib/provider-holder-profile"
@@ -113,6 +117,25 @@ function applyVerificationNavigationContext(target: URL, request: Request) {
 	copyVerificationNavigationQuery(target, new URL(request.url))
 }
 
+function redirectToEvidenceDetail(
+	request: Request,
+	returnTo: unknown,
+	scopeProductId: unknown,
+	outcome: Record<string, string>
+) {
+	const safe = safeExperienceVerificationReturn(returnTo)
+	const productId =
+		String(scopeProductId ?? "").trim() || new URL(request.url).searchParams.get("experience")
+	if (!safe || !productId) return null
+	const target = new URL(safe, request.url)
+	if (target.pathname !== `/product/${encodeURIComponent(productId)}/verification`) return null
+	for (const key of ["result", "error", "type", "documentSubmissionKey", "documentSubmissionForm"])
+		target.searchParams.delete(key)
+	for (const [key, value] of Object.entries(outcome)) if (value) target.searchParams.set(key, value)
+	target.hash = "document-upload"
+	return Response.redirect(target.toString(), 303)
+}
+
 export function redirectAfterSubmit(
 	request: Request,
 	result: string,
@@ -121,6 +144,8 @@ export function redirectAfterSubmit(
 	verticalRaw?: unknown,
 	scopeProductIdRaw?: unknown
 ) {
+	const detail = redirectToEvidenceDetail(request, returnToRaw, scopeProductIdRaw, { result, type })
+	if (detail) return detail
 	const isOptional = !(requiredKycDocumentTypes as readonly string[]).includes(type as any)
 	const tourTab = new URL(request.url).searchParams.get("tab")
 	const inlineTour =
@@ -159,6 +184,20 @@ export function redirectAfterFormError(
 	scopeProductIdRaw?: unknown,
 	retrySubmission?: { key: string; form: string }
 ) {
+	const detail = redirectToEvidenceDetail(request, returnToRaw, scopeProductIdRaw, {
+		result: "error",
+		error: errorCode,
+		type: String(type ?? ""),
+		...(retrySubmission &&
+		[
+			"document_storage_upload_failed",
+			"document_registration_unconfirmed",
+			"document_submission_in_progress",
+		].includes(errorCode)
+			? { documentSubmissionKey: retrySubmission.key, documentSubmissionForm: retrySubmission.form }
+			: {}),
+	})
+	if (detail) return detail
 	const rawType = String(type ?? "").trim()
 	const isOptional =
 		rawType.length > 0 && !(requiredKycDocumentTypes as readonly string[]).includes(rawType as any)

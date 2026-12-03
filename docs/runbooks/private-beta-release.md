@@ -176,6 +176,10 @@ documentos reales. Aplicar el runbook documental enlazado.
 
 ## Orden de ejecucion y control de salida
 
+Usar el [mapa de procesos y evidencia](../domains/tours/marketplace-process-map.md)
+para recorrer actores y paginas, reutilizar certificaciones con sus limites y localizar
+la puerta pendiente. El recorrido local de publicacion/reserva no cierra este registro.
+
 1. Verificar recursos por entorno, aislamiento y restauracion. Preview no debe escribir
    en produccion. No reutilizar fastt backup sin decision expresa y preservacion.
 2. Aprobar cohorte, contratos, medios/momento de pago, cupo dedicado y soporte.

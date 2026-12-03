@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 vi.mock("@/modules/financial/commercial-agreements", () => ({
 	commercialAgreementStatus: async () => ({ state: "disabled", agreement: null }),
+	readStandardAgreementSource: () => null,
 }))
 
 vi.mock("@/container", () => ({

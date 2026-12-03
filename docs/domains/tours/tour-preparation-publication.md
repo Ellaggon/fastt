@@ -137,7 +137,7 @@ Una sesión vencida ofrece iniciar sesión con retorno; un cambio de formato ofr
 descartar automáticamente el borrador. Después de guardar, preparación continúa a Ubicación,
 una corrección vuelve al mismo resumen de publicación y edición/salida vuelve a la ficha
 con su opción y tarifa. Los campos operativos antiguos se rechazan antes de escribir: su
-formulario vigente pertenece a Operación y requisitos en la ficha del tour. `tests/unit/tour-program-controller.test.ts` y
+formulario vigente pertenece a Verificación de la experiencia. `tests/unit/tour-program-controller.test.ts` y
 `tests/playbook/program-save-navigation.test.ts` cubren estos destinos y errores.
 
 **Persistencia:** Guardar y continuar valida el formulario y confirma el guardado antes de
@@ -190,7 +190,7 @@ B evalúa datos, no exige haber visitado A.
 4. **Resolver habilitación aplicable.** Verificación del negocio separa Identidad (documento
    personal), Negocio (titular, aprobación de la cuenta y registro de entidad cuando aplica)
    y Datos fiscales, cada uno con su propio resultado. Una persona natural no presenta registro
-   de empresa. Operación, licencias y seguridad viven en Operación y requisitos de `/product/{id}`,
+   de empresa. Operación, licencias y seguridad viven en Verificación de la experiencia de `/product/{id}/requirements`,
    conservando retorno a B. Los enlaces antiguos de actividad y seguridad redirigen al tour
    validado; sin selección válida, al catálogo. El acuerdo comercial permanece separado.
 
@@ -352,19 +352,42 @@ La ficha administrativa separa Ficha del tour, Opciones y horarios y Publicació
 Participantes pertenece al contenido; categorías se edita dentro de Presentación.
 No conserva un bloque adicional de Operación que repita estas herramientas.
 
-Operación y requisitos tiene un destino propio por experiencia en
+Verificación de la experiencia tiene un destino propio en
 `/product/[id]/requirements`; no se inserta debajo de la ficha editorial ni dentro
 del diagnóstico de publicación. Gestión conserva el único acceso permanente.
 Resumen ofrece un atajo sólo si hay un pendiente de la experiencia a cargo del
 proveedor; Publicación enlaza la corrección documental correspondiente. No se
 añaden accesos documentales en Reservas, Actividades de hoy ni el menú general.
 Los respaldos generales del negocio se reutilizan, sin nuevas copias por tour.
+La experiencia muestra esos respaldos como resumen de solo lectura; su gestion
+pertenece a Identidad, Negocio o Datos fiscales en Verificacion del negocio. No
+monta otro formulario para un requisito compartido del titular. Los respaldos
+operativos conservan sus formularios segun permiso, sujeto y alcance aplicable.
+Un requisito compartido con definicion incompleta no ofrece una carga por aproximacion.
+Las versiones anteriores permanecen plegadas y no se repite un archivo actual como historial.
+`/product/[id]/requirements` es el resumen: cada respaldo operativo ofrece Consultar
+independientemente de su estado. El detalle unico `/product/[id]/verification` selecciona
+clave y version de politica aplicable, tras verificar sesion y propiedad de la experiencia.
+La navegacion muestra solo requisitos actuales; una seleccion desconocida devuelve 404.
+El detalle conserva archivos, sujeto, alcance, notas, vigencia e historial, incluso en
+revision o verificado. La apertura protegida y la carga mantienen sus permisos, comandos
+y validadores existentes. Cargas, errores y renovaciones vuelven al mismo requisito;
+el retorno al resumen conserva el origen de Publicacion de la misma experiencia.
+Los enlaces anteriores por tipo se adaptan solo si identifican un requisito unico.
+No se crean copias documentales ni tablas para esta separacion de pantallas.
 Los enlaces anteriores, resultados de carga y reintentos conservan contexto; el
 regreso a publicación debe pertenecer a la misma experiencia. Una visita no crea
 documentos, decisiones ni publicaciones.
 
 Vista previa abre la presentación al viajero en modo proveedor, conservando opción
 y tarifa validadas. Revisar publicación abre el diagnóstico y la confirmación expresa.
+Publicación muestra resultados y acciones, no otro gestor documental. Los pendientes
+del proveedor enlazan su corrección; las esperas de Fastt no solicitan reenvíos.
+Una lectura fallida ofrece reintentar, nunca se presenta como revisión en curso.
+Las comprobaciones satisfactorias quedan plegadas y sin enlaces de edición.
+La vista del viajero se abre mediante un enlace, sin incrustar otra ficha completa.
+Activar la oferta y publicar siguen siendo comandos explícitos independientes;
+ambos conservan la reevaluación del servidor y no se ejecutan al visitar la página.
 Una corrección guiada regresa a publicación; una edición desde la ficha regresa al
 mismo tour, conservando su selección. El retorno editorial sólo acepta la página de
 ese producto; no admite destinos externos ni otro tour. Fotos conserva la revisión

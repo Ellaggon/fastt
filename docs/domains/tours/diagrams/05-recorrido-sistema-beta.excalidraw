@@ -1,0 +1,2709 @@
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "https://excalidraw.com",
+  "elements": [
+    {
+      "id": "title",
+      "type": "text",
+      "x": 40,
+      "y": 30,
+      "width": 1400,
+      "height": 41.6,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 7919,
+      "version": 1,
+      "versionNonce": 13,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "Fastt | Recorrido normal del sistema",
+      "originalText": "Fastt | Recorrido normal del sistema",
+      "fontSize": 32,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": null,
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "subtitle",
+      "type": "text",
+      "x": 40,
+      "y": 84,
+      "width": 1400,
+      "height": 24.7,
+      "angle": 0,
+      "strokeColor": "#b8bec9",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 15838,
+      "version": 1,
+      "versionNonce": 26,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "Proveedor / Administracion / Representante / Viajero. Los colores identifican actores, no certificacion.",
+      "originalText": "Proveedor / Administracion / Representante / Viajero. Los colores identifican actores, no certificacion.",
+      "fontSize": 19,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": null,
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "create",
+      "type": "rectangle",
+      "x": 530,
+      "y": 160,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#74c0fc",
+      "backgroundColor": "#172a38",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "create-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 23757,
+      "version": 1,
+      "versionNonce": 39,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "create-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-0",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "provider",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "create-text",
+      "type": "text",
+      "x": 550,
+      "y": 176,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "create-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 31676,
+      "version": 1,
+      "versionNonce": 52,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "PROVEEDOR · Mis experiencias\nCrear o continuar un tour\n/product/{tour}",
+      "originalText": "PROVEEDOR · Mis experiencias\nCrear o continuar un tour\n/product/{tour}",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "create",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "content",
+      "type": "rectangle",
+      "x": 530,
+      "y": 350,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#74c0fc",
+      "backgroundColor": "#172a38",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "content-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 39595,
+      "version": 1,
+      "versionNonce": 65,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "content-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-0",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-1",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "provider",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "content-text",
+      "type": "text",
+      "x": 550,
+      "y": 366,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "content-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 47514,
+      "version": 1,
+      "versionNonce": 78,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "PROVEEDOR · Preparar ficha\nPresentacion, programa, encuentro,\nfotos y participantes",
+      "originalText": "PROVEEDOR · Preparar ficha\nPresentacion, programa, encuentro,\nfotos y participantes",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "content",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "offer",
+      "type": "rectangle",
+      "x": 530,
+      "y": 540,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#74c0fc",
+      "backgroundColor": "#172a38",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "offer-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 55433,
+      "version": 1,
+      "versionNonce": 91,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "offer-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-1",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-2",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "provider",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "offer-text",
+      "type": "text",
+      "x": 550,
+      "y": 556,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "offer-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 63352,
+      "version": 1,
+      "versionNonce": 104,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "PROVEEDOR · Opciones y tarifas\nHorario, precio, condiciones y cupos\nDepartures / tarifas / calendario",
+      "originalText": "PROVEEDOR · Opciones y tarifas\nHorario, precio, condiciones y cupos\nDepartures / tarifas / calendario",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "offer",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "business",
+      "type": "rectangle",
+      "x": 40,
+      "y": 350,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#74c0fc",
+      "backgroundColor": "#172a38",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "business-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 71271,
+      "version": 1,
+      "versionNonce": 117,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "business-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-3",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "provider",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "business-text",
+      "type": "text",
+      "x": 60,
+      "y": 366,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "business-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 79190,
+      "version": 1,
+      "versionNonce": 130,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "PROVEEDOR · Verificacion negocio\nIdentidad, entidad y datos fiscales\nRespaldos compartidos, sin copias",
+      "originalText": "PROVEEDOR · Verificacion negocio\nIdentidad, entidad y datos fiscales\nRespaldos compartidos, sin copias",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "business",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "requirements",
+      "type": "rectangle",
+      "x": 530,
+      "y": 730,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#74c0fc",
+      "backgroundColor": "#172a38",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "requirements-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 87109,
+      "version": 1,
+      "versionNonce": 143,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "requirements-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-2",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-3",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-4",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-7",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-12",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "provider",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "requirements-text",
+      "type": "text",
+      "x": 550,
+      "y": 746,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "requirements-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 95028,
+      "version": 1,
+      "versionNonce": 156,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "PROVEEDOR · Verificacion del tour\n/requirements → Consultar\n/verification: requisito y archivo",
+      "originalText": "PROVEEDOR · Verificacion del tour\n/requirements → Consultar\n/verification: requisito y archivo",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "requirements",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "review",
+      "type": "rectangle",
+      "x": 40,
+      "y": 730,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#c4a7e7",
+      "backgroundColor": "#2b2438",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "review-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 102947,
+      "version": 1,
+      "versionNonce": 169,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "review-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-4",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-5",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "admin",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "review-text",
+      "type": "text",
+      "x": 60,
+      "y": 746,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "review-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 110866,
+      "version": 1,
+      "versionNonce": 182,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "ADMIN · Revisar documento\nFicha del proveedor → expediente\nDecision y motivo independientes",
+      "originalText": "ADMIN · Revisar documento\nFicha del proveedor → expediente\nDecision y motivo independientes",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "review",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "result",
+      "type": "rectangle",
+      "x": 40,
+      "y": 920,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#c4a7e7",
+      "backgroundColor": "#2b2438",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "result-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 118785,
+      "version": 1,
+      "versionNonce": 195,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "result-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-5",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-6",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-7",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "admin",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "result-text",
+      "type": "text",
+      "x": 60,
+      "y": 936,
+      "width": 380,
+      "height": 88.4,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "result-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 126704,
+      "version": 1,
+      "versionNonce": 208,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "ADMIN · Resultado de revision\nAprobado: evaluar aplicabilidad\nRechazado: corregir / pendiente:\nesperar",
+      "originalText": "ADMIN · Resultado de revision\nAprobado: evaluar aplicabilidad\nRechazado: corregir / pendiente:\nesperar",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "result",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "template",
+      "type": "rectangle",
+      "x": 1020,
+      "y": 160,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#c4a7e7",
+      "backgroundColor": "#2b2438",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "template-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 134623,
+      "version": 1,
+      "versionNonce": 221,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "template-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-8",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "admin",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "template-text",
+      "type": "text",
+      "x": 1040,
+      "y": 176,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "template-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 142542,
+      "version": 1,
+      "versionNonce": 234,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "ADMIN · Plantillas de acuerdo\nDefinir condiciones comunes\npor alcance y version",
+      "originalText": "ADMIN · Plantillas de acuerdo\nDefinir condiciones comunes\npor alcance y version",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "template",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "approve",
+      "type": "rectangle",
+      "x": 1020,
+      "y": 350,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#c4a7e7",
+      "backgroundColor": "#2b2438",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "approve-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 150461,
+      "version": 1,
+      "versionNonce": 247,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "approve-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-8",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-9",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "admin",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "approve-text",
+      "type": "text",
+      "x": 1040,
+      "y": 366,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "approve-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 158380,
+      "version": 1,
+      "versionNonce": 260,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "ADMIN · Aprobar y publicar plantilla\nNo redactar contratos rutinarios\npara cada proveedor",
+      "originalText": "ADMIN · Aprobar y publicar plantilla\nNo redactar contratos rutinarios\npara cada proveedor",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "approve",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "signer",
+      "type": "rectangle",
+      "x": 1020,
+      "y": 540,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#8ce0bc",
+      "backgroundColor": "#172e28",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "signer-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 166299,
+      "version": 1,
+      "versionNonce": 273,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "signer-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-9",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-10",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "representative",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "signer-text",
+      "type": "text",
+      "x": 1040,
+      "y": 556,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "signer-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 174218,
+      "version": 1,
+      "versionNonce": 286,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "REPRESENTANTE · Confirmar cuenta\nAdmin revisa facultades de firma\nNo concede acceso operativo",
+      "originalText": "REPRESENTANTE · Confirmar cuenta\nAdmin revisa facultades de firma\nNo concede acceso operativo",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "signer",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "agreement",
+      "type": "rectangle",
+      "x": 1020,
+      "y": 730,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#8ce0bc",
+      "backgroundColor": "#172e28",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "agreement-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 182137,
+      "version": 1,
+      "versionNonce": 299,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "agreement-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-10",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-11",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "representative",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "agreement-text",
+      "type": "text",
+      "x": 1040,
+      "y": 746,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "agreement-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 190056,
+      "version": 1,
+      "versionNonce": 312,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "REPRESENTANTE · Mis acuerdos\nGenerar propuesta con copia fija\nRevisar y aceptar expresamente",
+      "originalText": "REPRESENTANTE · Mis acuerdos\nGenerar propuesta con copia fija\nRevisar y aceptar expresamente",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "agreement",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "publish",
+      "type": "rectangle",
+      "x": 530,
+      "y": 1110,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#74c0fc",
+      "backgroundColor": "#172a38",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "publish-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 197975,
+      "version": 1,
+      "versionNonce": 325,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "publish-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-6",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-11",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-12",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-13",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "provider",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "publish-text",
+      "type": "text",
+      "x": 550,
+      "y": 1126,
+      "width": 380,
+      "height": 88.4,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "publish-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 205894,
+      "version": 1,
+      "versionNonce": 338,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "PROVEEDOR · Revisar publicacion\nResolver / esperar Fastt / publicar\nActivar y publicar: comandos\nexplicitos",
+      "originalText": "PROVEEDOR · Revisar publicacion\nResolver / esperar Fastt / publicar\nActivar y publicar: comandos\nexplicitos",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "publish",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "search",
+      "type": "rectangle",
+      "x": 530,
+      "y": 1300,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#e9cf7a",
+      "backgroundColor": "#322d1c",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "search-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 213813,
+      "version": 1,
+      "versionNonce": 351,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "search-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-13",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-14",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "traveler",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "search-text",
+      "type": "text",
+      "x": 550,
+      "y": 1316,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "search-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 221732,
+      "version": 1,
+      "versionNonce": 364,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "VIAJERO · Ficha publica\nElegir fecha, grupo, opcion y tarifa\n/tours/{tour}",
+      "originalText": "VIAJERO · Ficha publica\nElegir fecha, grupo, opcion y tarifa\n/tours/{tour}",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "search",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "hold",
+      "type": "rectangle",
+      "x": 530,
+      "y": 1490,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#e9cf7a",
+      "backgroundColor": "#322d1c",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "hold-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 229651,
+      "version": 1,
+      "versionNonce": 377,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "hold-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-14",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-15",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "traveler",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "hold-text",
+      "type": "text",
+      "x": 550,
+      "y": 1506,
+      "width": 380,
+      "height": 88.4,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "hold-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 237570,
+      "version": 1,
+      "versionNonce": 390,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "VIAJERO · Reservar cupo\nHold: precio y condiciones\ncongelados\nSin cupo: consultar otra seleccion",
+      "originalText": "VIAJERO · Reservar cupo\nHold: precio y condiciones\ncongelados\nSin cupo: consultar otra seleccion",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "hold",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "checkout",
+      "type": "rectangle",
+      "x": 530,
+      "y": 1680,
+      "width": 420,
+      "height": 142.5,
+      "angle": 0,
+      "strokeColor": "#e9cf7a",
+      "backgroundColor": "#322d1c",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "checkout-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 245489,
+      "version": 1,
+      "versionNonce": 403,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "checkout-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-15",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-16",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "traveler",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "checkout-text",
+      "type": "text",
+      "x": 550,
+      "y": 1696,
+      "width": 380,
+      "height": 110.5,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "checkout-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 253408,
+      "version": 1,
+      "versionNonce": 416,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "VIAJERO · Checkout\nDatos, condiciones y total →\nconfirmar\nExpiro: recuperar o consultar de\nnuevo",
+      "originalText": "VIAJERO · Checkout\nDatos, condiciones y total →\nconfirmar\nExpiro: recuperar o consultar de\nnuevo",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "checkout",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "voucher",
+      "type": "rectangle",
+      "x": 530,
+      "y": 1870,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#e9cf7a",
+      "backgroundColor": "#322d1c",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "voucher-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 261327,
+      "version": 1,
+      "versionNonce": 429,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "voucher-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-16",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-17",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "traveler",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "voucher-text",
+      "type": "text",
+      "x": 550,
+      "y": 1886,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "voucher-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 269246,
+      "version": 1,
+      "versionNonce": 442,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "VIAJERO · Tus viajes\nReserva confirmada y voucher\n/trips/{booking}",
+      "originalText": "VIAJERO · Tus viajes\nReserva confirmada y voucher\n/trips/{booking}",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "voucher",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "booking",
+      "type": "rectangle",
+      "x": 40,
+      "y": 1870,
+      "width": 420,
+      "height": 140,
+      "angle": 0,
+      "strokeColor": "#74c0fc",
+      "backgroundColor": "#172a38",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "booking-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 277165,
+      "version": 1,
+      "versionNonce": 455,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "booking-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-17",
+          "type": "arrow"
+        },
+        {
+          "id": "arrow-18",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "provider",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "booking-text",
+      "type": "text",
+      "x": 60,
+      "y": 1886,
+      "width": 380,
+      "height": 66.3,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "booking-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 285084,
+      "version": 1,
+      "versionNonce": 468,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "PROVEEDOR · Reservas → detalle\nPresentacion, servicio o incidencia\n/booking/{booking}",
+      "originalText": "PROVEEDOR · Reservas → detalle\nPresentacion, servicio o incidencia\n/booking/{booking}",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "booking",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "finance",
+      "type": "rectangle",
+      "x": 40,
+      "y": 2060,
+      "width": 420,
+      "height": 142.5,
+      "angle": 0,
+      "strokeColor": "#c4a7e7",
+      "backgroundColor": "#2b2438",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "finance-group"
+      ],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 293003,
+      "version": 1,
+      "versionNonce": 481,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "finance-text",
+          "type": "text"
+        },
+        {
+          "id": "arrow-18",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "customData": {
+        "actorOrStatus": "admin",
+        "canonicalSource": "../marketplace-process-map.md"
+      }
+    },
+    {
+      "id": "finance-text",
+      "type": "text",
+      "x": 60,
+      "y": 2076,
+      "width": 380,
+      "height": 110.5,
+      "angle": 0,
+      "strokeColor": "#f1f3f5",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [
+        "finance-group"
+      ],
+      "frameId": null,
+      "roundness": null,
+      "seed": 300922,
+      "version": 1,
+      "versionNonce": 494,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "OPERACION / FINANZAS\nCobro externo → conciliacion →\ncomision\nRama exigida; aun no certificada\ncompleta",
+      "originalText": "OPERACION / FINANZAS\nCobro externo → conciliacion →\ncomision\nRama exigida; aun no certificada\ncompleta",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": "finance",
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "arrow-0",
+      "type": "arrow",
+      "x": 740,
+      "y": 300,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 308841,
+      "version": 1,
+      "versionNonce": 507,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "create",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "content",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-1",
+      "type": "arrow",
+      "x": 740,
+      "y": 490,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 316760,
+      "version": 1,
+      "versionNonce": 520,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "content",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "offer",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-2",
+      "type": "arrow",
+      "x": 740,
+      "y": 680,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 324679,
+      "version": 1,
+      "versionNonce": 533,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "offer",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "requirements",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-3",
+      "type": "arrow",
+      "x": 250,
+      "y": 490,
+      "width": 280,
+      "height": 310,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 332598,
+      "version": 1,
+      "versionNonce": 546,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          180
+        ],
+        [
+          240,
+          180
+        ],
+        [
+          240,
+          310
+        ],
+        [
+          280,
+          310
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "business",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "requirements",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-4",
+      "type": "arrow",
+      "x": 530,
+      "y": 800,
+      "width": 70,
+      "height": 0,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 340517,
+      "version": 1,
+      "versionNonce": 559,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -70,
+          0
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "requirements",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "review",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-5",
+      "type": "arrow",
+      "x": 250,
+      "y": 870,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 348436,
+      "version": 1,
+      "versionNonce": 572,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "review",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "result",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-6",
+      "type": "arrow",
+      "x": 250,
+      "y": 1060,
+      "width": 280,
+      "height": 120,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 356355,
+      "version": 1,
+      "versionNonce": 585,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          120
+        ],
+        [
+          280,
+          120
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "result",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "publish",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-7",
+      "type": "arrow",
+      "x": 460,
+      "y": 990,
+      "width": 70,
+      "height": 190,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 364274,
+      "version": 1,
+      "versionNonce": 598,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          30,
+          0
+        ],
+        [
+          30,
+          -190
+        ],
+        [
+          70,
+          -190
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "result",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "requirements",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "edge-label-7",
+      "type": "text",
+      "x": 40,
+      "y": 1080,
+      "width": 400,
+      "height": 20.8,
+      "angle": 0,
+      "strokeColor": "#b8bec9",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 372193,
+      "version": 1,
+      "versionNonce": 611,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "Corregir o consultar estado",
+      "originalText": "Corregir o consultar estado",
+      "fontSize": 16,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": null,
+      "autoResize": false,
+      "lineHeight": 1.3
+    },
+    {
+      "id": "arrow-8",
+      "type": "arrow",
+      "x": 1230,
+      "y": 300,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 380112,
+      "version": 1,
+      "versionNonce": 624,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "template",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "approve",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-9",
+      "type": "arrow",
+      "x": 1230,
+      "y": 490,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 388031,
+      "version": 1,
+      "versionNonce": 637,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "approve",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "signer",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-10",
+      "type": "arrow",
+      "x": 1230,
+      "y": 680,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 395950,
+      "version": 1,
+      "versionNonce": 650,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "signer",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "agreement",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-11",
+      "type": "arrow",
+      "x": 1230,
+      "y": 870,
+      "width": 280,
+      "height": 310,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 403869,
+      "version": 1,
+      "versionNonce": 663,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          310
+        ],
+        [
+          -280,
+          310
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "agreement",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "publish",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-12",
+      "type": "arrow",
+      "x": 740,
+      "y": 870,
+      "width": 0,
+      "height": 240,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 411788,
+      "version": 1,
+      "versionNonce": 676,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          240
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "requirements",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "publish",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-13",
+      "type": "arrow",
+      "x": 740,
+      "y": 1250,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 419707,
+      "version": 1,
+      "versionNonce": 689,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "publish",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "search",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-14",
+      "type": "arrow",
+      "x": 740,
+      "y": 1440,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 427626,
+      "version": 1,
+      "versionNonce": 702,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "search",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "hold",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-15",
+      "type": "arrow",
+      "x": 740,
+      "y": 1630,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 435545,
+      "version": 1,
+      "versionNonce": 715,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "hold",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "checkout",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-16",
+      "type": "arrow",
+      "x": 740,
+      "y": 1822.5,
+      "width": 0,
+      "height": 47.5,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 443464,
+      "version": 1,
+      "versionNonce": 728,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          47.5
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "checkout",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "voucher",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-17",
+      "type": "arrow",
+      "x": 530,
+      "y": 1940,
+      "width": 70,
+      "height": 0,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 451383,
+      "version": 1,
+      "versionNonce": 741,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -70,
+          0
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "voucher",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "booking",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "arrow-18",
+      "type": "arrow",
+      "x": 250,
+      "y": 2010,
+      "width": 0,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 459302,
+      "version": 1,
+      "versionNonce": 754,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          50
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "booking",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "finance",
+        "focus": 0,
+        "gap": 1
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
+    },
+    {
+      "id": "footer",
+      "type": "text",
+      "x": 40,
+      "y": 2225,
+      "width": 1400,
+      "height": 44.2,
+      "angle": 0,
+      "strokeColor": "#b8bec9",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 467221,
+      "version": 1,
+      "versionNonce": 767,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796299200000,
+      "link": null,
+      "locked": false,
+      "text": "Fuente: marketplace-process-map.md | Condiciones y documentos reales se revisan por separado.\nEl diagrama no certifica ni habilita ventas; una aprobacion de prueba no acredita a un proveedor real.",
+      "originalText": "Fuente: marketplace-process-map.md | Condiciones y documentos reales se revisan por separado.\nEl diagrama no certifica ni habilita ventas; una aprobacion de prueba no acredita a un proveedor real.",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "containerId": null,
+      "autoResize": false,
+      "lineHeight": 1.3
+    }
+  ],
+  "appState": {
+    "viewBackgroundColor": "#121316",
+    "gridSize": null
+  },
+  "files": {}
+}

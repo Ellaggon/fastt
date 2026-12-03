@@ -56,6 +56,7 @@ export type SearchUnitMaterializationInputs = {
 	pricingRow:
 		| {
 				finalBasePrice?: number | null
+				currency?: string | null
 		  }
 		| null
 		| undefined

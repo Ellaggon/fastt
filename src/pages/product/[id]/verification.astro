@@ -1,0 +1,121 @@
+---
+import ProviderPolicyEvidence from "@/components/provider/ProviderPolicyEvidence.astro"
+import Button from "@/components/ui/Button.astro"
+import Notice from "@/components/ui/Notice.astro"
+import WorkspaceLayout from "@/layouts/WorkspaceLayout.astro"
+import { safeExperienceRequirementsReturn } from "@/lib/auth/returnTo"
+import { documentUploadErrorMessages } from "@/lib/verification/document-upload-presentation"
+import {
+	experienceEvidenceEntries,
+	experienceEvidenceHref,
+} from "@/lib/verification/experience-evidence-workspace"
+import { loadExperienceVerification } from "@/lib/verification/load-experience-verification"
+import { ArrowLeft } from "@lucide/astro"
+
+const productId = String(Astro.params.id ?? "")
+const loaded = await loadExperienceVerification(Astro.request, Astro.url, productId)
+if (loaded instanceof Response) return loaded
+const { product, model } = loaded
+const entries = experienceEvidenceEntries(model)
+const key = Astro.url.searchParams.get("requirement")
+const policyVersionId = Astro.url.searchParams.get("policyVersion")
+const selected = entries.find(
+	(entry) => entry.requirement.key === key && entry.requirement.policyVersionId === policyVersionId
+)
+const candidate = safeExperienceRequirementsReturn(Astro.url.searchParams.get("returnTo"))
+const returnTo =
+	candidate &&
+	new URL(candidate, Astro.url).pathname ===
+		`/product/${encodeURIComponent(productId)}/requirements`
+		? candidate
+		: `/product/${encodeURIComponent(productId)}/requirements`
+if (!key && !policyVersionId && entries[0])
+	return Astro.redirect(
+		experienceEvidenceHref(
+			productId,
+			entries[0].requirement.key,
+			entries[0].requirement.policyVersionId,
+			returnTo
+		)
+	)
+if (!selected) Astro.response.status = 404
+Astro.response.headers.set("Cache-Control", "private, no-store")
+---
+
+<WorkspaceLayout
+	title={`${selected?.title ?? "Respaldo no disponible"} · ${product.name}`}
+	productType={product.productType}
+>
+	<div class="mx-auto w-full max-w-5xl space-y-6 py-6" data-experience-requirements>
+		<header class="flex flex-wrap items-start justify-between gap-4">
+			<div class="min-w-0">
+				<h1 class="text-2xl font-semibold text-white">Verificación de la experiencia</h1><p
+					class="mt-2 break-words text-sm text-slate-300"
+				>
+					{product.name}
+				</p>
+			</div>
+			<Button href={returnTo} variant="onDark"
+				><ArrowLeft class="size-4" aria-hidden="true" />Volver a la experiencia</Button
+			>
+		</header>
+		{
+			selected ? (
+				<>
+					<nav
+						aria-label="Respaldos de la experiencia"
+						class="flex gap-1 overflow-x-auto border-b border-slate-700 pb-1"
+					>
+						{entries.map((entry) => (
+							<a
+								href={experienceEvidenceHref(
+									productId,
+									entry.requirement.key,
+									entry.requirement.policyVersionId,
+									returnTo
+								)}
+								aria-current={entry === selected ? "page" : undefined}
+								class:list={[
+									"max-w-64 min-w-40 shrink-0 border-b-2 px-4 py-3 text-sm font-medium",
+									entry === selected
+										? "border-white text-white"
+										: "border-transparent text-slate-400 hover:text-white",
+								]}
+							>
+								{entry.navigationLabel}
+							</a>
+						))}
+					</nav>
+					{model.result === "submitted" && (
+						<Notice variant="success" title="Documento enviado">
+							El respaldo quedó en revisión. Su aprobación no es automática.
+						</Notice>
+					)}
+					{model.result === "error" && (
+						<Notice variant="warning" title="No se pudo enviar el documento">
+							{documentUploadErrorMessages[model.error] ??
+								"Revisa el archivo y los datos. El envío no fue confirmado."}
+						</Notice>
+					)}
+					<ProviderPolicyEvidence
+						model={model}
+						productId={productId}
+						selection={{
+							key: selected.requirement.key,
+							policyVersionId: selected.requirement.policyVersionId,
+						}}
+					/>
+				</>
+			) : (
+				<Notice variant="warning" title="Respaldo no disponible">
+					Este requisito no forma parte de la evaluación actual de esta experiencia. Vuelve al
+					resumen para consultar los requisitos vigentes.
+				</Notice>
+			)
+		}
+	</div>
+</WorkspaceLayout>
+<script>
+	import "@/lib/ui/experience-requirements-drafts"
+	import "@/lib/ui/tour-evidence-fields"
+</script>

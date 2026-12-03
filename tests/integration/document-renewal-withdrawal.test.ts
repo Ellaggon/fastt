@@ -15,13 +15,18 @@ vi.mock("@/lib/provider-document-storage", async (original) => ({
 	...(await original<typeof import("@/lib/provider-document-storage")>()),
 	inspectProviderDocumentPreview: async () => ({ state: "ready" }),
 }))
-import { reviewProviderDocument } from "@/lib/provider-documents"
+import { reviewProviderDocument, listProviderDocuments } from "@/lib/provider-documents"
+import {
+	documentVersionGroups,
+	presentEvidenceReview,
+} from "@/lib/documents/evidence-classification"
 
 it("renews without losing history and withdraws verification with a persisted audit", async () => {
 	const providerId = `cert-renewal-${crypto.randomUUID()}`
 	const actorUserId = crypto.randomUUID()
 	const oldId = crypto.randomUUID()
 	const newId = crypto.randomUUID()
+	const rejectedId = crypto.randomUUID()
 	await upsertProvider({ id: providerId, accountPurpose: "internal_qa" })
 	await db.insert(User).values({ id: actorUserId, email: `${actorUserId}@example.invalid` })
 	const expiresAt = new Date(Date.now() + 15 * 86400000)
@@ -51,6 +56,26 @@ it("renews without losing history and withdraws verification with a persisted au
 			.where(eq(ProviderDocument.id, id))
 			.then((rows) => rows[0]!)
 	expect((await read(oldId)).status).toBe("verified")
+	const pendingVersions = documentVersionGroups(await listProviderDocuments(providerId))
+	expect(pendingVersions.current.map((doc) => doc.id)).toEqual(
+		expect.arrayContaining([oldId, newId])
+	)
+	expect(pendingVersions.history).toEqual([])
+	await db.insert(ProviderDocument).values({
+		id: rejectedId,
+		providerId,
+		type: "operating_license",
+		status: "pending",
+		replacesDocumentId: oldId,
+	})
+	await reviewProviderDocument({
+		providerId,
+		actorUserId,
+		documentId: rejectedId,
+		status: "rejected",
+		reviewNotes: "Synthetic rejected renewal; predecessor stays verified",
+	})
+	expect((await read(oldId)).status).toBe("verified")
 	await expect(
 		reviewProviderDocument({ providerId, actorUserId, documentId: newId, status: "verified" })
 	).rejects.toThrow("document_processing_gate_blocked")
@@ -75,6 +100,9 @@ it("renews without losing history and withdraws verification with a persisted au
 	})
 	expect((await read(oldId)).status).toBe("superseded")
 	expect((await read(newId)).status).toBe("verified")
+	const approvedVersions = documentVersionGroups(await listProviderDocuments(providerId))
+	expect(approvedVersions.history.map((doc) => doc.id)).toEqual([oldId])
+	expect(approvedVersions.current.map((doc) => doc.id)).toContain(newId)
 	const withdrawal = {
 		providerId,
 		actorUserId,
@@ -90,6 +118,11 @@ it("renews without losing history and withdraws verification with a persisted au
 	await reviewProviderDocument({ ...withdrawal, reviewNotes: reason })
 	expect((await read(newId)).status).toBe("rejected")
 	expect((await read(oldId)).status).toBe("superseded")
+	const withdrawnVersions = documentVersionGroups(await listProviderDocuments(providerId))
+	expect(withdrawnVersions.history.map((doc) => doc.id)).toEqual([oldId])
+	expect(
+		presentEvidenceReview(withdrawnVersions.current.find((doc) => doc.id === newId)!).state
+	).toBe("rejected")
 	const logs = await db.select().from(ProviderAuditLog).where(eq(ProviderAuditLog.entityId, newId))
 	const audit = logs.filter((row) => row.action === "provider.document.verification_withdrawn")
 	expect(audit).toHaveLength(1)

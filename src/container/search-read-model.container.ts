@@ -361,11 +361,12 @@ export const searchReadModelRepository = {
 		date: string
 		occupancyKey: string
 	}) {
-		const pricingReadPromise: Promise<{ finalBasePrice: number | null } | null> =
+		const pricingReadPromise: Promise<{ finalBasePrice: number | null; currency: string } | null> =
 			EffectivePricing && (EffectivePricing as any).variantId
 				? db
 						.select({
 							finalBasePrice: EffectivePricing.finalBasePrice,
+							currency: EffectivePricing.currency,
 						})
 						.from(EffectivePricing)
 						.where(
@@ -397,7 +398,7 @@ export const searchReadModelRepository = {
 					v2Pricing?.finalBasePrice != null &&
 					Number.isFinite(Number(v2Pricing.finalBasePrice))
 				) {
-					return { finalBasePrice: Number(v2Pricing.finalBasePrice) }
+					return { finalBasePrice: Number(v2Pricing.finalBasePrice), currency: v2Pricing.currency }
 				}
 				return null
 			}),

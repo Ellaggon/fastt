@@ -17,6 +17,9 @@ vi.mock("@/lib/auth/getProviderIdFromRequest", () => ({
 vi.mock("@/lib/product/productOperationalSurface", () => ({
 	refreshProductOperationalSurfaceAfterMutation: mocks.refresh,
 }))
+vi.mock("@/lib/onboarding/preparationSession", () => ({
+	completeTourPreparationSessions: vi.fn(),
+}))
 vi.mock("@/lib/product/canonical-product-publication", () => ({
 	resolveCanonicalProductPublicationValidationErrors: mocks.canonical,
 }))

@@ -3,7 +3,7 @@ import ProviderVerificationWorkspace from "@/components/provider/ProviderVerific
 import Button from "@/components/ui/Button.astro"
 import ProviderSettingsLayout from "@/layouts/ProviderSettingsLayout.astro"
 import { requireProviderSessionSurface } from "@/lib/auth/requireProvider"
-import { safeVerificationReturn } from "@/lib/auth/returnTo"
+import { safeExperienceRequirementsReturn, safeVerificationReturn } from "@/lib/auth/returnTo"
 import { providerDocumentTypes, requiredKycDocumentTypes } from "@/lib/provider-documents"
 import { informationRequestPresentation } from "@/lib/provider-information-request-presentation"
 import { formatProviderRoleLabel } from "@/lib/provider-permissions"
@@ -71,6 +71,13 @@ const [model, reviewRequests] = await Promise.all([
 ])
 const pendingReviewRequests =
 	reviewRequests?.filter((item) => informationRequestPresentation(item).canRespond).length ?? null
+if (model.navigation?.line === "tour" && Astro.url.searchParams.get("tab") === "payments") {
+	const target = new URL(Astro.url)
+	target.searchParams.set("line", "tour")
+	target.searchParams.set("tab", model.navigation.tab)
+	target.searchParams.delete("tourTab")
+	return Astro.redirect(target.pathname + target.search, 302)
+}
 const legacyExperienceTab =
 	Astro.url.searchParams.get("tab") ?? Astro.url.searchParams.get("tourTab")
 const businessDocument = (requiredKycDocumentTypes as readonly string[]).includes(
@@ -111,7 +118,17 @@ if (requestedType && routesToPack) {
 }
 
 const { trustLinks, listaReady, trustMapComplete, nextActionId, activeSectionId } = model
-const returnHref = safeVerificationReturn(Astro.url.searchParams.get("returnTo"))
+const candidateReturn = safeVerificationReturn(Astro.url.searchParams.get("returnTo"))
+const experienceReturn = safeExperienceRequirementsReturn(candidateReturn)
+const returnHref =
+	experienceReturn &&
+	!model.tourProducts.some(
+		(product) =>
+			new URL(experienceReturn, Astro.url).pathname ===
+			`/product/${encodeURIComponent(product.id)}/requirements`
+	)
+		? null
+		: candidateReturn
 const showWizardProgress = trustLinks.length > 0 || model.tourPlaybook.length > 0
 const operationalSummary = verificationOperationalSummary(
 	model.navigation?.line === "tour"
@@ -177,7 +194,7 @@ const pageGuidance =
 		{
 			returnHref && (
 				<Button href={returnHref} variant="secondary">
-					Volver al recorrido anterior
+					{experienceReturn ? "Volver a la experiencia" : "Volver al recorrido anterior"}
 				</Button>
 			)
 		}

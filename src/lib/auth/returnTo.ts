@@ -12,6 +12,52 @@ export function sanitizeReturnTo(value: unknown, fallback = "/dashboard"): strin
 
 const RATE_PLAN_PLAYBOOKS = new Set(["launch-tour", "complete-to-publish"])
 
+export function safeExperienceVerificationReturn(value: unknown): string | null {
+	const raw = String(value ?? "").trim()
+	if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.includes("://"))
+		return null
+	try {
+		const target = new URL(raw, "http://fastt.local")
+		const match = target.pathname.match(/^\/product\/([^/]+)\/verification$/)
+		if (
+			target.origin !== "http://fastt.local" ||
+			!match ||
+			!target.searchParams.get("requirement")?.trim() ||
+			!target.searchParams.get("policyVersion")?.trim()
+		)
+			return null
+		const nested = safeExperienceRequirementsReturn(target.searchParams.get("returnTo"))
+		if (nested && new URL(nested, target).pathname === `/product/${match[1]}/requirements`)
+			target.searchParams.set("returnTo", nested)
+		else target.searchParams.delete("returnTo")
+		return target.pathname + target.search + target.hash
+	} catch {
+		return null
+	}
+}
+
+/** Business-verification detours return to requirements, preserving a same-tour publication origin. */
+export function safeExperienceRequirementsReturn(value: unknown): string | null {
+	const raw = String(value ?? "").trim()
+	if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.includes("://"))
+		return null
+	try {
+		const target = new URL(raw, "http://fastt.local")
+		const match = target.pathname.match(/^\/product\/([^/]+)\/requirements$/)
+		if (target.origin !== "http://fastt.local" || !match) return null
+		const nested = target.searchParams.get("returnTo")
+		if (nested) {
+			const preview = safeProductPreviewReturn(nested)
+			if (!preview || new URL(preview, target).pathname !== `/product/${match[1]}/preview`)
+				target.searchParams.delete("returnTo")
+			else target.searchParams.set("returnTo", preview)
+		}
+		return target.pathname + target.search + target.hash
+	} catch {
+		return null
+	}
+}
+
 /** Conditions-step return inside a tour playbook. Rejects external and unrelated paths. */
 export function safeRatePlanPlaybookReturn(value: unknown): string | null {
 	const raw = String(value ?? "").trim()
@@ -50,7 +96,9 @@ export function safeVerificationReturn(value: unknown): string | null {
 	const guided =
 		safeFinancialReturn(value) ??
 		safeRatePlanPlaybookReturn(value) ??
-		safeProductPreviewReturn(value)
+		safeProductPreviewReturn(value) ??
+		safeExperienceVerificationReturn(value) ??
+		safeExperienceRequirementsReturn(value)
 	if (guided) return guided
 	const raw = String(value ?? "").trim()
 	if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("://")) return null

@@ -4,6 +4,10 @@ import Badge from "@/components/ui/Badge.astro"
 import { providerDocumentTypeForDefinition } from "@/lib/provider-documents"
 import { nationalHolderUploadSubject } from "@/lib/documents/holder-evidence-subject"
 import type { ProviderVerificationWorkspaceModel } from "@/lib/provider-verification-workspace"
+import {
+	presentEvidenceReview,
+	documentVersionGroups,
+} from "@/lib/documents/evidence-classification"
 const { model, area } = Astro.props as {
 	model: ProviderVerificationWorkspaceModel
 	area: "identity" | "business" | "fiscal"
@@ -16,6 +20,7 @@ const items = model.accountPolicyEvidence?.items.filter((item) => item.area === 
 		<section class="space-y-4" aria-label="Respaldos exigidos por la política">
 			<h3 class="text-base font-semibold text-slate-100">Respaldos del titular</h3>
 			{items.map((item) => {
+				const { current, history } = documentVersionGroups(item.documents)
 				const definitions = item.definitions.map((d) => ({
 					...d,
 					family: providerDocumentTypeForDefinition(d) ?? d.family,
@@ -46,14 +51,26 @@ const items = model.accountPolicyEvidence?.items.filter((item) => item.area === 
 								{item.stateLabel}
 							</Badge>
 						</div>
-						{item.documents.length > 0 && (
+						{current.length > 0 && (
 							<ul class="space-y-1 text-sm break-words text-slate-600">
-								{item.documents.map((doc) => (
+								{current.map((doc) => (
 									<li>
-										{doc.fileName ?? "Archivo registrado"} · {doc.statusLabel}
+										{doc.fileName ?? "Archivo registrado"} · {presentEvidenceReview(doc).label}
 									</li>
 								))}
 							</ul>
+						)}
+						{history.length > 0 && (
+							<details class="border-t border-slate-200 pt-3 text-sm text-slate-600">
+								<summary class="cursor-pointer">Versiones anteriores ({history.length})</summary>
+								<ul class="mt-2 space-y-2">
+									{history.map((doc) => (
+										<li>
+											{doc.fileName ?? "Archivo registrado"} · {presentEvidenceReview(doc).label}
+										</li>
+									))}
+								</ul>
+							</details>
 						)}
 						{item.canUpload &&
 							model.canManageDocuments &&

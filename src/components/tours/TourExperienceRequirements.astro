@@ -76,135 +76,161 @@ const returnTo = safeVerificationReturn(Astro.url.searchParams.get("returnTo"))
 			</header>
 		)
 	}
-	<ProviderTourOperatingContext
-		productId={productId}
-		context={model.tourContext ?? null}
-		canEdit={model.canEditTourContext}
-		resources={model.tourResources}
-		result={model.result}
-		error={["invalid_context", "invalid_territory", "forbidden"].includes(model.error)
-			? model.error
-			: ""}
-	/>
-	{
-		model.result === "submitted" && (
-			<Notice variant="success" title="Documento enviado">
-				El respaldo quedó en revisión para esta experiencia.
-			</Notice>
-		)
-	}
-	{
-		model.result === "error" && (
-			<Notice variant="warning" title="No se pudo enviar el documento">
-				{documentUploadErrorMessages[model.error] ??
-					"Revisa el archivo y los datos del respaldo. El envío no fue confirmado."}
-			</Notice>
-		)
-	}
-	{
-		operationComplete && model.screen && pending && (
-			<Notice
-				id={
-					model.tourPlaybook.find((tab) => tab.id === "safety")?.uiState === "not_evaluable"
-						? "experience-safety"
-						: undefined
-				}
-				variant="neutral"
-				title="Requisitos por definir"
-			>
-				Fastt debe definir los respaldos de esta experiencia. Por ahora, no necesitas enviar
-				documentos adicionales.
-			</Notice>
-		)
-	}
-	{
-		operationComplete && model.screen && noAdditionalRequirements && (
-			<Notice id="experience-safety" variant="info" title="Sin requisitos adicionales">
-				La evaluación vigente no exige licencias ni respaldos de seguridad adicionales para esta
-				operación.
-			</Notice>
-		)
-	}
-	{!operationComplete && <span id="experience-safety" class="scroll-mt-24" />}
-	{
-		operationComplete && !model.screen && (
-			<Notice
-				id="experience-safety"
-				variant="warning"
-				title="No se pudieron determinar los requisitos"
-			>
-				Vuelve a cargar la página para consultar su estado. Esto no confirma la habilitación de la
-				experiencia.
-			</Notice>
-		)
-	}
-	{
-		operationComplete &&
-			!noAdditionalRequirements &&
-			model.screen &&
-			areas.map((area) => {
-				if (hasVersionedRequirements && !model.tourEvidenceOptions[area].length) return null
-				const presentation = model.tourPlaybook.find((tab) => tab.id === area)
-				if (!presentation || presentation.uiState === "not_evaluable") return null
-				const types = new Set(
-					model.tourEvidenceOptions[area].map((option) => option.value.split("::")[0])
+	<div
+		class:list={[
+			Astro.props.standalone
+				? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]"
+				: "space-y-5",
+		]}
+		data-experience-verification-layout
+	>
+		<aside
+			class:list={["min-w-0", Astro.props.standalone && "xl:order-2"]}
+			aria-label="Datos de operación de la experiencia"
+		>
+			<ProviderTourOperatingContext
+				compact={Astro.props.standalone}
+				productId={productId}
+				context={model.tourContext ?? null}
+				canEdit={model.canEditTourContext}
+				resources={model.tourResources}
+				result={model.result}
+				error={["invalid_context", "invalid_territory", "forbidden"].includes(model.error)
+					? model.error
+					: ""}
+			/>
+		</aside>
+		<div
+			class:list={["min-w-0 space-y-5", Astro.props.standalone && "xl:order-1"]}
+			data-experience-evidence-main
+		>
+			{
+				model.result === "submitted" && (
+					<Notice variant="success" title="Documento enviado">
+						El respaldo quedó en revisión para esta experiencia.
+					</Notice>
 				)
-				const documents = model.documents.filter(
-					(document) =>
-						types.has(document.type) &&
-						(!document.scopes.some((scope) => scope.scopeType === "product") ||
-							document.scopes.some(
-								(scope) => scope.scopeType === "product" && scope.productId === productId
-							))
+			}
+			{
+				model.result === "error" && (
+					<Notice variant="warning" title="No se pudo enviar el documento">
+						{documentUploadErrorMessages[model.error] ??
+							"Revisa el archivo y los datos del respaldo. El envío no fue confirmado."}
+					</Notice>
 				)
-				return (
-					<section
-						id={`experience-${area}`}
-						class="scroll-mt-24 space-y-4"
-						aria-label={area === "activity" ? "Licencias" : "Seguridad y permisos"}
+			}
+			{
+				operationComplete && model.screen && pending && (
+					<Notice
+						id={
+							model.tourPlaybook.find((tab) => tab.id === "safety")?.uiState === "not_evaluable"
+								? "experience-safety"
+								: undefined
+						}
+						variant="neutral"
+						title="Requisitos por definir"
 					>
-						<ProviderVerificationLineSections
-							screen={model.screen!}
-							line="tour"
-							tourArea={area}
-							experienceId={productId}
-							presentation={presentation}
-							safetyState={presentation.uiState}
-							operationComplete={operationComplete}
-						/>
-						{model.tourEvidenceOptions[area].length > 0 && (
-							<ProviderVerificationOptionals
-								surface={area === "activity" ? "tour-activity" : "tour-safety"}
-								renewalDocumentId={Astro.url.searchParams.get("renewDocumentId")}
-								documentPresentation={model.tourDocumentPresentation}
-								resourceChoices={model.tourResources}
-								guideResources={model.tourResources.filter((resource) => resource.type === "guide")}
-								documents={documents}
-								documentTypes={model.tourEvidenceOptions[area]}
-								documentDefinitions={model.documentDefinitions}
-								requirementStates={states}
-								canManageDocuments={model.canManageDocuments}
-								scopeProductId={productId}
-								availableProducts={model.tourProducts.map((product) => ({
-									...product,
-									kind: "tour" as const,
-								}))}
-								documentAssignments={model.documentAssignments}
-								defaultUploadType={model.requestedType}
-							/>
-						)}
-					</section>
+						Fastt debe definir los respaldos de esta experiencia. Por ahora, no necesitas enviar
+						documentos adicionales.
+					</Notice>
 				)
-			})
-	}
-	<ProviderPolicyEvidence model={model} productId={productId} />
-	{
-		returnTo && (
-			<Button href={returnTo} variant="secondary">
-				Volver al recorrido anterior
-			</Button>
-		)
-	}
+			}
+			{
+				operationComplete && model.screen && noAdditionalRequirements && (
+					<Notice id="experience-safety" variant="info" title="Sin requisitos adicionales">
+						La evaluación vigente no exige licencias ni respaldos de seguridad adicionales para esta
+						operación.
+					</Notice>
+				)
+			}
+			{!operationComplete && <span id="experience-safety" class="scroll-mt-24" />}
+			{
+				operationComplete && !model.screen && (
+					<Notice
+						id="experience-safety"
+						variant="warning"
+						title="No se pudieron determinar los requisitos"
+					>
+						Vuelve a cargar la página para consultar su estado. Esto no confirma la habilitación de
+						la experiencia.
+					</Notice>
+				)
+			}
+			{
+				operationComplete &&
+					!noAdditionalRequirements &&
+					model.screen &&
+					areas.map((area) => {
+						if (hasVersionedRequirements && !model.tourEvidenceOptions[area].length) return null
+						const presentation = model.tourPlaybook.find((tab) => tab.id === area)
+						if (!presentation || presentation.uiState === "not_evaluable") return null
+						const types = new Set(
+							model.tourEvidenceOptions[area].map((option) => option.value.split("::")[0])
+						)
+						const documents = model.documents.filter(
+							(document) =>
+								types.has(document.type) &&
+								(!document.scopes.some((scope) => scope.scopeType === "product") ||
+									document.scopes.some(
+										(scope) => scope.scopeType === "product" && scope.productId === productId
+									))
+						)
+						return (
+							<section
+								id={`experience-${area}`}
+								class="scroll-mt-24 space-y-4"
+								aria-label={area === "activity" ? "Licencias" : "Seguridad y permisos"}
+							>
+								<ProviderVerificationLineSections
+									screen={model.screen!}
+									line="tour"
+									tourArea={area}
+									experienceId={productId}
+									presentation={presentation}
+									safetyState={presentation.uiState}
+									operationComplete={operationComplete}
+								/>
+								{model.tourEvidenceOptions[area].length > 0 && (
+									<ProviderVerificationOptionals
+										surface={area === "activity" ? "tour-activity" : "tour-safety"}
+										renewalDocumentId={Astro.url.searchParams.get("renewDocumentId")}
+										documentPresentation={model.tourDocumentPresentation}
+										resourceChoices={model.tourResources}
+										guideResources={model.tourResources.filter(
+											(resource) => resource.type === "guide"
+										)}
+										documents={documents}
+										documentTypes={model.tourEvidenceOptions[area]}
+										documentDefinitions={model.documentDefinitions}
+										requirementStates={states}
+										canManageDocuments={model.canManageDocuments}
+										scopeProductId={productId}
+										availableProducts={model.tourProducts.map((product) => ({
+											...product,
+											kind: "tour" as const,
+										}))}
+										documentAssignments={model.documentAssignments}
+										defaultUploadType={model.requestedType}
+									/>
+								)}
+							</section>
+						)
+					})
+			}
+			<ProviderPolicyEvidence
+				model={model}
+				productId={productId}
+				summary={Astro.props.standalone}
+			/>
+			{
+				returnTo && (
+					<Button href={returnTo} variant="secondary">
+						Volver al recorrido anterior
+					</Button>
+				)
+			}
+		</div>
+	</div>
 </section>
 
 <script>

@@ -8,6 +8,10 @@ import { presentPolicyEvidence } from "./evidence-presentation"
 import { withCommercialReadScope } from "./read-scope"
 import type { CommercialPolicyDiagnosis } from "./evaluate"
 import type { TrustLinkUiState } from "@/lib/provider-trust-map"
+import {
+	classifyProviderEvidence,
+	definitionAccountArea,
+} from "@/lib/documents/evidence-classification"
 
 type Definitions = Awaited<ReturnType<typeof listPublishedDocumentDefinitions>>
 export type AccountPolicyEvidence = {
@@ -60,29 +64,39 @@ export function collectAccountPolicyEvidence(input: {
 			)
 			if (!view) continue
 			const definitionsComplete = definitions.length === ids.length && definitions.length > 0
+			const areas = new Set(
+				definitions.map((definition) => definitionAccountArea(definition, input.holderType))
+			)
+			const area = areas.size === 1 ? [...areas][0] : null
 			items.set(identity, {
 				key: requirement.key,
 				policyVersionId: requirement.policyVersionId,
 				productId,
-				area: definitions.some((d) => d.family === "fiscal")
-					? "fiscal"
-					: input.holderType === "entidad"
-						? "business"
-						: "identity",
+				area: area ?? (input.holderType === "entidad" ? "business" : "identity"),
 				label:
 					definitions.map((d) => d.label).join(" / ") ||
 					"Respaldo del titular pendiente de configurar",
-				state: definitionsComplete ? view.state : "unavailable",
-				stateLabel: definitionsComplete ? view.label : "No se pudo comprobar la definición",
+				state: definitionsComplete && area ? view.state : "unavailable",
+				stateLabel: definitionsComplete && area ? view.label : "No se pudo comprobar la definición",
 				canUpload:
 					definitionsComplete &&
+					Boolean(area) &&
 					view.canUpload &&
 					definitions.every((d) =>
 						nationalHolderUploadSubject(d.key, input.holderType, input.providerId)
 					),
 				definitions,
 				documents: input.documents.filter(
-					(d) => d.definitionVersionId && ids.includes(d.definitionVersionId)
+					(d) =>
+						Boolean(area) &&
+						d.definitionVersionId &&
+						ids.includes(d.definitionVersionId) &&
+						classifyProviderEvidence({
+							...d,
+							definition:
+								d.definition ??
+								definitions.find((definition) => definition.id === d.definitionVersionId),
+						}).area === area
 				),
 			})
 		}

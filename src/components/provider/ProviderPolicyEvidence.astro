@@ -1,13 +1,25 @@
 ---
 import ProviderVerificationOptionals from "@/components/provider/ProviderVerificationOptionals.astro"
+import ProviderExperienceEvidenceFiles from "@/components/provider/ProviderExperienceEvidenceFiles.astro"
+import { experienceEvidenceHref } from "@/lib/verification/experience-evidence-workspace"
+import { documentRenewalNotice } from "@/lib/provider-document-validity"
 import Button from "@/components/ui/Button.astro"
 import type { ProviderVerificationWorkspaceModel } from "@/lib/provider-verification-workspace"
 import { providerDocumentTypes, providerDocumentTypeForDefinition } from "@/lib/provider-documents"
 import { presentPolicyEvidence } from "@/lib/commercial-policy/evidence-presentation"
 import { nationalHolderUploadSubject } from "@/lib/documents/holder-evidence-subject"
-const { model, productId } = Astro.props as {
+import { policyEvidencePlacement } from "@/lib/documents/evidence-classification"
+import { safeExperienceRequirementsReturn } from "@/lib/auth/returnTo"
+const {
+	model,
+	productId,
+	summary = false,
+	selection,
+} = Astro.props as {
 	model: ProviderVerificationWorkspaceModel
 	productId: string
+	summary?: boolean
+	selection?: { key: string; policyVersionId: string }
 }
 const requirements =
 	model.policyDiagnosis?.applicableRequirements?.filter(
@@ -15,7 +27,20 @@ const requirements =
 	) ?? []
 const presentation = presentPolicyEvidence(
 	model.policyDiagnosis,
-	model.tourResources,
+	[
+		...model.tourResources,
+		...(model.providerId
+			? [
+					{
+						id: model.providerId,
+						name:
+							model.businessProfile?.legalName ||
+							model.businessProfile?.displayName ||
+							"Titular del negocio",
+					},
+				]
+			: []),
+	],
 	model.canManageDocuments
 )
 const subjectLabels = {
@@ -24,186 +49,342 @@ const subjectLabels = {
 	operator: "Operador efectivo",
 	resources: "Cada recurso declarado",
 }
+const knownDefinitions = (model.documentDefinitions ?? []).flatMap((definition) =>
+	definition.key ? [{ ...definition, key: definition.key }] : []
+)
+const placement = (requirement: (typeof requirements)[number]) =>
+	policyEvidencePlacement(requirement, knownDefinitions, model.holderType)
+const businessRequirements = requirements.filter(
+	(requirement) => placement(requirement).group === "business"
+)
+const experienceRequirements = requirements.filter(
+	(requirement) => placement(requirement).group !== "business"
+)
+const returnTo =
+	safeExperienceRequirementsReturn(
+		`/product/${encodeURIComponent(productId)}/requirements${Astro.url.search}`
+	) ?? `/product/${encodeURIComponent(productId)}/requirements`
+const businessHref = (area: string) =>
+	`/provider/settings/verification?${new URLSearchParams({ line: "tour", tab: area, returnTo })}`
 ---
 
 {
-	requirements.length > 0 && (
+	!selection && businessRequirements.length > 0 && (
+		<section
+			class="fastt-card border border-slate-200 bg-white p-4 text-slate-900 md:p-6"
+			aria-label="Verificación del negocio compartida"
+			data-business-evidence-summary
+		>
+			<h2 class="text-lg font-semibold">Respaldos del negocio</h2>
+			<ul class="mt-3 divide-y divide-slate-200">
+				{businessRequirements.map((requirement) => {
+					const area = placement(requirement).area!
+					const ids = requirement.documentAcceptance!.alternatives.flatMap((alternative) =>
+						alternative.allOf.map((part) => part.definitionVersionId)
+					)
+					const label = knownDefinitions
+						.filter((definition) => ids.includes(definition.id))
+						.map((definition) => definition.label)
+						.join(" / ")
+					const view = presentation.find(
+						(item) =>
+							item.key === requirement.key && item.policyVersionId === requirement.policyVersionId
+					)!
+					return (
+						<li class="flex flex-wrap items-center justify-between gap-3 py-3">
+							<div class="min-w-0">
+								<h3 class="text-sm font-semibold">{label}</h3>
+								<p class="mt-1 text-xs text-slate-600">{view.label}</p>
+							</div>
+							<Button href={businessHref(area)} variant="ghost" size="sm">
+								{["verified", "pending_review"].includes(view.state)
+									? "Consultar"
+									: "Resolver en el negocio"}
+							</Button>
+						</li>
+					)
+				})}
+			</ul>
+		</section>
+	)
+}
+{
+	experienceRequirements.length > 0 && (
 		<section
 			class="fastt-card space-y-5 border border-slate-200 bg-white p-3 text-slate-900 md:p-6"
-			aria-label="Respaldos aplicables"
+			aria-label="Respaldos de la experiencia"
 		>
-			<h3 class="text-lg font-semibold text-slate-900">Respaldos aplicables</h3>
-			{requirements.map((requirement) => {
-				const view = presentation.find(
-					(item) =>
-						item.key === requirement.key && item.policyVersionId === requirement.policyVersionId
-				)!
-				const ids = requirement.documentAcceptance!.alternatives.flatMap((alternative) =>
-					alternative.allOf.map((part) => part.definitionVersionId)
+			{!selection && (
+				<h2 class="text-lg font-semibold text-slate-900">Respaldos de la experiencia</h2>
+			)}
+			{experienceRequirements
+				.filter(
+					(requirement) =>
+						!selection ||
+						(selection.key === requirement.key &&
+							selection.policyVersionId === requirement.policyVersionId)
 				)
-				const definitions = (model.documentDefinitions ?? []).filter((definition) =>
-					ids.includes(definition.id)
-				)
-				const documents = model.documents.filter(
-					(document) => document.definitionVersionId && ids.includes(document.definitionVersionId)
-				)
-				const priorIdentity =
-					requirement.key === "la_paz.holder.identity"
-						? model.documents.filter(
-								(document) =>
-									!document.definitionVersionId &&
-									document.status === "verified" &&
-									["government_id", "business_registration"].includes(document.type)
-							)
-						: []
-				const awaitingReuse =
-					priorIdentity.length > 0 && documents.length === 0 && view.state !== "verified"
-				const holderIdentity = requirement.key === "la_paz.holder.identity"
-				const needsAction = view.state !== "verified" && view.state !== "pending_review"
-				const packageResult = model.policyDiagnosis?.evaluation?.requirements.find(
-					(item) =>
-						item.policyVersionId === requirement.policyVersionId && item.key === requirement.key
-				)?.package
-				const uploadDefinitions = definitions.map((definition) => ({
-					...definition,
-					family: providerDocumentTypeForDefinition(definition) ?? definition.family,
-				}))
-				const holderSubject =
-					definitions.length === 1 && requirement.condition?.evidenceSubjectSelector === "holder"
-						? nationalHolderUploadSubject(definitions[0].key, model.holderType, model.providerId)
-						: undefined
-				const operatorAuthorization = definitions.some(
-					(definition) => definition.key === "bo.tour.operator_authorization"
-				)
-				const types = [
-					...new Set(uploadDefinitions.map((definition) => definition.family)),
-				].flatMap((family) => {
-					const type = providerDocumentTypes.find((type) => type.value === family)
-					return type
-						? [{ value: type.value, label: type.label, description: type.description }]
-						: []
-				})
-				const title =
-					[...new Set(definitions.map((definition) => definition.label))].join(" / ") ||
-					[...new Set(types.map((type) => type.label))].join(" / ") ||
-					"Respaldo requerido"
-				return (
-					<article class="space-y-3 border-t border-slate-200 pt-4">
-						<div class="flex flex-wrap items-start justify-between gap-2">
-							<h4 class="font-semibold text-slate-900">{title}</h4>
-							<span class="text-sm text-slate-600">
-								{awaitingReuse ? "Respaldo previo sin vincular" : view.label}
-							</span>
-						</div>
-						{awaitingReuse && (
-							<p class="text-sm text-slate-600">
-								Ya tienes respaldos verificados en la ficha del proveedor. Fastt todavía no los
-								reconoce para este requisito. No vuelvas a cargar los mismos archivos.
-							</p>
-						)}
-						{holderIdentity && needsAction && (
-							<div class="flex flex-wrap gap-2">
+				.map((requirement) => {
+					const view = presentation.find(
+						(item) =>
+							item.key === requirement.key && item.policyVersionId === requirement.policyVersionId
+					)!
+					const ids = requirement.documentAcceptance!.alternatives.flatMap((alternative) =>
+						alternative.allOf.map((part) => part.definitionVersionId)
+					)
+					const definitions = (model.documentDefinitions ?? []).filter((definition) =>
+						ids.includes(definition.id)
+					)
+					const documents = model.documents.filter(
+						(document) =>
+							document.definitionVersionId &&
+							ids.includes(document.definitionVersionId) &&
+							(!selection ||
+								!document.scopes.some((scope) => scope.scopeType === "product") ||
+								document.scopes.some((scope) => scope.productId === productId))
+					)
+					const priorIdentity =
+						requirement.key === "la_paz.holder.identity"
+							? model.documents.filter(
+									(document) =>
+										!document.definitionVersionId &&
+										document.status === "verified" &&
+										["government_id", "business_registration"].includes(document.type)
+								)
+							: []
+					const awaitingReuse =
+						priorIdentity.length > 0 && documents.length === 0 && view.state !== "verified"
+					const holderIdentity = requirement.key === "la_paz.holder.identity"
+					const needsAction = view.state !== "verified" && view.state !== "pending_review"
+					const packageResult = model.policyDiagnosis?.evaluation?.requirements.find(
+						(item) =>
+							item.policyVersionId === requirement.policyVersionId && item.key === requirement.key
+					)?.package
+					const uploadDefinitions = definitions.map((definition) => ({
+						...definition,
+						family: providerDocumentTypeForDefinition(definition) ?? definition.family,
+					}))
+					const holderSubject =
+						definitions.length === 1 && requirement.condition?.evidenceSubjectSelector === "holder"
+							? nationalHolderUploadSubject(definitions[0].key, model.holderType, model.providerId)
+							: undefined
+					const operatorAuthorization = definitions.some(
+						(definition) => definition.key === "bo.tour.operator_authorization"
+					)
+					const types = [
+						...new Set(uploadDefinitions.map((definition) => definition.family)),
+					].flatMap((family) => {
+						const type = providerDocumentTypes.find((type) => type.value === family)
+						return type
+							? [{ value: type.value, label: type.label, description: type.description }]
+							: []
+					})
+					const title =
+						[...new Set(definitions.map((definition) => definition.label))].join(" / ") ||
+						[...new Set(types.map((type) => type.label))].join(" / ") ||
+						"Respaldo requerido"
+					const detailHref = experienceEvidenceHref(
+						productId,
+						requirement.key,
+						requirement.policyVersionId,
+						returnTo
+					)
+					const renewalId = Astro.url.searchParams.get("renewDocumentId")
+					const renewal = documents.find(
+						(doc) =>
+							doc.id === renewalId && (doc.status === "rejected" || documentRenewalNotice(doc))
+					)
+					const uploadReturn = selection
+						? Astro.url.pathname + Astro.url.search
+						: `/product/${productId}/requirements#experience-requirements`
+					if (summary)
+						return (
+							<article
+								class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4"
+								data-experience-evidence-summary={requirement.key}
+							>
+								<div class="min-w-0">
+									<h3 class="text-sm font-semibold text-slate-950">{title}</h3>
+									<p class="mt-1 text-xs text-slate-600">{view.label}</p>
+								</div>
 								<Button
-									href="/provider/settings/verification?line=tour&tab=identity"
-									variant="secondary"
+									href={detailHref}
+									variant="ghost"
 									size="sm"
+									aria-label={`Consultar: ${title}`}
 								>
-									Revisar documento de identidad
+									Consultar
 								</Button>
-								<Button
-									href="/provider/settings/verification?line=tour&tab=business"
-									variant="secondary"
-									size="sm"
-								>
-									Revisar documentos del negocio
-								</Button>
-							</div>
-						)}
-						<p class="text-sm text-slate-600">
-							{subjectLabels[requirement.condition?.evidenceSubjectSelector ?? "holder"]}
-						</p>
-						{view.subjects.length > 0 && (
-							<ul class="space-y-1 text-sm text-slate-600">
-								{view.subjects.map((subject) => (
-									<li>
-										{subject.label} ·{" "}
-										{subject.complete ? "Respaldo completo" : "Respaldo pendiente"}
-									</li>
-								))}
-							</ul>
-						)}
-						{packageResult && (
-							<p class="text-sm text-slate-600">
-								{packageResult.subjects.filter((subject) => subject.satisfiedBy).length} de{" "}
-								{packageResult.subjects.length} sujetos con respaldo completo.
-								{packageResult.subjects.length === 0 && (
-									<>
-										{" "}
-										Completa las personas o recursos de la operación antes de cargar sus
-										respaldos.{" "}
-									</>
+							</article>
+						)
+					return (
+						<article class:list={["space-y-4", !selection && "border-t border-slate-200 pt-4"]}>
+							<div class="flex flex-wrap items-start justify-between gap-2">
+								{selection ? (
+									<h2 class="text-lg font-semibold text-slate-900">{title}</h2>
+								) : (
+									<h4 class="font-semibold text-slate-900">{title}</h4>
 								)}
-							</p>
-						)}
-						{packageResult?.subjects.length === 0 && (
-							<Button href="#register-tour-guide" variant="secondary" size="sm">
-								Registrar o vincular un recurso
-							</Button>
-						)}
-						{needsAction && !view.canUpload && !model.canManageDocuments && (
+								<span class="text-sm text-slate-600">
+									{awaitingReuse ? "Respaldo previo sin vincular" : view.label}
+								</span>
+							</div>
+							{awaitingReuse && (
+								<p class="text-sm text-slate-600">
+									Ya tienes respaldos verificados en la ficha del proveedor. Fastt todavía no los
+									reconoce para este requisito. No vuelvas a cargar los mismos archivos.
+								</p>
+							)}
+							{holderIdentity && needsAction && (
+								<div class="flex flex-wrap gap-2">
+									<Button
+										href="/provider/settings/verification?line=tour&tab=identity"
+										variant="secondary"
+										size="sm"
+									>
+										Revisar documento de identidad
+									</Button>
+									<Button
+										href="/provider/settings/verification?line=tour&tab=business"
+										variant="secondary"
+										size="sm"
+									>
+										Revisar documentos del negocio
+									</Button>
+								</div>
+							)}
 							<p class="text-sm text-slate-600">
-								Tu rol no permite enviar respaldos. Pide a alguien con acceso a Documentos que los
-								envíe.
+								{subjectLabels[requirement.condition?.evidenceSubjectSelector ?? "holder"]}
 							</p>
-						)}
-						<ol class="space-y-2 text-sm text-slate-700">
-							{requirement.documentAcceptance!.alternatives.map((alternative, index) => (
-								<li>
-									Opción {index + 1}:{" "}
-									{alternative.allOf
-										.map(
-											(part) =>
-												model.documentDefinitions?.find(
-													(definition) => definition.id === part.definitionVersionId
-												)?.label ?? "Documento registrado en el expediente"
-										)
-										.join(" + ")}
-								</li>
-							))}
-						</ol>
-						{view.canUpload && !awaitingReuse && (
-							<ProviderVerificationOptionals
-								surface="tour-activity"
-								documents={documents}
-								documentTypes={types}
-								documentDefinitions={uploadDefinitions}
-								holderSubject={holderSubject}
-								uploadLabel={operatorAuthorization ? "Enviar habilitación turística" : undefined}
-								policyRequirement={{
-									key: requirement.key,
-									versionId: requirement.policyVersionId,
-									contextProductId: productId,
-								}}
-								canManageDocuments={model.canManageDocuments}
-								scopeProductId={holderSubject ? null : productId}
-								availableProducts={
-									holderSubject
-										? []
-										: model.tourProducts.map((product) => ({
-												id: product.id,
-												name: product.name,
-												kind: "tour",
-											}))
-								}
-								guideResources={model.tourResources.filter((resource) => resource.type === "guide")}
-								resourceChoices={model.tourResources}
-								playbookReturnTo={`/product/${productId}/requirements#experience-requirements`}
-								playbookVertical="tour"
-							/>
-						)}
-					</article>
-				)
-			})}
+							{view.subjects.length > 0 && (
+								<ul class="space-y-1 text-sm text-slate-600">
+									{view.subjects.map((subject) => (
+										<li>
+											{subject.label} ·{" "}
+											{subject.complete
+												? "Respaldo completo"
+												: view.state === "pending_review"
+													? "En revisión"
+													: view.state === "rejected"
+														? "Requiere corrección"
+														: view.state === "expired"
+															? "Requiere renovación"
+															: "Falta respaldo"}
+										</li>
+									))}
+								</ul>
+							)}
+							{packageResult && (!selection || packageResult.subjects.length !== 1) && (
+								<p class="text-sm text-slate-600">
+									{packageResult.subjects.filter((subject) => subject.satisfiedBy).length} de{" "}
+									{packageResult.subjects.length} sujetos con respaldo completo.
+									{packageResult.subjects.length === 0 && (
+										<>
+											{" "}
+											Completa las personas o recursos de la operación antes de cargar sus
+											respaldos.{" "}
+										</>
+									)}
+								</p>
+							)}
+							{packageResult?.subjects.length === 0 && (
+								<Button
+									href={
+										selection
+											? `/product/${productId}/requirements#tour-operating-context`
+											: "#register-tour-guide"
+									}
+									variant="secondary"
+									size="sm"
+								>
+									Registrar o vincular un recurso
+								</Button>
+							)}
+							{needsAction && !view.canUpload && !model.canManageDocuments && (
+								<p class="text-sm text-slate-600">
+									Tu rol no permite enviar respaldos. Pide a alguien con acceso a Documentos que los
+									envíe.
+								</p>
+							)}
+							{(!selection ||
+								requirement.documentAcceptance!.alternatives.length > 1 ||
+								requirement.documentAcceptance!.alternatives.some(
+									(alternative) => alternative.allOf.length > 1
+								)) && (
+								<ol class="space-y-2 text-sm text-slate-700">
+									{requirement.documentAcceptance!.alternatives.map((alternative, index) => (
+										<li>
+											Opción {index + 1}:{" "}
+											{alternative.allOf
+												.map(
+													(part) =>
+														model.documentDefinitions?.find(
+															(definition) => definition.id === part.definitionVersionId
+														)?.label ?? "Documento registrado en el expediente"
+												)
+												.join(" + ")}
+										</li>
+									))}
+								</ol>
+							)}
+							{placement(requirement).group === "unclassified" && (
+								<p class="text-sm text-amber-800">
+									Fastt debe revisar la definición de este requisito. No envíes otro documento por
+									aproximación.
+								</p>
+							)}
+							{selection && (
+								<ProviderExperienceEvidenceFiles
+									documents={documents}
+									canManage={model.canManageDocuments}
+									products={model.tourProducts}
+									resources={model.tourResources}
+								/>
+							)}
+							{(view.canUpload || (selection && renewal && model.canManageDocuments)) &&
+								!awaitingReuse &&
+								placement(requirement).group === "experience" && (
+									<div id={selection ? "document-upload" : undefined}>
+										<ProviderVerificationOptionals
+											hideDocumentList={Boolean(selection)}
+											compact={Boolean(selection)}
+											renewalDocumentId={renewal?.id}
+											surface="tour-activity"
+											documents={documents}
+											documentTypes={types}
+											documentDefinitions={uploadDefinitions}
+											holderSubject={holderSubject}
+											uploadLabel={
+												operatorAuthorization ? "Enviar habilitación turística" : undefined
+											}
+											policyRequirement={{
+												key: requirement.key,
+												versionId: requirement.policyVersionId,
+												contextProductId: productId,
+											}}
+											canManageDocuments={model.canManageDocuments}
+											scopeProductId={holderSubject ? null : productId}
+											availableProducts={
+												holderSubject
+													? []
+													: model.tourProducts.map((product) => ({
+															id: product.id,
+															name: product.name,
+															kind: "tour",
+														}))
+											}
+											guideResources={model.tourResources.filter(
+												(resource) => resource.type === "guide"
+											)}
+											resourceChoices={model.tourResources}
+											playbookReturnTo={uploadReturn}
+											playbookVertical="tour"
+										/>
+									</div>
+								)}
+						</article>
+					)
+				})}
 		</section>
 	)
 }

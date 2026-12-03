@@ -121,9 +121,6 @@ const publicPreviewReturnTo = Astro.url.pathname + Astro.url.search
 const realTourPreviewWithReturn = realTourPreviewHref
 	? `${realTourPreviewHref}&${new URLSearchParams({ returnTo: publicPreviewReturnTo })}`
 	: null
-const realTourPreviewEmbedded = realTourPreviewWithReturn
-	? `${realTourPreviewWithReturn}&embedded=1`
-	: null
 
 const selectedTourReviewOffer =
 	tourCommercialContext?.status === "resolved"
@@ -510,7 +507,11 @@ if (!isTour) {
 									</p>
 									<p class="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
 										{tourPresentation
-											? "Revisa la operación admitida, los respaldos, el acuerdo y la preparación antes de publicar."
+											? isPublished
+												? "La experiencia ya está publicada."
+												: readyToPublish && publicationEligible
+													? "Todo está listo. Confirma la publicación cuando quieras."
+													: "Resuelve tus pendientes o espera las revisiones de Fastt indicadas abajo."
 											: isPublished
 												? "La ficha ya está activa. Usa esta revisión para comprobar cómo la verá el viajero."
 												: readyToPublish && publicationEligible
@@ -750,24 +751,15 @@ if (!isTour) {
 						) : null}
 						<header class="flex flex-wrap items-end justify-between gap-3">
 							<div>
-								<p class="text-sm font-semibold text-white">Vista final del viajero</p>
+								<p class="text-sm font-semibold text-white">Vista del viajero</p>
 								<p class="mt-1 max-w-3xl text-sm leading-6 text-slate-400">
-									Esta es la página pública real del tour. Las reservas permanecen desactivadas
-									hasta publicarlo.
+									Consulta la ficha antes de publicar, sin cambiar su estado.
 								</p>
 							</div>
 							<Button href={realTourPreviewWithReturn} variant="secondary">
 								Abrir vista del viajero
 							</Button>
 						</header>
-						<div class="overflow-hidden rounded-xl border border-slate-700 bg-white shadow-xl">
-							<iframe
-								title={`Vista pública de ${aggregate.displayName}`}
-								src={realTourPreviewEmbedded}
-								class="h-[48rem] w-full bg-white"
-								loading="eager"
-							/>
-						</div>
 					</section>
 				) : null}
 
@@ -1114,17 +1106,7 @@ if (!isTour) {
 						if (value) formData.set(key, value)
 					}
 
-					const evaluateResponse = await fetch("/api/product/evaluate", {
-						method: "POST",
-						body: formData,
-					})
-					const evaluatePayload = await evaluateResponse.json().catch(() => ({}))
-					if (!evaluateResponse.ok || evaluatePayload.state !== "ready") {
-						showFailure(evaluatePayload, "No se pudo validar la oferta. Vuelve a intentar.")
-						setDisabled(false)
-						return
-					}
-
+					// The publication command revalidates readiness and all authorization gates.
 					const publishResponse = await fetch("/api/product/publish", {
 						method: "POST",
 						body: formData,
