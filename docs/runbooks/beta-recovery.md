@@ -163,9 +163,9 @@ equipo, Codex, Docker, red y permisos disponibles; contrastar ejecuciones reales
 hora calculada. Nunca contar omisiones, fallos o pruebas manuales como éxito automático.
 
 No hay borrado ni rotación automática de copias: acordar retención antes de alcanzarse
-el presupuesto preventivo. La clave sigue solo en el equipo, fuera de R2; el titular
-debe conservarla en otro medio seguro antes de certificar recuperación ante pérdida
-del equipo. Usar el mismo bucket/cuenta R2 tampoco protege frente a pérdida de esa cuenta
+el presupuesto preventivo. Las claves existentes se importaron a Bitwarden; las futuras
+requieren nueva custodia. Falta recuperar desde otro dispositivo antes de certificar pérdida
+del equipo. El mismo bucket/cuenta R2 tampoco protege frente a pérdida de esa cuenta
 o eliminación de todo el bucket. No declarar custodia independiente completa ni cierre
 integral de la fase por la existencia del horario.
 
@@ -210,25 +210,24 @@ contadores distribuidos; el pipeline documental permanece apagado hasta certific
 
 ## Custodia de claves fuera del equipo
 
-El titular aún no dispone de un medio externo. No presentar las copias de Cloudflare
-como recuperables tras perder el equipo hasta completar estos pasos:
+El 2026-12-06 el titular autorizó la importación en su bóveda personal de Bitwarden en
+Brave. La interfaz confirmó 36 notas en cuatro carpetas y sincronización completa:
+La depuración posterior dejó 20 activos: ocho claves, 11 grupos de configuración y una
+guía con las cuatro referencias. Los 16 redundantes se enviaron a papelera, sin vaciarla.
+Evidencia sin secretos: `artifacts/beta-environments/bitwarden-custody-2026-12-06.json`.
+No se borraron originales. El JSON temporal de importación se eliminó; no se subió a R2.
 
-1. Crear una bóveda personal accesible desde otro dispositivo. Una opción sin costo es
-   una nota segura de Bitwarden; no requiere adjuntos de pago. El titular crea su cuenta,
-   contraseña maestra y medios de recuperación directamente, nunca en el chat.
-2. Por cada copia remota verificada, relacionar su manifiesto con los dos identificadores
-   de clave. Conservar las claves de 32 bytes de `artifacts/beta-environments/keys/`
-   codificadas sin pérdida, con sus identificadores, en esa bóveda. No subirlas a R2,
-   Git, logs ni al informe. La transferencia requiere autorización del destino concreto.
-3. Desde otro dispositivo, recuperar ambas claves y autenticar los archivos cifrados
-   descargados en un destino seguro. Registrar solo identificadores, resultado y fecha;
-   nunca el contenido de las claves. Hasta entonces la custodia permanece pendiente.
-4. Repetir para cada nueva corrida: las claves actuales son distintas por respaldo.
-   Una nota guardada hoy no protege automáticamente las copias de mañana. No borrar
-   claves anteriores mientras existan copias que dependan de ellas. Automatizar custodia
-   requiere un diseño y destino autorizados, no acceso de escritura genérico a la bóveda.
+1. Mantener contraseña maestra y recuperación de la bóveda bajo control del titular,
+   accesibles sin depender de este equipo; nunca introducirlas en informes ni chats.
+2. Relacionar cada manifiesto remoto con sus dos claves. `key_base64`, campo oculto,
+   representa exactamente 32 bytes: decodificar antes de descifrar. No subir claves a R2.
+3. Recuperar ambas claves desde otro dispositivo y autenticar la copia descargada en un
+   destino seguro. Sigue pendiente: la importación sincronizada no prueba ese recorrido.
+4. Custodiar claves nuevas en cada corrida. La importación actual no automatiza futuras
+   claves ni permite borrar antiguas. No reimportar todo: Bitwarden puede crear duplicados.
+   `node scripts/beta-vault-custody.mjs --prepare` prepara un JSON privado con secretos;
+   requiere autorización del destino, revisión de duplicados y eliminación al terminar.
 
-El respaldo diario continúa, pero no certifica este control. Mantener esta limitación
-visible hasta demostrar custodia externa y recuperación. Características de la opción:
-[planes de Bitwarden](https://bitwarden.com/help/password-manager-plans/).
+El respaldo diario no certifica custodia futura ni recuperación independiente. Formato:
+[importación oficial de Bitwarden](https://bitwarden.com/help/condition-bitwarden-import/).
 
