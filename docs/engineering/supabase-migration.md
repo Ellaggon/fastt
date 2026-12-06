@@ -3,7 +3,7 @@
 Status: active
 Document type: runbook
 Owner: Data / Engineering
-Last verified: 2026-09-28
+Last verified: 2026-12-04
 Scope: persistencia PostgreSQL, migraciones y validación de entornos
 Source of truth: src/shared/infrastructure/db/schema y db/migrations
 Related code/tests: src/shared/infrastructure/db/env.ts, src/shared/infrastructure/db/data-environment.ts, scripts/db/apply-single-migration.ts, tests/postgres/phase6-postgres-validation.test.ts
@@ -50,6 +50,13 @@ sobre fixtures autorizadas; observar errores, latencia y saturación de conexion
 Ante fallo, revertir a código compatible con el esquema actual o aplicar una migración
 correctiva revisada. Restaurar un respaldo requiere reconciliar escrituras posteriores.
 Cambiar variables a Turso no constituye una reversión válida del código actual.
+
+## Respaldo y recuperación de beta
+
+Para inventariar destinos, respaldar y ensayar recuperación sin contaminar el origen,
+seguir el [runbook de recuperación de beta](../runbooks/beta-recovery.md). Incluye los
+comandos repetibles, protección de credenciales y límites de la certificación local.
+La ausencia de respaldos gestionados de pago no exige contratar otro plan.
 
 ## Evidencia histórica y límites
 
