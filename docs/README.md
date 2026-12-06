@@ -41,6 +41,8 @@ Review trigger: incorporación, reemplazo o retiro de una fuente documental
 
 - Piloto comercial seleccionado; apertura pendiente de certificación:
   [liberación de beta privada](./runbooks/private-beta-release.md).
+  Para fijar codigo y pruebas antes de verificar entornos:
+  [version y evidencia de candidata](./runbooks/beta-release-evidence.md).
 
 - UI: [sistema de diseño](./design-system-governance.md) y
   [playbooks](./engineering/playbook-contract.md).

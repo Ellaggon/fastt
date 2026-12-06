@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "scope": "Bolivia / tours / beta privada / cobro directo al proveedor",
+  "scopeApproval": "pending-owner-confirmation",
+  "groups": [
+    {
+      "id": "core",
+      "config": "vitest.config.ts",
+      "tests": [
+        "tests/unit/tour-publication-decisions.test.ts",
+        "tests/unit/tour-authorization-presentation.test.ts",
+        "tests/api/tour-publication-session-close.test.ts",
+        "tests/unit/product-tour-selection-api.test.ts",
+        "tests/unit/verification-lifecycle-coherence.test.ts",
+        "tests/unit/evidence-classification.test.ts",
+        "tests/unit/experience-evidence-workspace.test.ts",
+        "tests/unit/load-experience-verification.test.ts",
+        "tests/unit/tour-departure-navigation.test.ts",
+        "tests/unit/commercial-agreement-enforcement.test.ts",
+        "tests/unit/commercial-agreement-template.test.ts",
+        "tests/unit/standard-agreement-snapshot.test.ts",
+        "tests/unit/agreement-representative-access.test.ts",
+        "tests/unit/agreement-representative-decision.test.ts",
+        "tests/unit/standard-commercial-agreement-api.test.ts",
+        "tests/search/materialize-search-unit-governance.test.ts",
+        "tests/pricing/pricing-rule-command-service.test.ts",
+        "tests/guardrails/pricing-rule-command-boundary.test.ts",
+        "tests/guardrails/no-read-path-side-effects.test.ts",
+        "tests/guardrails/no-search-runtime-side-effects.test.ts",
+        "tests/financial/commission-agreement.test.ts",
+        "tests/catalog/tour-rollout-canary.test.ts"
+      ]
+    },
+    {
+      "id": "render",
+      "config": "vitest.astro.config.ts",
+      "tests": [
+        "tests/render/experience-evidence-detail.test.ts",
+        "tests/render/common-agreement-template.test.ts",
+        "tests/render/agreement-representative-access.test.ts",
+        "tests/render/standard-commercial-agreement.test.ts",
+        "tests/render/tour-experience-requirements.test.ts"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "preparation",
+      "title": "Preparacion, seleccion comercial y continuidad",
+      "groups": ["core"],
+      "tests": ["tests/unit/product-tour-selection-api.test.ts"],
+      "sources": [
+        "src/pages/product/[id]/presentation.astro",
+        "src/pages/product/[id]/preview.astro"
+      ],
+      "history": ["docs/certifications/tours/preparation-parity-2026-10-01.md"],
+      "remaining": "Revalidar navegacion alojada, persistencia y errores con version candidata",
+      "phase": 6
+    },
+    {
+      "id": "evidence-lifecycle",
+      "title": "Aprobacion, rechazo, vencimiento, reemplazo y cambio de sujeto",
+      "groups": ["core", "render"],
+      "tests": [
+        "tests/unit/verification-lifecycle-coherence.test.ts",
+        "tests/render/experience-evidence-detail.test.ts"
+      ],
+      "sources": [
+        "src/pages/product/[id]/requirements.astro",
+        "src/pages/product/[id]/verification.astro"
+      ],
+      "history": [
+        "docs/certifications/verification/line-gates-2026-09-26.md",
+        "docs/certifications/tours/multinational-compliance-2026-10-31.md"
+      ],
+      "remaining": "Procesamiento alojado y revisiones de documentos autenticos; no heredar aprobaciones sinteticas",
+      "phase": 3
+    },
+    {
+      "id": "standard-agreement",
+      "title": "Plantilla comun, representante, facultades y aceptacion explicita",
+      "groups": ["core", "render"],
+      "tests": [
+        "tests/unit/standard-agreement-snapshot.test.ts",
+        "tests/unit/agreement-representative-access.test.ts",
+        "tests/render/standard-commercial-agreement.test.ts"
+      ],
+      "sources": [
+        "src/pages/agreements/index.astro",
+        "src/pages/admin/commercial-agreement-templates.astro"
+      ],
+      "history": ["docs/certifications/tours/booking-flow-2026-09.md"],
+      "remaining": "Ratificar condiciones reales y certificar aceptacion alojada por representante acreditado",
+      "phase": 4
+    },
+    {
+      "id": "publication",
+      "title": "Resolver pendiente, esperar Fastt o publicar con controles",
+      "groups": ["core"],
+      "tests": [
+        "tests/api/tour-publication-session-close.test.ts",
+        "tests/unit/tour-publication-decisions.test.ts"
+      ],
+      "sources": ["src/pages/api/product/publish.ts"],
+      "history": ["docs/certifications/tours/booking-flow-2026-09.md"],
+      "remaining": "Repetir publicacion y negativas autenticadas en hosting objetivo",
+      "phase": 6
+    },
+    {
+      "id": "pricing",
+      "title": "Precio, moneda, proyeccion de busqueda y desglose coherentes",
+      "groups": ["core"],
+      "tests": [
+        "tests/search/materialize-search-unit-governance.test.ts",
+        "tests/unit/tour-departure-navigation.test.ts"
+      ],
+      "sources": ["src/container/pricing.container.ts", "src/pages/checkout/tours.astro"],
+      "history": ["docs/certifications/tours/booking-flow-2026-09.md"],
+      "remaining": "Certificar planificacion autonoma de precios y consistencia alojada",
+      "phase": 3
+    },
+    {
+      "id": "booking",
+      "title": "Busqueda, hold, confirmacion, viaje y voucher",
+      "groups": [],
+      "tests": ["tests/integration/tour-booking-e2e.test.ts"],
+      "sources": ["src/pages/api/inventory/hold.ts", "src/pages/trips/[bookingId].astro"],
+      "history": ["docs/certifications/tours/booking-flow-2026-09.md"],
+      "remaining": "PostgreSQL aislado y recorrido alojado con concurrencia, expiracion y respuesta perdida; no ejecutados por este paquete sin DB",
+      "phase": 6
+    },
+    {
+      "id": "cancel-operations",
+      "title": "Cancelacion, ausencia, prestacion y liberacion de cupo",
+      "groups": [],
+      "tests": [
+        "tests/integration/refund-cancellation-engine.test.ts",
+        "tests/integration/inventory-hold.test.ts"
+      ],
+      "sources": ["src/pages/booking/day-of.astro"],
+      "history": [
+        "docs/certifications/financial/booking-payment-commission-cancellation-2026-09-28.md"
+      ],
+      "remaining": "Recorrido UI y comunicaciones en entorno aislado; no mover dinero real",
+      "phase": 6
+    },
+    {
+      "id": "finance",
+      "title": "Comision contractual y conciliacion de cobro externo",
+      "groups": ["core"],
+      "tests": ["tests/financial/commission-agreement.test.ts"],
+      "sources": ["src/lib/financial/commissionAgreement.ts"],
+      "history": [
+        "docs/certifications/financial/booking-payment-commission-cancellation-2026-09-28.md"
+      ],
+      "remaining": "Integracion completa con acuerdo aceptado real, cobro acreditado, ajustes y disputas; unitarias no certifican ese ciclo",
+      "phase": 7
+    },
+    {
+      "id": "rollout",
+      "title": "Cohorte y apagado controlado",
+      "groups": ["core"],
+      "tests": ["tests/catalog/tour-rollout-canary.test.ts"],
+      "sources": ["src/lib/tours/tourRolloutCanary.ts"],
+      "history": ["docs/engineering/tours-rollout-canary.md"],
+      "remaining": "Ensayar alertas, pausa, recuperacion y decision de apertura con evidencia alojada",
+      "phase": 8
+    },
+    {
+      "id": "isolation-restore",
+      "title": "Entornos, destinos efectivos y restauracion",
+      "groups": [],
+      "tests": [],
+      "sources": ["src/shared/infrastructure/db/data-environment.ts"],
+      "history": ["docs/runbooks/private-beta-release.md"],
+      "remaining": "Inventario por entorno, restauracion ensayada y RPO/RTO aceptados por titular",
+      "phase": 2
+    },
+    {
+      "id": "auth-mail-documents",
+      "title": "Recuperacion, entrega de correo y pipeline documental alojado",
+      "groups": [],
+      "tests": [
+        "tests/integration/document-gateway-live.test.ts",
+        "tests/integration/provider-team-invitations.test.ts"
+      ],
+      "sources": ["src/pages/api/auth/recover-password.ts"],
+      "history": ["docs/runbooks/document-processing-deployment.md"],
+      "remaining": "Entrega a cuentas controladas, permisos negativos y continuidad sin laptop",
+      "phase": 3
+    },
+    {
+      "id": "commercial-approval",
+      "title": "Condiciones reales, proveedores autenticos, presupuesto y soporte",
+      "groups": [],
+      "tests": [],
+      "sources": ["src/pages/provider/settings/commercial-agreement.astro"],
+      "history": ["docs/runbooks/private-beta-release.md"],
+      "remaining": "Decision del titular y revisiones aplicables; ninguna prueba automatizada sustituye estas aprobaciones",
+      "phase": 4
+    }
+  ],
+  "comparison": {
+    "ref": "536afdbca9c2219a0f6b54e322f75e2d0748c096",
+    "meaning": "Referencia Git registrada en evidencia local de diciembre; NO identifica por si sola el arbol probado historicamente"
+  }
+}

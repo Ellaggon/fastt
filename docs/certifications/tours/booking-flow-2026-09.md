@@ -137,3 +137,57 @@ completo; **la certificacion comercial/alojada sigue abierta**.
 
 El [mapa de procesos](../../domains/tours/marketplace-process-map.md) conecta esta evidencia
 con las anteriores y con las puertas del runbook de beta, sin declarar cerradas sus brechas.
+
+## Version congelada y evidencia reproducible de beta
+
+Registro del 3 de diciembre de 2026 para la primera puerta de preparacion de beta.
+No cambia el estado pendiente de certificacion alojada de este documento.
+
+- Candidata funcional: commit `a40145777aeca03a6f4f4659142cd943bbc537d1`, arbol
+  `973e431c60ad41439f4f4c45e667bbf23dafe3c6`. El repositorio estaba limpio al seleccionar
+  esta referencia; no es el arbol sin commit usado en la observacion local anterior.
+- Archivo completo: 3.005 fuentes con SHA-256 individuales; SHA-256 de `source.tar`:
+  `7af8e7a7812d71782177945787051f9a07cfda9030bfea2f0cfc699ef29020cc`.
+- Paquete local: `artifacts/beta-evidence/a4014577-phase1-v5`. Esta carpeta esta fuera
+  de Git; conservarla antes de limpiar artefactos y transferirla al destino aprobado
+  antes de una liberacion. No hay backup externo ni firma digital acreditados aqui.
+- Herramienta y matriz agregadas despues de la candidata, capturadas aparte en el
+  paquete. No se atribuyen al commit funcional ni alteran su archivo de fuentes.
+- Runtime observado: Node `v24.4.1`, pnpm `9.15.4`, macOS arm64. `.nvmrc` recomienda
+  `v22.12.0`; estos resultados no acreditan esa version ni otro hosting.
+
+La reconstruccion usa lockfile congelado, sin scripts de instalacion ni configuracion
+operativa. Los primeros intentos offline fallaron por un paquete ausente del cache;
+se conservaron sus resultados. Una corrida posterior con acceso al registro paso.
+El paquete final incorpora controles adicionales de identidad, alteracion y archivos
+inesperados; no combina resultados de las corridas anteriores.
+
+| Comprobacion de esta candidata | Resultado de la corrida final |
+| --- | --- |
+| Reconstruccion desde lockfile | Aprobada. |
+| Pruebas del verificador de evidencia | 10 aprobadas; detectan runtime distinto, fuentes/archivo alterados y evidencia incompleta. |
+| Logica, API adaptada y guardrails seleccionados | 164 aprobadas en 22 archivos; cero omitidas. |
+| Renderizado seleccionado | 26 aprobadas en cinco archivos; cero omitidas. |
+| Tipos | Aprobados: cero errores, ocho advertencias y 291 hints. |
+
+La matriz registra 12 escenarios y ocho fuentes documentales previas, manteniendo
+fecha, hash y limites de cada documento. Siete escenarios tienen regresiones
+seleccionadas nuevas; cinco quedan sin ejecucion operativa en esta puerta. Los doce
+conservan pendientes para certificar la operacion alojada o aprobar decisiones reales.
+Las 190 pruebas de candidata y las diez de herramienta son lotes distintos; no se
+suman a pruebas historicas como certificacion integral.
+
+La comparacion contra `536afdbca9c2219a0f6b54e322f75e2d0748c096` identifica 72 rutas
+cambiadas: clasificacion/verificacion, navegacion, decisiones de publicacion, proyeccion
+de precios/moneda, desglose de checkout y sus pruebas/documentacion. Esa referencia
+anterior no identifica exactamente el arbol historicamente probado: el diff es una
+comparacion entre puntos Git conocidos, no una prueba de vigencia de la evidencia vieja.
+
+Medir con el [procedimiento reproducible](../../runbooks/beta-release-evidence.md).
+Medicion final: cinco de cinco indicadores tecnicos aprobados; verificacion posterior
+del paquete aprobada. No es un porcentaje de certificacion comercial del sistema.
+Cinco indicadores deben pasar: identidad, integridad, trazabilidad, conservacion y
+regresion seleccionada. El cierre tecnico permite pasar a verificar entornos con
+esta candidata; el titular confirma alcance/version. No autoriza apertura, contratos,
+migraciones, despliegue ni herencia de aprobaciones sinteticas. La fase 2 debe resolver
+entorno objetivo, runtime, aislamiento y restauracion antes de certificar operaciones.

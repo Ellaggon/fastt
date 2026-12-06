@@ -45,6 +45,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Beta release evidence runner
+        run: node --test scripts/beta-release-evidence.test.mjs
+
       - name: Documentation governance
         env:
           DOCS_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
