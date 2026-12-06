@@ -43,6 +43,10 @@ Review trigger: incorporación, reemplazo o retiro de una fuente documental
   [liberación de beta privada](./runbooks/private-beta-release.md).
   Para fijar codigo y pruebas antes de verificar entornos:
   [version y evidencia de candidata](./runbooks/beta-release-evidence.md).
+  Para ejecutar copias propias y ensayos aislados:
+  [respaldo y recuperación de beta](./runbooks/beta-recovery.md).
+  Evidencia parcial de destinos y recuperación:
+  [ensayo de entornos del 2026-12-03](./certifications/platform/environment-recovery-2026-12-03.md).
 
 - UI: [sistema de diseño](./design-system-governance.md) y
   [playbooks](./engineering/playbook-contract.md).
