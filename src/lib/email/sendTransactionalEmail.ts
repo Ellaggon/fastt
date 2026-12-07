@@ -1,4 +1,5 @@
 import { logger } from "@/lib/observability/logger"
+import { z } from "zod"
 
 export type TransactionalEmailPayload = {
 	to: string
@@ -10,7 +11,7 @@ export type TransactionalEmailPayload = {
 
 export type TransactionalEmailResult = {
 	ok: boolean
-	provider: "log" | "resend"
+	provider: "log" | "resend" | "brevo"
 	id?: string
 	error?: string
 }
@@ -21,17 +22,72 @@ function resolveFromAddress(): string | null {
 	return configured
 }
 
+function resolveReplyToAddress(): string {
+	return String(process.env.EMAIL_REPLY_TO ?? "").trim()
+}
+
 function isUnusableFromAddress(from: string): boolean {
 	const lower = from.toLowerCase()
 	return lower.includes("@fastt.local") || lower.endsWith(".local>") || lower.endsWith(".local")
 }
 
-function resolveProvider(): "log" | "resend" {
+function resolveProvider(): TransactionalEmailResult["provider"] {
 	const raw = String(process.env.EMAIL_PROVIDER ?? "log")
 		.trim()
 		.toLowerCase()
 	if (raw === "resend") return "resend"
+	if (raw === "brevo") return "brevo"
 	return "log"
+}
+
+const brevoConfigurationSchema = z.object({
+	apiKey: z.string().min(1),
+	email: z.email(),
+	name: z.string().min(1).max(128),
+	replyTo: z.union([z.literal(""), z.email()]),
+})
+
+function brevoConfiguration() {
+	return brevoConfigurationSchema.safeParse({
+		apiKey: String(process.env.BREVO_API_KEY ?? "").trim(),
+		email: String(process.env.BREVO_SENDER_EMAIL ?? "").trim(),
+		name: String(process.env.BREVO_SENDER_NAME ?? "Fastt").trim(),
+		replyTo: resolveReplyToAddress(),
+	})
+}
+
+async function sendViaBrevo(payload: TransactionalEmailPayload): Promise<TransactionalEmailResult> {
+	const configuration = brevoConfiguration()
+	if (!configuration.success || !z.email().safeParse(payload.to).success) {
+		return { ok: false, provider: "brevo", error: "invalid_brevo_configuration_or_recipient" }
+	}
+	const { apiKey, email, name, replyTo } = configuration.data
+	const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+		method: "POST",
+		redirect: "error",
+		signal: AbortSignal.timeout(15_000),
+		headers: { "api-key": apiKey, "Content-Type": "application/json" },
+		body: JSON.stringify({
+			sender: { email, name },
+			to: [{ email: payload.to }],
+			subject: payload.subject,
+			textContent: payload.text,
+			htmlContent: payload.html,
+			replyTo: replyTo ? { email: replyTo } : undefined,
+			tags: payload.tags
+				? Object.entries(payload.tags).map(([key, value]) => `${key}:${value}`)
+				: undefined,
+		}),
+	})
+	if (!response.ok) {
+		return { ok: false, provider: "brevo", error: `brevo_http_${response.status}` }
+	}
+	const body = await response.json().catch(() => null)
+	const parsed = z.object({ messageId: z.string().trim().min(1) }).safeParse(body)
+	if (!parsed.success) {
+		return { ok: false, provider: "brevo", error: "brevo_response_invalid" }
+	}
+	return { ok: true, provider: "brevo", id: parsed.data.messageId }
 }
 
 async function sendViaResend(
@@ -49,6 +105,10 @@ async function sendViaResend(
 	if (isUnusableFromAddress(from)) {
 		return { ok: false, provider: "resend", error: "invalid_email_from_local_domain" }
 	}
+	const replyTo = resolveReplyToAddress()
+	if (replyTo && !z.email().safeParse(replyTo).success) {
+		return { ok: false, provider: "resend", error: "invalid_email_reply_to" }
+	}
 
 	const response = await fetch("https://api.resend.com/emails", {
 		method: "POST",
@@ -58,6 +118,7 @@ async function sendViaResend(
 		},
 		body: JSON.stringify({
 			from,
+			reply_to: replyTo || undefined,
 			to: [payload.to],
 			subject: payload.subject,
 			text: payload.text,
@@ -81,8 +142,8 @@ async function sendViaResend(
 
 /**
  * Thin transactional email sender.
- * Default sink: structured log (local/dev). Optional: Resend when EMAIL_PROVIDER=resend.
- * Staging/prod: set EMAIL_PROVIDER=resend, RESEND_API_KEY, EMAIL_FROM (verified domain), PUBLIC_APP_URL.
+ * Default sink: structured log (local/dev). Real delivery uses Resend or Brevo.
+ * Provider acceptance does not certify delivery to the recipient's mailbox.
  */
 export async function sendTransactionalEmail(
 	payload: TransactionalEmailPayload
@@ -97,11 +158,25 @@ export async function sendTransactionalEmail(
 	}
 
 	const provider = resolveProvider()
-	if (provider === "resend") {
-		const result = await sendViaResend({ ...payload, to, subject, text }).catch((error) => ({
+	if (process.env.VERCEL_ENV === "preview" && provider !== "log") {
+		const allowed = String(process.env.PREVIEW_EMAIL_ALLOWED_TO ?? "")
+			.trim()
+			.toLowerCase()
+		if (provider !== "brevo" || !z.email().safeParse(allowed).success || to !== allowed) {
+			return { ok: false, provider, error: "preview_email_recipient_not_allowed" }
+		}
+	}
+	if (provider === "resend" || provider === "brevo") {
+		const sender = provider === "brevo" ? sendViaBrevo : sendViaResend
+		const result = await sender({ ...payload, to, subject, text }).catch((error) => ({
 			ok: false as const,
-			provider: "resend" as const,
-			error: error instanceof Error ? error.message : String(error),
+			provider,
+			error:
+				provider === "brevo"
+					? "brevo_transport_failed"
+					: error instanceof Error
+						? error.message
+						: String(error),
 		}))
 		if (!result.ok) {
 			logger.warn("email.send.failed", {
@@ -138,7 +213,18 @@ export function isResendEmailConfigured(): boolean {
 	if (resolveProvider() !== "resend") return false
 	const apiKey = String(process.env.RESEND_API_KEY ?? "").trim()
 	const from = resolveFromAddress()
-	return Boolean(apiKey && from && !isUnusableFromAddress(from))
+	const replyTo = resolveReplyToAddress()
+	return Boolean(
+		apiKey &&
+		from &&
+		!isUnusableFromAddress(from) &&
+		(!replyTo || z.email().safeParse(replyTo).success)
+	)
+}
+
+/** Configuration presence only; never claims sender verification or actual delivery. */
+export function isTransactionalEmailConfigured(): boolean {
+	return resolveProvider() === "brevo" ? brevoConfiguration().success : isResendEmailConfigured()
 }
 
 /** Prefer PUBLIC_APP_URL, else request origin. */

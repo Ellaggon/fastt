@@ -1,7 +1,7 @@
 import {
 	resolvePublicAppOrigin,
 	sendTransactionalEmail,
-	isResendEmailConfigured,
+	isTransactionalEmailConfigured,
 	type TransactionalEmailResult,
 } from "@/lib/email/sendTransactionalEmail"
 import { logger } from "@/lib/observability/logger"
@@ -18,9 +18,9 @@ export function providerSupportAlertReadiness() {
 	const recipient = String(process.env.PROVIDER_SUPPORT_ALERT_TO ?? "").trim()
 	const validRecipient = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)
 	return {
-		configured: validRecipient && isResendEmailConfigured(),
+		configured: validRecipient && isTransactionalEmailConfigured(),
 		recipientConfigured: validRecipient,
-		deliveryConfigured: isResendEmailConfigured(),
+		deliveryConfigured: isTransactionalEmailConfigured(),
 	}
 }
 
@@ -80,7 +80,7 @@ export async function notifyProviderSupportTeam(params: {
 		tags: { kind: `provider_support_${params.event}` },
 	}).catch((error) => ({
 		ok: false as const,
-		provider: "resend" as const,
+		provider: process.env.EMAIL_PROVIDER === "brevo" ? ("brevo" as const) : ("resend" as const),
 		error: error instanceof Error ? error.message : String(error),
 	}))
 	if (!result.ok) {
