@@ -3,7 +3,7 @@
 Status: active
 Document type: canonical
 Owner: Titular del proyecto (operacion unipersonal)
-Last verified: 2026-11-07
+Last verified: 2026-12-06
 Scope: dependencias actuales, requisitos de beta y servicios futuros; no autoriza contratacion
 Source of truth: codigo enlazado, evidencia fechada de paneles y decisiones del titular
 Related code/tests: scripts/service-inventory.mjs, scripts/service-inventory.test.mjs, astro.config.mjs, vercel.json, services/document-analysis/analyze.mjs
@@ -23,6 +23,16 @@ Los planes de panel indicados son observaciones fechadas de noviembre de 2026, n
 precios garantizados. Los datos heredados del inventario local del 4 de noviembre siguen
 siendo parciales; reverificar antes de una decision economica.
 
+Actualizacion puntual del 6 de diciembre: Brevo muestra plan Free con 300 envios
+diarios disponibles y el remitente de Fastt verificado. La clave restringida ya se
+genero y las variables quedaron solo en Preview. Un envio controlado figura entregado
+en Brevo, pero no se localizo en Proton; recepcion visible y ejecucion alojada pendientes.
+Una segunda prueba si se recibio en Tuta, confirmada por el titular y en Brave, pero
+Tuta muestra fallo de verificacion del remitente o contenido. La entrega puntual no
+certifica autenticacion del remitente ni justifica desactivar las protecciones del buzon.
+El titular exige cero gasto adicional, sin prepagos
+ni planes pagos; no interpretar una cuota gratuita como capacidad ilimitada.
+
 | Servicio | Funcion / consumidor | Entorno y estado conocido | Decision actual |
 | --- | --- | --- | --- |
 | GitHub | Repositorio, PR, Actions y artefactos | Uso de repositorio/CI confirmado; plan, minutos facturables y retencion pendientes de conciliar | Mantener; no sumar suscripcion supuesta |
@@ -34,6 +44,7 @@ siendo parciales; reverificar antes de una decision economica.
 | Cloudflare R2: documentos | Originales privados y cuarentena | Buckets de desarrollo/staging registrados en auditoria; CORS staging observado anteriormente no certifica pipeline hospedado | No habilitar originales sensibles sin inspeccion certificada |
 | Upstash Redis / Redis | Cache compartida, contadores y rollout | Driver REST y Redis implementados; instancia fastt Free observada, enlace efectivo de cada consumidor pendiente | Mantener candidato existente; Redis y Upstash no implican dos contratos |
 | Resend | Correo transaccional de la app | Adaptador implementado; panel Free observado. Dominio remitente y entrega operativa sin certificar | Resolver correo antes de invitar usuarios |
+| Brevo | Alternativa de correo transaccional | Cuenta Free, remitente y clave restringida comprobados; secretos solo en Preview. API y evento de entrega pasaron, recepcion visible en Proton y deployment pendientes | Evaluar dentro de cuota gratuita; no activar Resend como fallback ni asumir recepcion por aceptacion API |
 | Dominio / DNS | Identidad publica, remitente y autenticacion de correo | El titular indica que no compro dominio. Subdominios del hosting sirven para evaluacion | Dominio controlado necesario para la ruta de correo elegida; no comprar aun |
 | Gateway documental propio | Antivirus, PDF y OCR | Contenedor existente; no hay despliegue hospedado certificado | Pruebas locales solo con sinteticos |
 | Dispatcher documental propio | Reclamar jobs y llamar al worker | Proceso y pruebas existentes; alojamiento permanente no certificado | No confundir con cron diario ni con un SaaS contratado |
@@ -132,6 +143,18 @@ Conservar **Supabase + R2 + Upstash + GitHub** y completar **Resend/SMTP**.
 No hace falta mantener dos hostings productivos para la beta; Vercel permanece intacto
 mientras se evalua. Cambiar hosting exige probar sesiones, APIs, jobs, archivos y latencia,
 no solo compilacion. No copiar secretos adicionales por este documento.
+
+Para correo, la evaluacion gratuita de Brevo puede mantener el buzon Proton como
+direccion de respuesta. Resend requiere dominio propio verificado; Proton SMTP exige
+plan pago y dominio propio. Brevo documenta una sustitucion temporal del remitente
+cuando se usa un dominio gratuito: comprobar el remitente efectivo, rebotes y entrega
+antes de habilitar invitaciones. El adaptador HTTP vive en
+`src/lib/email/sendTransactionalEmail.ts`, con pruebas en
+`tests/unit/transactional-email-brevo.test.ts`; configuracion presente no es entrega.
+Referencias: [limites Free de Brevo](https://help.brevo.com/hc/en-us/articles/208580669),
+[remitentes de Brevo](https://help.brevo.com/hc/en-us/articles/14925263522578),
+[dominios de Resend](https://resend.com/docs/dashboard/domains/introduction) y
+[SMTP de Proton](https://proton.me/support/smtp-submission).
 
 Las dos brechas de provision mas claras son **correo con dominio controlado** y
 **ejecucion documental hospedada**. Ninguna tiene solucion integral de costo cero
