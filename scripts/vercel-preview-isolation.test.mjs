@@ -29,6 +29,25 @@ test("does not change production or local configuration", () => {
 test("accepts the pinned isolated resource configuration", () => {
 	assert.doesNotThrow(() => assertVercelPreviewIsolation(valid()))
 })
+
+test("permits scoped Brevo testing only with valid sender and one explicit recipient", () => {
+	const env = {
+		...valid(),
+		EMAIL_PROVIDER: "brevo",
+		BREVO_API_KEY: "synthetic",
+		BREVO_SENDER_EMAIL: "sender@example.com",
+		PREVIEW_EMAIL_ALLOWED_TO: "test@example.com",
+	}
+	assert.doesNotThrow(() => assertVercelPreviewIsolation(env))
+	for (const key of ["BREVO_API_KEY", "BREVO_SENDER_EMAIL", "PREVIEW_EMAIL_ALLOWED_TO"])
+		assert.throws(() => assertVercelPreviewIsolation({ ...env, [key]: "" }))
+	assert.throws(() =>
+		assertVercelPreviewIsolation({
+			...env,
+			PREVIEW_EMAIL_ALLOWED_TO: "one@example.com,two@example.com",
+		})
+	)
+})
 test("rejects every inherited alternate database, even when runtime is safe", () => {
 	for (const key of ["DATABASE_URL", "SUPABASE_DB_POOLER_URL", "DIRECT_URL", "SUPABASE_DB_URL"])
 		assert.throws(

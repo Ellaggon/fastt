@@ -75,9 +75,7 @@ export const POST: APIRoute = async ({ request }) => {
 				text: "Recibimos una solicitud de recuperación del autenticador de tu cuenta Fastt. No hemos eliminado tu autenticador ni aprobado acceso o contratos. Soporte debe verificar tu identidad antes de cualquier cambio. Si no solicitaste esta recuperación, informa a Soporte desde Fastt. Nunca compartas códigos de autenticación ni contraseñas.",
 			}).catch(() => null)
 			result =
-				mail?.ok && mail.provider === "resend"
-					? "received_email_sent"
-					: "received_email_unconfirmed"
+				mail?.ok && mail.provider !== "log" ? "received_email_sent" : "received_email_unconfirmed"
 		}
 	} catch (error) {
 		result = error instanceof ProviderSupportError ? error.code : "unavailable"

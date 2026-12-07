@@ -1,4 +1,5 @@
 import { postgresResource } from "./beta-environment-audit.mjs"
+import { z } from "zod"
 
 // Public resource identities, not credentials. Update only after verifying a new target.
 export const PREVIEW_PROJECT = "ftgpfxmwpaqrlltdzsei"
@@ -60,7 +61,11 @@ export function assertVercelPreviewIsolation(env) {
 		"DOCUMENT_ANALYSIS_GATEWAY_TOKEN",
 	])
 		if (value(key)) violations.push(key)
-	if (value("EMAIL_PROVIDER") !== "log") violations.push("EMAIL_PROVIDER")
+	if (value("EMAIL_PROVIDER") === "brevo") {
+		if (!value("BREVO_API_KEY")) violations.push("BREVO_API_KEY")
+		for (const key of ["BREVO_SENDER_EMAIL", "PREVIEW_EMAIL_ALLOWED_TO"])
+			if (!z.email().safeParse(value(key)).success) violations.push(key)
+	} else if (value("EMAIL_PROVIDER") !== "log") violations.push("EMAIL_PROVIDER")
 	if (value("FASTT_DOCUMENT_PIPELINE_ENABLED") !== "false")
 		violations.push("FASTT_DOCUMENT_PIPELINE_ENABLED")
 	if (value("LOCAL_QA_AUTH_ENABLED") === "true") violations.push("LOCAL_QA_AUTH_ENABLED")

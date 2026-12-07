@@ -24,6 +24,7 @@ const services = [
 	],
 	["document-dispatcher", "document-scheduling", ["DOCUMENT_PROCESSING_WORKER_TOKEN"]],
 	["resend", "email", ["RESEND_API_KEY"]],
+	["brevo", "email", ["BREVO_API_KEY", "BREVO_SENDER_EMAIL"]],
 	["channex-sandbox", "channel-manager", ["CHANNEX_STAGING_API_KEY"]],
 	["stripe", "payout-verification", ["STRIPE_SECRET_KEY"]],
 	["identity-vendor", "identity", ["IDENTITY_VENDOR_API_KEY"]],
