@@ -25,7 +25,9 @@ siendo parciales; reverificar antes de una decision economica.
 
 Actualizacion puntual del 6 de diciembre: Brevo muestra plan Free con 300 envios
 diarios disponibles y el remitente de Fastt verificado. La clave restringida ya se
-genero y las variables quedaron solo en Preview. Un envio controlado figura entregado
+genero y las variables quedaron solo en Preview. La nueva copia compilo en Vercel,
+pero la regla de aislamiento aun bloquea su hostname; falta autorizar ese acceso y
+comprobar el runtime. Un envio controlado figura entregado
 en Brevo, pero no se localizo en Proton; recepcion visible y ejecucion alojada pendientes.
 Una segunda prueba si se recibio en Tuta, confirmada por el titular y en Brave, pero
 Tuta muestra fallo de verificacion del remitente o contenido. La entrega puntual no
@@ -44,7 +46,7 @@ ni planes pagos; no interpretar una cuota gratuita como capacidad ilimitada.
 | Cloudflare R2: documentos | Originales privados y cuarentena | Buckets de desarrollo/staging registrados en auditoria; CORS staging observado anteriormente no certifica pipeline hospedado | No habilitar originales sensibles sin inspeccion certificada |
 | Upstash Redis / Redis | Cache compartida, contadores y rollout | Driver REST y Redis implementados; instancia fastt Free observada, enlace efectivo de cada consumidor pendiente | Mantener candidato existente; Redis y Upstash no implican dos contratos |
 | Resend | Correo transaccional de la app | Adaptador implementado; panel Free observado. Dominio remitente y entrega operativa sin certificar | Resolver correo antes de invitar usuarios |
-| Brevo | Alternativa de correo transaccional | Cuenta Free, remitente y clave restringida comprobados; secretos solo en Preview. API y evento de entrega pasaron, recepcion visible en Proton y deployment pendientes | Evaluar dentro de cuota gratuita; no activar Resend como fallback ni asumir recepcion por aceptacion API |
+| Brevo | Alternativa de correo transaccional | Cuenta Free, remitente y clave restringida comprobados; secretos solo en Preview. Build listo, acceso bloqueado por firewall; entrega visible a Tuta con advertencia de autenticacion | Evaluar dentro de cuota gratuita; no activar Resend como fallback ni asumir recepcion por aceptacion API |
 | Dominio / DNS | Identidad publica, remitente y autenticacion de correo | El titular indica que no compro dominio. Subdominios del hosting sirven para evaluacion | Dominio controlado necesario para la ruta de correo elegida; no comprar aun |
 | Gateway documental propio | Antivirus, PDF y OCR | Contenedor existente; no hay despliegue hospedado certificado | Pruebas locales solo con sinteticos |
 | Dispatcher documental propio | Reclamar jobs y llamar al worker | Proceso y pruebas existentes; alojamiento permanente no certificado | No confundir con cron diario ni con un SaaS contratado |
