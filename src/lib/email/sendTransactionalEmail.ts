@@ -158,6 +158,14 @@ export async function sendTransactionalEmail(
 	}
 
 	const provider = resolveProvider()
+	const deliveryMode = String(process.env.EMAIL_DELIVERY_MODE ?? "").trim()
+	if (provider !== "log" && deliveryMode) {
+		const allowed = String(process.env.EMAIL_ALLOWED_TO ?? "")
+			.trim()
+			.toLowerCase()
+		if (deliveryMode !== "restricted" || !z.email().safeParse(allowed).success || to !== allowed)
+			return { ok: false, provider, error: "email_recipient_not_allowed" }
+	}
 	if (process.env.VERCEL_ENV === "preview" && provider !== "log") {
 		const allowed = String(process.env.PREVIEW_EMAIL_ALLOWED_TO ?? "")
 			.trim()
