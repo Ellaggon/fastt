@@ -149,18 +149,25 @@ si su descarga coincide. Descarga y autentica las copias con claves locales. Los
 de origen, credenciales y claves no se suben; el manifiesto contiene solo metadatos de
 recuperación. `recovery-backups/` se excluye de nuevas copias para impedir recursión.
 
-Automatización activa en Codex: **Respaldo diario cifrado de Fastt**, comprobaciones a
-09:00 y 10:00 de Santiago para cubrir cambios estacionales. Ejecutar `--check` y después
-`node scripts/beta-daily-backup.mjs --run-if-due` solo durante **09:00-09:59 de Bolivia**.
-Usar ejecución con red y Docker autorizados: el entorno restringido devolvió `ENOTFOUND`
-el 2026-12-06 mientras la misma conexión autorizada respondió. No cambiar credenciales
-ni eludir rechazos. El diagnóstico conserva categorías sanitizadas, nunca URLs.
+Programador local sin IA: instalar con `node scripts/beta-backup-scheduler.mjs --install`
+en macOS. El LaunchAgent `com.fastt.daily-backup` revisa cada cinco minutos; el código
+solo ejecuta el respaldo durante **09:00-09:59 de Bolivia**, sin conversiones de Chile.
+La tarea anterior de Codex queda pausada; no reactivarla en paralelo. El agente usa rutas
+absolutas, permisos del usuario y ningún secreto en su plist. Si cambia la ruta de Node
+o del proyecto, reinstalar. Consultar `launchctl print gui/$(id -u)/com.fastt.daily-backup`;
+los registros están en `artifacts/beta-environments/daily/scheduler{,-error}.log`.
+Para detenerlo: `launchctl bootout gui/$(id -u)/com.fastt.daily-backup`.
+No cambiar credenciales ni eludir rechazos. El diagnóstico conserva categorías
+sanitizadas, nunca URLs. Pruebas: `scripts/beta-backup-scheduler.test.mjs`.
 Cada intento guarda su resultado; solo una corrida nueva y copia externa verificadas
 crean el marcador diario que impide duplicados. La recuperación manual autorizada usa
 `--run-now`, queda identificada como `manual-recovery` y no prueba ejecución automática.
 Fuera de ventana el modo automático omite sin conectar. No garantiza continuidad sin
-equipo, Codex, Docker, red y permisos disponibles; contrastar ejecuciones reales y próxima
-hora calculada. Nunca contar omisiones, fallos o pruebas manuales como éxito automático.
+equipo encendido, sesión de usuario, Docker y red disponibles. Si el equipo no está
+disponible durante esa hora, no se fuerza una copia tardía. Codex puede estar cerrado.
+Nunca contar omisiones, fallos o pruebas manuales como éxito automático. La primera
+ejecución nativa omitió correctamente la copia ya existente; aún falta observar una
+copia nueva completada por el programador, no solo su instalación.
 
 No hay borrado ni rotación automática de copias: acordar retención antes de alcanzarse
 el presupuesto preventivo. Las claves existentes se importaron a Bitwarden; las futuras

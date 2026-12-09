@@ -120,6 +120,32 @@ completa. No se borra evidencia como compensación.
 
 ## Certificación y operación
 
+### Disparadores de precios separados
+
+`services/beta-scheduler/worker.mjs` fija el destino y rechaza mezclas de entorno.
+`wrangler.beta.toml` configura la beta principal; `wrangler.toml` deja Preview sin cron.
+El Worker solo recibe `PRICING_BULK_WORKER_TOKEN`, exclusivo del endpoint de precios;
+nunca conexiones de base, Auth, R2 ni bypass de Preview. Revisar secretos antes de activar.
+
+Cron cada dos minutos: errores y resultados degradados fallan con contadores sanitizados.
+Usar `redirect:manual` y rechazar respuestas no exitosas sin seguir redirecciones.
+La cola conserva leases/reintentos; logs no certifican entrega de alertas.
+Pruebas: `services/beta-scheduler/worker.test.mjs` y
+`tests/unit/pricing-worker-authorization.test.ts`.
+Reverificar cuota Free antes de activar. No ejecuta ClamAV/OCR ni habilita documentos.
+Beta principal con correo restringido; documentos apagados. Recuperacion y cola verificadas:
+`artifacts/beta-environments/pricing-resilience-lease-fixed-result.json`.
+Monitor Cloudflare: errores del scheduler, evaluacion cada minuto sobre cinco minutos;
+aviso y recuperacion recibidos en Proton. Recordatorios configurados cada hora, no ensayados.
+Evidencia: `artifacts/beta-environments/pricing-alert-result.json`.
+No cubre ausencia de heartbeat. Ensayos sinteticos por variables `FAILURE_DRILL_FROM/UNTIL`
+(epoch ms) duran como maximo tres minutos; retirar ambas al terminar. No cierra documentos.
+
+Reversion preparada, no ejecutada: redesplegar `ENABLED=false` y usar
+`vercel rollback <deployment anterior> --yes`, verificando el destino de la evidencia.
+No revierte esquema, variables ni jobs completados; no borrar datos. Revisar tambien
+el cron diario independiente. Activar solo con candidata y configuracion verificadas.
+
 Ejecutar pruebas unitarias de carga/worker, tests del dispatcher y tests existentes
 de inspección contra PostgreSQL aislado. En staging desplegado verificar el recorrido
 autenticado: PDF limpio y mayor de 4,5 MB, JPEG/PNG, EICAR, corrupción, MIME/hash

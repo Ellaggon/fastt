@@ -11,6 +11,17 @@ Review trigger: cambio de alcance, participantes, hosting o apertura
 
 ## Decision de alcance
 
+El 2026-12-07 el titular autorizo preparar Produccion como destino tecnico de la beta
+sin clientes, con datos ficticios y sin cobros ni documentos reales. Por decision posterior,
+la beta se concentra en Produccion; Preview queda bloqueado y sin cron de precios.
+No se copian sus conexiones de base, Auth ni archivos a Produccion.
+Esto permite preparar candidata, reversión y una automatizacion de precios separada;
+no declara apertura comercial ni sustituye las puertas de salida de este runbook.
+Antes de publicar, comprobar version, esquema y configuracion del destino. Las pruebas
+de fallos destructivas siguen en destinos desechables; en Produccion usar solo fixtures
+identificados y no modificar historicos ajenos. Correo de beta restringido a un buzon del titular
+con `EMAIL_DELIVERY_MODE=restricted` y `EMAIL_ALLOWED_TO`; documentos alojados pendientes.
+
 El titular del proyecto eligio el 2026-11-05 el piloto comercial: la primera cohorte
 debe poder recibir reservas reales cuando cumpla los controles de publicacion,
 documentos, disponibilidad y operacion. El alcance esta decidido; la apertura NO
