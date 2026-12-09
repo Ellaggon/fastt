@@ -167,6 +167,7 @@ export async function recoverExpiredPricingBulkJobLeases(params: {
 				UPDATE "PricingBulkOperationJob"
 				SET
 					"status" = ${exhausted ? "failed" : "queued"},
+					"attempts" = ${nextAttempts},
 					"pendingItems" = ${counts.pending},
 					"runningItems" = ${counts.running},
 					"completedItems" = ${counts.succeeded + counts.failed + counts.skipped + counts.cancelled},

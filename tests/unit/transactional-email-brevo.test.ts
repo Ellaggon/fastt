@@ -14,6 +14,7 @@ afterEach(() => {
 
 function configure() {
 	vi.stubEnv("VERCEL_ENV", "")
+	vi.stubEnv("EMAIL_DELIVERY_MODE", "")
 	vi.stubEnv("EMAIL_PROVIDER", "brevo")
 	vi.stubEnv("BREVO_API_KEY", "synthetic-key")
 	vi.stubEnv("BREVO_SENDER_EMAIL", "sender@example.com")
@@ -128,5 +129,22 @@ test("Preview permits only its explicitly configured test recipient", async () =
 	})
 	vi.stubEnv("PREVIEW_EMAIL_ALLOWED_TO", "")
 	expect((await sendTransactionalEmail(message)).ok).toBe(false)
+	expect(fetcher).not.toHaveBeenCalled()
+})
+
+test("restricted beta delivery fails closed for other recipients or invalid policy", async () => {
+	const fetcher = configure()
+	vi.stubEnv("VERCEL_ENV", "production")
+	vi.stubEnv("EMAIL_DELIVERY_MODE", "restricted")
+	vi.stubEnv("EMAIL_ALLOWED_TO", message.to)
+	expect((await sendTransactionalEmail(message)).ok).toBe(true)
+	fetcher.mockClear()
+	for (const allowed of ["", "invalid", "another@example.com", `${message.to},other@example.com`]) {
+		vi.stubEnv("EMAIL_ALLOWED_TO", allowed)
+		expect((await sendTransactionalEmail(message)).error).toBe("email_recipient_not_allowed")
+	}
+	vi.stubEnv("EMAIL_ALLOWED_TO", message.to)
+	vi.stubEnv("EMAIL_DELIVERY_MODE", "unknown")
+	expect((await sendTransactionalEmail(message)).error).toBe("email_recipient_not_allowed")
 	expect(fetcher).not.toHaveBeenCalled()
 })

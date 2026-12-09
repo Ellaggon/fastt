@@ -37,6 +37,8 @@ Review trigger: incorporación, reemplazo o retiro de una fuente documental
 
 ## Contratos técnicos transversales
 
+- Seguimiento: [pendientes priorizados del proyecto](./domains/platform/project-backlog.md).
+
 - Infraestructura: [servicios actuales, beta y futuros](./domains/platform/service-landscape.md).
 
 - Piloto comercial seleccionado; apertura pendiente de certificación:

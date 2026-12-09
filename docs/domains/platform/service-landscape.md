@@ -3,7 +3,7 @@
 Status: active
 Document type: canonical
 Owner: Titular del proyecto (operacion unipersonal)
-Last verified: 2026-12-06
+Last verified: 2026-12-07
 Scope: dependencias actuales, requisitos de beta y servicios futuros; no autoriza contratacion
 Source of truth: codigo enlazado, evidencia fechada de paneles y decisiones del titular
 Related code/tests: scripts/service-inventory.mjs, scripts/service-inventory.test.mjs, astro.config.mjs, vercel.json, services/document-analysis/analyze.mjs
@@ -23,11 +23,24 @@ Los planes de panel indicados son observaciones fechadas de noviembre de 2026, n
 precios garantizados. Los datos heredados del inventario local del 4 de noviembre siguen
 siendo parciales; reverificar antes de una decision economica.
 
-Actualizacion puntual del 6 de diciembre: Brevo muestra plan Free con 300 envios
-diarios disponibles y el remitente de Fastt verificado. La clave restringida ya se
-genero y las variables quedaron solo en Preview. La nueva copia compilo en Vercel,
-pero la regla de aislamiento aun bloquea su hostname; falta autorizar ese acceso y
-comprobar el runtime. Un envio controlado figura entregado
+Actualizacion puntual del 7 de diciembre: Brevo mostro el 6 de diciembre plan Free
+con 300 envios diarios disponibles y el remitente verificado; no es una medicion
+del saldo actual. La clave restringida y las variables permanecen solo en Preview.
+El diagnostico protegido y temporal desplegado en Vercel envio un correo mediante
+el mailer real: respuesta 200 y recepcion visible confirmada en Tuta. La peticion
+completa, incluida la CLI, tardo 3156 ms; no es latencia aislada del proveedor.
+Sin clave, el diagnostico devuelve 401; en Produccion no esta habilitado.
+Tuta mantiene la advertencia de verificacion del remitente o contenido: autenticacion
+no certificada. La excepcion WAF apunta solo al Preview revisado; Produccion no cambio.
+Tras la prueba se retiraron las variables temporales de futuros builds y una regla
+WAF bloquea la ruta exacta del diagnostico solo en Preview (403 comprobado).
+Brevo muestra el buzon Proton como Verified, firma DKIM Default y advertencia de
+dominio gratuito; no hay dominio propio configurado. Verificacion de buzon no equivale
+a autenticacion del dominio ni permite administrar los registros DNS de Proton.
+El titular aplazo su resolucion para continuar pruebas internas: seguimiento en
+[MAIL-01 del backlog](./project-backlog.md). No equivale a aprobar
+la autenticacion del remitente para correo externo.
+Un envio anterior controlado figura entregado
 en Brevo, pero no se localizo en Proton; recepcion visible y ejecucion alojada pendientes.
 Una segunda prueba si se recibio en Tuta, confirmada por el titular y en Brave, pero
 Tuta muestra fallo de verificacion del remitente o contenido. La entrega puntual no
@@ -46,10 +59,11 @@ ni planes pagos; no interpretar una cuota gratuita como capacidad ilimitada.
 | Cloudflare R2: documentos | Originales privados y cuarentena | Buckets de desarrollo/staging registrados en auditoria; CORS staging observado anteriormente no certifica pipeline hospedado | No habilitar originales sensibles sin inspeccion certificada |
 | Upstash Redis / Redis | Cache compartida, contadores y rollout | Driver REST y Redis implementados; instancia fastt Free observada, enlace efectivo de cada consumidor pendiente | Mantener candidato existente; Redis y Upstash no implican dos contratos |
 | Resend | Correo transaccional de la app | Adaptador implementado; panel Free observado. Dominio remitente y entrega operativa sin certificar | Resolver correo antes de invitar usuarios |
-| Brevo | Alternativa de correo transaccional | Cuenta Free, remitente y clave restringida comprobados; secretos solo en Preview. Build listo, acceso bloqueado por firewall; entrega visible a Tuta con advertencia de autenticacion | Evaluar dentro de cuota gratuita; no activar Resend como fallback ni asumir recepcion por aceptacion API |
+| Brevo | Correo transaccional | Free y 297 envios disponibles observados en Brave el 7 dic antes del envio. Beta principal envia solo al buzon de prueba; recepcion en Tuta comprobada con advertencia de autenticacion | Autenticacion aplazada; Preview futuro usa log. No activar Resend como fallback ni confundir aceptacion API con recepcion |
 | Dominio / DNS | Identidad publica, remitente y autenticacion de correo | El titular indica que no compro dominio. Subdominios del hosting sirven para evaluacion | Dominio controlado necesario para la ruta de correo elegida; no comprar aun |
 | Gateway documental propio | Antivirus, PDF y OCR | Contenedor existente; no hay despliegue hospedado certificado | Pruebas locales solo con sinteticos |
 | Dispatcher documental propio | Reclamar jobs y llamar al worker | Proceso y pruebas existentes; alojamiento permanente no certificado | No confundir con cron diario ni con un SaaS contratado |
+| Schedulers de precios | Cloudflare Cron hacia Vercel | Workers Free; Preview apagado, beta principal activa. Cola, recuperacion, alerta automatica y aviso de resolucion comprobados en Proton | Monitor de errores, no ausencia de heartbeat; no ejecuta ClamAV/OCR |
 | Google Cloud Run | Candidato a ejecutar gateway | Proyecto de evaluacion visible; registro detenido por prepago requerido | Pausado por decision del titular; no desplegar |
 | Oracle Cloud | Candidato anterior para gateway | Registro bloqueado por tarjeta segun titular; capacidad gratuita no certificada | Pausado; no adaptar ARM sin capacidad |
 | Render | Plantilla para gateway/dispatcher | Blueprint en codigo; titular indica no tener cuenta ni servicios propios, sin contratacion verificada | No crear recursos pagos; no contar blueprint como factura |
