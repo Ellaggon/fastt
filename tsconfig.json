@@ -12,5 +12,6 @@
     },
     "jsxImportSource": "react",
     "ignoreDeprecations": "5.0"
-  }
+  },
+  "exclude": ["${configDir}/dist", "${configDir}/artifacts"]
 }
