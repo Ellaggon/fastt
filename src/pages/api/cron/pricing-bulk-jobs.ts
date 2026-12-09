@@ -18,7 +18,14 @@ function json(body: unknown, status = 200) {
 
 /** Internal scheduler entrypoint. Bulk pricing never runs through an end-user request. */
 export const GET: APIRoute = async ({ request }) => {
-	const authorization = verifyCronAuthorization(request.headers.get("authorization"))
+	const workerToken = process.env.PRICING_BULK_WORKER_TOKEN?.trim()
+	if (workerToken && workerToken.length < 32)
+		return json({ ok: false, error: "pricing_worker_token_invalid" }, 503)
+	// A dedicated worker credential must not authorize unrelated cron endpoints.
+	const authorization = verifyCronAuthorization(
+		request.headers.get("authorization"),
+		workerToken || process.env.CRON_SECRET
+	)
 	if (authorization === "misconfigured") {
 		return json({ ok: false, error: "cron_secret_not_configured" }, 503)
 	}

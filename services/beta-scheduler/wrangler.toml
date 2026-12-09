@@ -1,0 +1,16 @@
+name = "fastt-preview-scheduler"
+account_id = "4173641a5433e766370e7c706bdcac16"
+main = "worker.mjs"
+compatibility_date = "2026-12-06"
+workers_dev = false
+preview_urls = false
+
+[vars]
+ENABLED = "false"
+APP_ORIGIN = "https://fastt-1vmalg5ml-ellaggons-projects.vercel.app"
+
+[triggers]
+crons = []
+
+[observability]
+enabled = true
