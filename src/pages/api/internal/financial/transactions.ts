@@ -8,7 +8,13 @@ import type {
 } from "@/modules/financial/public"
 import { invalidateFinancialProviderSummary } from "@/lib/cache/invalidation"
 
-import { bookingBelongsToProvider, json, readJson, requireFinancialProvider } from "./_stage2"
+import {
+	bookingBelongsToProvider,
+	json,
+	readJson,
+	requireFinancialProvider,
+	requireFinancialManager,
+} from "./_stage2"
 
 const allowedTypes = new Set(["intent", "authorization", "capture", "void", "refund"])
 const allowedStatuses = new Set([
@@ -41,7 +47,7 @@ export const GET: APIRoute = async ({ request }) => {
 }
 
 export const POST: APIRoute = async ({ request }) => {
-	const auth = await requireFinancialProvider(request)
+	const auth = await requireFinancialManager(request)
 	if (!auth.ok) return auth.response
 	const body = await readJson(request)
 	const bookingId = String(body.bookingId ?? "").trim()
@@ -62,7 +68,8 @@ export const POST: APIRoute = async ({ request }) => {
 		!pspProvider ||
 		!allowedSources.has(source) ||
 		!Number.isFinite(amount) ||
-		!currency ||
+		amount <= 0 ||
+		!/^[A-Z]{3}$/.test(currency) ||
 		Number.isNaN(occurredAt.getTime())
 	) {
 		return json({ error: "validation_error" }, 400)
@@ -85,6 +92,14 @@ export const POST: APIRoute = async ({ request }) => {
 		occurredAt,
 		source,
 	})
+	if (
+		!result.created &&
+		(result.transaction.bookingId !== (bookingId || null) ||
+			result.transaction.amount !== amount ||
+			result.transaction.currency !== currency ||
+			result.transaction.status !== status)
+	)
+		return json({ error: "payment_reference_conflict" }, 409)
 	if (result.created) {
 		void invalidateFinancialProviderSummary({
 			providerId: auth.providerId,

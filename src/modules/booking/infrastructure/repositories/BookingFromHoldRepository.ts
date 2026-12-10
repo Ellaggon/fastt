@@ -1,5 +1,6 @@
 import { commercialAgreementStatus } from "@/modules/financial/commercial-agreements"
 import { revalidateTourAgreement } from "@/modules/financial/commercial-agreement-rollout"
+import { bookingNotificationRows } from "../booking-notification-outbox"
 import {
 	first,
 	and,
@@ -9,6 +10,7 @@ import {
 	BookingTaxFee,
 	BookingVoucher,
 	db,
+	DomainEventOutbox,
 	eq,
 	Hold,
 	InventoryLock,
@@ -601,6 +603,9 @@ export class BookingFromHoldRepository implements BookingFromHoldRepositoryPort 
 				.where(eq(Tour.productId, variant.productId))
 				.then(first)
 			if (isTourProduct) {
+				const notifications = bookingNotificationRows(bookingId, "confirmed")
+				if (notifications.length)
+					await tx.insert(DomainEventOutbox).values(notifications).onConflictDoNothing()
 				const voucherCode = `FT-${bookingId.replace(/-/g, "").slice(0, 10).toUpperCase()}`
 				await tx.insert(BookingVoucher).values({
 					id: crypto.randomUUID(),

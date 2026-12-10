@@ -13,6 +13,7 @@ import {
 	RatePlan,
 	Variant,
 	and,
+	isNull,
 } from "@/shared/infrastructure/db/compat"
 
 const schema = z.object({
@@ -36,6 +37,8 @@ export const POST: APIRoute = async ({ request }) => {
 				id: Booking.id,
 				status: Booking.status,
 				checkedInAt: Booking.checkedInAt,
+				operationalStatus: Booking.operationalStatus,
+				noShowAt: Booking.noShowAt,
 				notes: Booking.notes,
 				productType: Product.productType,
 			})
@@ -55,14 +58,29 @@ export const POST: APIRoute = async ({ request }) => {
 					status: 409,
 				})
 			}
-			await db
+			if (booking.operationalStatus === "no_show" && booking.noShowAt) {
+				return new Response(
+					JSON.stringify({ ok: true, operationalStatus: "no_show", idempotent: true })
+				)
+			}
+			const updated = await db
 				.update(Booking)
 				.set({
 					operationalStatus: "no_show",
 					noShowAt: new Date(),
 					noShowBy: user.id,
 				} as any)
-				.where(eq(Booking.id, booking.id))
+				.where(
+					and(
+						eq(Booking.id, booking.id),
+						eq(Booking.status, "confirmed"),
+						isNull(Booking.checkedInAt),
+						isNull(Booking.noShowAt)
+					)
+				)
+				.returning({ id: Booking.id })
+			if (!updated.length)
+				return new Response(JSON.stringify({ error: "booking_operation_changed" }), { status: 409 })
 			return new Response(JSON.stringify({ ok: true, operationalStatus: "no_show" }))
 		}
 

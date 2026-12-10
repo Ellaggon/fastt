@@ -3,7 +3,7 @@
 Status: active  
 Document type: canonical  
 Owner: Tours / Pricing & Policies  
-Last verified: 2026-10-07
+Last verified: 2026-12-09
 Scope: condiciones de tarifa, preview, asignación y publicación de tours  
 Source of truth: `src/lib/policies/policy-business-contract.ts` y `src/lib/policies/policy-business-compatibility.ts`  
 Related code/tests: `src/pages/api/policies/`, `src/components/policy/`, `tests/policies/`, `tests/integration/tour-policy-existing-payment-assignment.test.ts`  
@@ -61,5 +61,29 @@ Las reglas antiguas no se traducen automáticamente. Un corte por días requiere
 Antes de publicar, `auditTourProductPolicyCompatibility` revisa las políticas efectivas de cada tarifa. Una incompatibilidad devuelve `tour_policy_compatibility_review_required` y dirige al proveedor a reemplazarla. El procedimiento está en el [runbook de reparación](../../runbooks/tour-policy-remediation.md).
 
 ## Límites vigentes
+
+### Cancelacion de una reserva propia
+
+El viajero consulta condiciones desde `/trips/{bookingId}` y confirma con una
+cotizacion vigente calculada desde los snapshots de su reserva. La API exige
+sesion propietaria y origen permitido; no acepta motivo, fecha, proveedor ni
+referencias financieras elegidos por el cliente. El proveedor conserva su ruta
+autorizada. Ambas entradas usan `executeBookingCancellation`; no hay otro motor.
+Asistencia o no-show registrados requieren intervencion del proveedor.
+
+Cancelar anula el voucher y libera cupos una vez. La auditoria inicial y el ledger
+se conservan al reintentar; un motivo distinto se rechaza. El ledger no acredita
+devolucion ejecutada: Fastt no mueve dinero en este flujo de tours.
+
+Con `FASTT_BOOKING_NOTIFICATIONS_ENABLED=true`, confirmacion y cancelacion guardan
+avisos de viajero y propietario del negocio en `DomainEventOutbox`, dentro de su
+transaccion. El publicador de cumplimiento solo consume `ComplianceCase`, nunca
+esos avisos. El envio inmediato es limitado; el endpoint cron autenticado
+`/api/cron/booking-notifications` permite drenar pendientes. Reintenta con espera
+creciente hasta cinco intentos y recupera bloqueos de mas de cinco minutos.
+`failed` requiere revision; transporte aceptado y registro local no son entrega
+en bandeja. Es entrega al menos una vez, no exactamente una vez ante caida tras
+aceptacion remota. La activacion alojada y el horario requieren validacion separada.
+No habilitar correo real hasta resolver el remitente y destinatarios permitidos.
 
 El editor no tiene participantes ni una cotización de disponibilidad; por ello no muestra un total autorizado. La paridad económica final se obtiene en el hold y checkout, que consumen el snapshot comercial congelado. La evidencia y los escenarios todavía pendientes están en las certificaciones, no en este contrato.

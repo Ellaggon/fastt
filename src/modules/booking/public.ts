@@ -1,5 +1,6 @@
 // Public API for the booking module.
 // External consumers MUST import from "@/modules/booking/public".
+export { bookingNotificationRows } from "./infrastructure/booking-notification-outbox"
 
 export * from "./application/use-cases/snapshot-policies-for-booking"
 export * from "./application/use-cases/get-policies-for-booking"

@@ -22,11 +22,11 @@ import {
 import { invalidateFinancialProviderSummary } from "@/lib/cache/invalidation"
 import { buildFinancialReconciliationMatch } from "@/modules/financial/public"
 
-import { bookingBelongsToProvider, json, readJson, requireFinancialProvider } from "../_stage2"
+import { bookingBelongsToProvider, json, readJson, requireFinancialManager } from "../_stage2"
 
 export const POST: APIRoute = async ({ request }) => {
 	try {
-		const auth = await requireFinancialProvider(request)
+		const auth = await requireFinancialManager(request)
 		if (!auth.ok) return auth.response
 		const body = await readJson(request)
 		const bookingId = String(body.bookingId ?? "").trim()

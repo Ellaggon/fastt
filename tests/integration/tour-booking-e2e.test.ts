@@ -1,21 +1,30 @@
 import { afterEach, expect, it, vi } from "vitest"
+import { writeFileSync } from "node:fs"
 import { describePostgres as describe } from "../setup/postgres-suite"
 
 import {
 	and,
 	Booking,
 	BookingLineItem,
+	BookingPolicySnapshot,
 	BookingVoucher,
+	CommissionSnapshot,
+	FinancialSettlementRecord,
 	db,
 	DailyInventory,
+	DomainEventOutbox,
 	ProductGeoPlace,
 	EffectiveAvailability,
 	EffectivePricing,
 	Hold,
+	InventoryLock,
 	eq,
 	PaymentTransaction,
 	Product,
 	Provider,
+	ProviderUser,
+	RefundLedger,
+	RefundQuote,
 	ProviderCommercialLine,
 	ProviderTaxConfiguration,
 	RatePlan,
@@ -30,7 +39,25 @@ import {
 
 import { POST as holdPost } from "@/pages/api/inventory/hold"
 import { POST as bookingConfirmPost } from "@/pages/api/booking/confirm"
-import { searchOffers } from "@/container"
+import { POST as checkInPost } from "@/pages/api/booking/check-in"
+import { POST as tourOperationsPost } from "@/pages/api/booking/tour-operations"
+import { POST as cancelPost } from "@/pages/api/booking/cancel"
+import { POST as guestCancelPost } from "@/pages/api/trips/[bookingId]/cancel"
+import { publishBookingNotifications } from "@/lib/email/bookingNotifications"
+import { publishComplianceOutbox } from "@/lib/casework/compliance-casework"
+import * as emailTransport from "@/lib/email/sendTransactionalEmail"
+import { POST as recordTransaction } from "@/pages/api/internal/financial/transactions"
+import { POST as recordSettlement } from "@/pages/api/internal/financial/settlements"
+import { GET as readReconciliation } from "@/pages/api/internal/financial/reconciliation"
+import { POST as reviewReconciliation } from "@/pages/api/internal/financial/reconciliation-matches/review"
+import { resolveCommissionAgreementForBooking } from "@/lib/financial/resolveCommissionAgreementForBooking"
+import { createCommissionSnapshotForBooking } from "@/modules/financial/public"
+import { commissionSnapshotRepository } from "@/container/financial.container"
+import { guestTripQueryRepository } from "@/container/booking.container"
+import { getGuestTripConfirmation } from "@/modules/booking/application/use-cases/get-guest-trip-confirmation"
+import { searchOffers, inventoryHoldRepository } from "@/container"
+import { releaseExpiredHolds } from "@/modules/inventory/public"
+import { createPolicyCapa6, replacePolicyAssignmentCapa6 } from "@/modules/policies/public"
 import { tourDepartureToStay } from "@/lib/tours/tourSemantics"
 import { assignTourRatePlanPolicies } from "../test-support/tour-policy-fixture"
 import { buildOccupancyKey } from "@/shared/domain/occupancy"
@@ -278,7 +305,810 @@ async function seedTourCommercialReady(params: {
 }
 
 describe("integration/tour booking E2E (P0 1.1)", () => {
-	afterEach(() => vi.unstubAllEnvs())
+	afterEach(() => {
+		vi.unstubAllEnvs()
+		vi.restoreAllMocks()
+	})
+	async function reservationScenario(
+		run: (fixture: any) => Promise<void>,
+		maxPax = 2,
+		operations = false
+	) {
+		vi.stubEnv("LOCAL_QA_AUTH_ENABLED", "false")
+		vi.stubEnv("TOURS_CHECKOUT_ENABLED", "true")
+		vi.stubEnv("TOURS_CHECKIN_ENABLED", "true")
+		vi.stubEnv("TOURS_ROLLOUT_STAGE", "general")
+		vi.stubEnv("INVENTORY_MUTATION_TIMEOUT_MS", "60000")
+		vi.stubEnv("INVENTORY_RECOMPUTE_CHAIN_TIMEOUT_MS", "60000")
+		const suffix = crypto.randomUUID()
+		const userId = `step-three-${suffix}`,
+			token = `step-three-token-${suffix}`
+		const browserId = process.env.FASTT_REHEARSAL_GUEST_ID
+		const guestId = browserId || userId
+		const email = browserId
+			? String(process.env.FASTT_REHEARSAL_GUEST_EMAIL)
+			: `${userId}@fastt.test`
+		const variantId = `step-three-slot-${suffix}`,
+			ratePlanId = `step-three-rate-${suffix}`
+		const checkIn = new Date(Date.now() + 96 * 3600000).toISOString().slice(0, 10)
+		const checkOut = tourDepartureToStay(checkIn).checkOut.toISOString().slice(0, 10)
+		const occupancy = { adults: 1, children: 0, infants: 0 }
+		await db.insert(User).values({ id: guestId, email }).onConflictDoNothing()
+		await seedTourCommercialReady({
+			productId: `step-three-product-${suffix}`,
+			geoPlaceId: `step-three-geo-${suffix}`,
+			variantId,
+			ratePlanId,
+			departureTime: "10:00",
+			maxPax,
+			departureDate: checkIn,
+			meetingPoint: { address: "Synthetic reservation fixture" },
+			occupancy,
+		})
+		const hold = () =>
+			holdPost({
+				request: makeAuthedJsonRequest({
+					path: "/api/inventory/hold",
+					token,
+					body: {
+						variantId,
+						ratePlanId,
+						dateRange: { from: checkIn, to: checkOut },
+						rooms: 1,
+						occupancyDetail: occupancy,
+						sessionId: crypto.randomUUID(),
+					},
+				}),
+			} as any)
+		const confirm = (body: any) =>
+			bookingConfirmPost({
+				request: makeAuthedJsonRequest({
+					path: "/api/booking/confirm",
+					token,
+					body: {
+						holdId: body.holdId,
+						priceQuoteId: body.priceQuote.quoteId,
+						leadName: "Synthetic guest",
+					},
+				}),
+			} as any)
+		const actors: Record<string, SupabaseTestUser> = { [token]: { id: guestId, email } }
+		if (operations) {
+			vi.stubEnv("FASTT_BOOKING_NOTIFICATIONS_ENABLED", "true")
+			await db
+				.insert(Provider)
+				.values({ id: `foreign-${suffix}`, legalName: "Synthetic foreign provider" })
+			for (const [actor, providerId] of [
+				["owner", "prov_test"],
+				["staff", "prov_test"],
+				["foreign", `foreign-${suffix}`],
+			]) {
+				const id = `${actor}-${suffix}`
+				actors[actor] = { id, email: `${id}@fastt.test` }
+				await db.insert(User).values(actors[actor])
+				await db.insert(ProviderUser).values({
+					id: crypto.randomUUID(),
+					providerId,
+					userId: id,
+					role: actor === "staff" ? "staff" : "owner",
+				})
+			}
+		}
+		const action = (route: typeof checkInPost, actor: string, body: Record<string, unknown>) =>
+			route({
+				request: makeAuthedJsonRequest({
+					path: "/api/booking/synthetic-action",
+					token: actor === "guest" ? token : actor,
+					body,
+				}),
+			} as any)
+		const trip = (bookingId: string, owner = guestId) =>
+			getGuestTripConfirmation({ repo: guestTripQueryRepository }, { bookingId, userId: owner })
+		const guestCancel = (
+			bookingId: string,
+			body: Record<string, unknown>,
+			actor = "guest",
+			origin?: string
+		) => {
+			const request = makeAuthedJsonRequest({
+				path: `/api/trips/${bookingId}/cancel`,
+				token: actor === "guest" ? token : actor,
+				body,
+			})
+			if (origin) request.headers.set("origin", origin)
+			return guestCancelPost({ request, params: { bookingId } } as any)
+		}
+		await withSupabaseAuthStub(actors, () =>
+			run({ hold, confirm, variantId, ratePlanId, checkIn, userId, action, trip, guestCancel })
+		)
+	}
+
+	it("step five: tour collection and reconciliation require authority and replay once", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, action }) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				const payment = {
+					bookingId,
+					type: "capture",
+					status: "recorded",
+					amount: 80,
+					currency: "USD",
+					externalReference: crypto.randomUUID(),
+					pspProvider: "synthetic-direct-provider",
+					source: "operator_entry",
+				}
+				for (const [actor, status] of [
+					["guest", 404],
+					["foreign", 404],
+					["staff", 403],
+				])
+					expect((await action(recordTransaction, actor, payment)).status).toBe(status)
+				expect((await action(recordTransaction, "owner", payment)).status).toBe(201)
+				expect((await action(recordTransaction, "owner", payment)).status).toBe(200)
+				expect((await action(recordTransaction, "owner", { ...payment, amount: 81 })).status).toBe(
+					409
+				)
+				const settlement = {
+					bookingId,
+					settlementReference: crypto.randomUUID(),
+					amount: 80,
+					currency: "USD",
+					source: "operator_entry",
+				}
+				expect((await action(recordSettlement, "staff", settlement)).status).toBe(403)
+				expect((await action(recordSettlement, "foreign", settlement)).status).toBe(404)
+				expect((await action(recordSettlement, "owner", settlement)).status).toBe(201)
+				expect((await action(recordSettlement, "owner", settlement)).status).toBe(200)
+				expect(
+					(await action(recordSettlement, "owner", { ...settlement, amount: 81 })).status
+				).toBe(409)
+				const url = new URL(
+					`http://localhost:4321/api/internal/financial/reconciliation?bookingId=${bookingId}`
+				)
+				const response = await readReconciliation({
+					request: new Request(url, {
+						headers: { cookie: "sb-access-token=owner; sb-refresh-token=r" },
+					}),
+					url,
+				} as any)
+				expect(response.status).toBe(200)
+				expect((await readJson(response)).match).toMatchObject({
+					status: "matched",
+					contractAmount: 80,
+					paymentAmount: 80,
+					settlementAmount: 80,
+				})
+				expect((await action(reviewReconciliation, "staff", { bookingId })).status).toBe(403)
+				expect(
+					(
+						await action(reviewReconciliation, "owner", {
+							bookingId,
+							reviewNote: "Synthetic evidence, no bank verification",
+						})
+					).status
+				).toBe(200)
+				expect(
+					await db
+						.select()
+						.from(PaymentTransaction)
+						.where(eq(PaymentTransaction.bookingId, bookingId))
+				).toHaveLength(1)
+				expect(
+					await db
+						.select()
+						.from(FinancialSettlementRecord)
+						.where(eq(FinancialSettlementRecord.bookingId, bookingId))
+				).toHaveLength(1)
+				expect(
+					await db
+						.select()
+						.from(CommissionSnapshot)
+						.where(eq(CommissionSnapshot.bookingId, bookingId))
+				).toHaveLength(0)
+			},
+			2,
+			true
+		)
+	})
+
+	it("step five: tour finance rejects invalid amounts and leaves currency disagreement visible", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, action }) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				const payment = {
+					bookingId,
+					type: "capture",
+					status: "recorded",
+					amount: 80,
+					currency: "BOB",
+					externalReference: crypto.randomUUID(),
+					pspProvider: "synthetic-direct-provider",
+					source: "operator_entry",
+				}
+				for (const amount of [-1, 0])
+					expect((await action(recordTransaction, "owner", { ...payment, amount })).status).toBe(
+						400
+					)
+				expect(
+					(await action(recordTransaction, "owner", { ...payment, currency: "INVALID" })).status
+				).toBe(400)
+				expect((await action(recordTransaction, "owner", payment)).status).toBe(201)
+				expect(
+					(
+						await action(recordSettlement, "owner", {
+							bookingId,
+							settlementReference: crypto.randomUUID(),
+							amount: 80,
+							currency: "USD",
+							source: "operator_entry",
+						})
+					).status
+				).toBe(201)
+				const url = new URL(
+					`http://localhost:4321/api/internal/financial/reconciliation?bookingId=${bookingId}`
+				)
+				const response = await readReconciliation({
+					request: new Request(url, {
+						headers: { cookie: "sb-access-token=owner; sb-refresh-token=r" },
+					}),
+					url,
+				} as any)
+				expect((await readJson(response)).match.status).toBe("currency_mismatch")
+				expect(
+					await db
+						.select()
+						.from(CommissionSnapshot)
+						.where(eq(CommissionSnapshot.bookingId, bookingId))
+				).toHaveLength(0)
+			},
+			2,
+			true
+		)
+	})
+
+	it("step five: tour commission binds to frozen acceptance and rejects an absent agreement", async () => {
+		await reservationScenario(
+			async ({ hold, confirm }) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				const agreement = await resolveCommissionAgreementForBooking({
+					providerId: "prov_test",
+					bookingId,
+				})
+				expect(agreement).toMatchObject({
+					commercialLine: "tour",
+					commissionRate: 0,
+					currency: "USD",
+				})
+				expect(agreement.agreementVersion).toMatch(/^tour:.+:v\d+:[a-f0-9]{64}$/)
+				const input = {
+					bookingId,
+					providerId: "prov_test",
+					commissionRate: 0,
+					commissionAmount: 0,
+					currency: "USD",
+					basis: "booking_line_item_snapshot" as const,
+					snapshotAt: new Date(),
+				}
+				const deps = {
+					commissionSnapshots: commissionSnapshotRepository,
+					resolveAgreement: resolveCommissionAgreementForBooking,
+				}
+				expect((await createCommissionSnapshotForBooking(deps, input)).created).toBe(true)
+				expect((await createCommissionSnapshotForBooking(deps, input)).created).toBe(false)
+				await expect(
+					createCommissionSnapshotForBooking(deps, { ...input, commissionAmount: 100 })
+				).rejects.toThrow("COMMISSION_AMOUNT_INVALID")
+				await expect(
+					createCommissionSnapshotForBooking(deps, {
+						...input,
+						commissionRate: 0.1,
+						commissionAmount: 8,
+					})
+				).rejects.toThrow("COMMISSION_AGREEMENT_MISMATCH")
+				const [line] = await db
+					.select()
+					.from(BookingLineItem)
+					.where(eq(BookingLineItem.bookingId, bookingId))
+				await db
+					.update(BookingLineItem)
+					.set({
+						pricingBreakdownJson: {
+							...(line.pricingBreakdownJson as any),
+							commercialAgreement: null,
+						},
+					})
+					.where(eq(BookingLineItem.id, line.id))
+				expect(
+					(await resolveCommissionAgreementForBooking({ providerId: "prov_test", bookingId }))
+						.agreementVersion
+				).toBe("undeclared")
+				await expect(createCommissionSnapshotForBooking(deps, input)).rejects.toThrow(
+					"COMMISSION_AGREEMENT_REQUIRED"
+				)
+				expect(
+					await db
+						.select()
+						.from(CommissionSnapshot)
+						.where(eq(CommissionSnapshot.bookingId, bookingId))
+				).toHaveLength(1)
+			},
+			2,
+			true
+		)
+	})
+
+	it.skipIf(!process.env.FASTT_REHEARSAL_GUEST_ID)(
+		"browser preparation: creates an owned synthetic booking for the local portal",
+		async () => {
+			if (!process.env.FASTT_REHEARSAL_GUEST_ID || !process.env.FASTT_REHEARSAL_BOOKING_FILE)
+				throw Error("Browser preparation requires the isolated rehearsal runner")
+			await reservationScenario(async ({ hold, confirm }) => {
+				const response = await confirm(await readJson(await hold()))
+				expect(response.status).toBe(200)
+				const { bookingId } = await readJson(response)
+				writeFileSync(process.env.FASTT_REHEARSAL_BOOKING_FILE!, JSON.stringify({ bookingId }), {
+					mode: 0o600,
+				})
+			})
+		}
+	)
+
+	it("step four: guest cancellation previews frozen terms and rejects identity or command tampering", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, guestCancel, trip }) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				expect((await guestCancel(bookingId, { preview: true }, "missing")).status).toBe(401)
+				expect((await guestCancel(bookingId, { preview: true }, "foreign")).status).toBe(404)
+				expect((await guestCancel(bookingId, { preview: true }, "owner")).status).toBe(404)
+				expect(
+					(await guestCancel(bookingId, { preview: true }, "guest", "https://untrusted.test"))
+						.status
+				).toBe(403)
+				expect((await guestCancel(bookingId, {})).status).toBe(400)
+				const previewResponse = await guestCancel(bookingId, {
+					preview: true,
+					reason: "provider_cancelled",
+					cancelledAt: "2030-01-01",
+					paymentTransactionId: "tampered",
+				})
+				expect(previewResponse.status).toBe(200)
+				const preview = await readJson(previewResponse)
+				expect(preview).toMatchObject({ preview: true, status: "confirmed", moneyMoved: false })
+				expect(
+					await db.select().from(RefundLedger).where(eq(RefundLedger.bookingId, bookingId))
+				).toHaveLength(0)
+				expect(await trip(bookingId)).toMatchObject({
+					status: "confirmed",
+					voucher: { status: "issued" },
+				})
+				const [quote] = await db
+					.select()
+					.from(RefundQuote)
+					.where(eq(RefundQuote.id, preview.quote.id))
+				expect(quote.reason).toBe("guest_cancelled")
+				expect((await guestCancel(bookingId, { refundQuoteId: crypto.randomUUID() })).status).toBe(
+					404
+				)
+				await db
+					.update(RefundQuote)
+					.set({ expiresAt: new Date(0) })
+					.where(eq(RefundQuote.id, quote.id))
+				expect((await guestCancel(bookingId, { refundQuoteId: quote.id })).status).toBe(409)
+				await db
+					.update(RefundQuote)
+					.set({ expiresAt: new Date(Date.now() + 60000) })
+					.where(eq(RefundQuote.id, quote.id))
+				const result = await guestCancel(bookingId, {
+					refundQuoteId: quote.id,
+					reason: "provider_cancelled",
+					externalReference: "tampered",
+				})
+				expect(result.status).toBe(200)
+				expect(await readJson(result)).toMatchObject({
+					status: "cancelled",
+					moneyMoved: false,
+					voucherStatus: "void",
+				})
+				expect((await guestCancel(bookingId, { refundQuoteId: quote.id })).status).toBe(200)
+				const ledger = await db
+					.select()
+					.from(RefundLedger)
+					.where(eq(RefundLedger.bookingId, bookingId))
+				expect(ledger).toHaveLength(1)
+				expect(ledger[0].externalReference).toBeNull()
+			},
+			2,
+			true
+		)
+	})
+
+	it("step four: booking notifications persist retries and never count logs as mailbox delivery", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, guestCancel }) => {
+				const send = vi
+					.spyOn(emailTransport, "sendTransactionalEmail")
+					.mockResolvedValue({ ok: false, provider: "log", error: "synthetic_failure" })
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				let rows = await db
+					.select()
+					.from(DomainEventOutbox)
+					.where(eq(DomainEventOutbox.aggregateId, bookingId))
+				expect(rows).toHaveLength(2)
+				expect(rows.every((row) => row.status === "pending" && row.attempts === 1)).toBe(true)
+				await db
+					.update(DomainEventOutbox)
+					.set({ status: "processing", lockedAt: new Date(0), attempts: 1 })
+					.where(eq(DomainEventOutbox.id, rows[0].id))
+				await publishComplianceOutbox()
+				expect(
+					(
+						await db
+							.select()
+							.from(DomainEventOutbox)
+							.where(eq(DomainEventOutbox.aggregateId, bookingId))
+					).every((row) => row.status === "pending" || row.status === "processing")
+				).toBe(true)
+				await db
+					.update(DomainEventOutbox)
+					.set({ availableAt: new Date(0) })
+					.where(eq(DomainEventOutbox.aggregateId, bookingId))
+				send.mockResolvedValue({ ok: true, provider: "log" })
+				expect(await publishBookingNotifications({ bookingId })).toMatchObject({
+					logged: 2,
+					accepted: 0,
+					failed: 0,
+				})
+				const preview = await readJson(await guestCancel(bookingId, { preview: true }))
+				expect((await guestCancel(bookingId, { refundQuoteId: preview.quote.id })).status).toBe(200)
+				const sends = send.mock.calls.length
+				expect((await guestCancel(bookingId, { refundQuoteId: preview.quote.id })).status).toBe(200)
+				expect(send.mock.calls.length).toBe(sends)
+				rows = await db
+					.select()
+					.from(DomainEventOutbox)
+					.where(eq(DomainEventOutbox.aggregateId, bookingId))
+				expect(rows).toHaveLength(4)
+				expect(
+					rows.every(
+						(row) => row.status === "published" && (row.payloadJson as any).delivery === "logged"
+					)
+				).toBe(true)
+				expect(
+					send.mock.calls.some(
+						([mail]) => mail.tags?.kind === "booking_cancelled" && mail.tags.audience === "guest"
+					)
+				).toBe(true)
+				expect(
+					send.mock.calls.some(
+						([mail]) => mail.tags?.kind === "booking_cancelled" && mail.tags.audience === "provider"
+					)
+				).toBe(true)
+				await db
+					.update(DomainEventOutbox)
+					.set({ status: "processing", lockedAt: new Date(0), attempts: 5 })
+					.where(eq(DomainEventOutbox.id, rows[0].id))
+				await publishBookingNotifications({ bookingId })
+				const [exhausted] = await db
+					.select()
+					.from(DomainEventOutbox)
+					.where(eq(DomainEventOutbox.id, rows[0].id))
+				expect(exhausted.status).toBe("failed")
+				expect(exhausted.lastError).toBe("attempt_limit_after_interruption")
+			},
+			2,
+			true
+		)
+	})
+
+	it("step four: provider attendance, incident notes and voucher recovery respect ownership", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, action, trip }) => {
+				const confirmed = await readJson(await confirm(await readJson(await hold())))
+				const bookingId = confirmed.bookingId
+				for (const route of [checkInPost, tourOperationsPost, cancelPost]) {
+					const body = { bookingId, action: "note", note: "Synthetic incident" }
+					expect((await action(route, "guest", body)).status).toBe(route === cancelPost ? 403 : 401)
+					expect((await action(route, "foreign", body)).status).toBe(404)
+				}
+				const first = await action(checkInPost, "owner", { bookingId })
+				expect(first.status).toBe(200)
+				const initial = await readJson(first)
+				expect(initial).toMatchObject({
+					operationalStatus: "checked_in",
+					voucherStatus: "redeemed",
+				})
+				const repeated = await readJson(await action(checkInPost, "owner", { bookingId }))
+				expect(repeated).toMatchObject({
+					idempotent: true,
+					checkedInAt: initial.checkedInAt,
+					checkedInBy: initial.checkedInBy,
+				})
+				expect(
+					(await action(tourOperationsPost, "owner", { bookingId, action: "no_show" })).status
+				).toBe(409)
+				expect(
+					(await action(tourOperationsPost, "owner", { bookingId, action: "note", note: "  " }))
+						.status
+				).toBe(400)
+				expect(
+					(
+						await action(tourOperationsPost, "owner", {
+							bookingId,
+							action: "note",
+							note: "Synthetic incident",
+						})
+					).status
+				).toBe(200)
+				await db
+					.update(BookingVoucher)
+					.set({ status: "issued", redeemedAt: null })
+					.where(eq(BookingVoucher.bookingId, bookingId))
+				expect(await readJson(await action(checkInPost, "owner", { bookingId }))).toMatchObject({
+					repaired: true,
+					voucherStatus: "redeemed",
+					checkedInAt: initial.checkedInAt,
+				})
+				const view = await trip(bookingId)
+				expect(view).toMatchObject({
+					status: "confirmed",
+					operationalStatus: "checked_in",
+					voucher: { status: "redeemed" },
+				})
+				expect(JSON.stringify(view)).not.toContain("Synthetic incident")
+				expect(await trip(bookingId, "not-the-owner")).toBeNull()
+			},
+			2,
+			true
+		)
+	})
+
+	it("step four: no-show replay preserves the original operational evidence", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, action, trip }) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				const body = { bookingId, action: "no_show" }
+				expect((await action(tourOperationsPost, "owner", body)).status).toBe(200)
+				const [original] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+				expect((await action(tourOperationsPost, "owner", body)).status).toBe(200)
+				const [repeated] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+				expect(repeated.noShowAt).toEqual(original.noShowAt)
+				expect(repeated.noShowBy).toEqual(original.noShowBy)
+				expect(await trip(bookingId)).toMatchObject({
+					operationalStatus: "no_show",
+					checkedInAt: null,
+					review: { eligible: false },
+				})
+			},
+			2,
+			true
+		)
+	})
+
+	it.each(["guest_cancelled", "provider_cancelled"])(
+		"step four: provider records %s with one cancellation effect",
+		async (reason) => {
+			await reservationScenario(
+				async ({ hold, confirm, action, trip, variantId }) => {
+					const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+					if (reason === "provider_cancelled")
+						expect((await action(checkInPost, "owner", { bookingId })).status).toBe(200)
+					const body = { bookingId, reason }
+					const response = await action(cancelPost, "owner", body)
+					expect(response.status).toBe(200)
+					const first = await readJson(response)
+					expect(first).toMatchObject({ status: "cancelled", voucherStatus: "void" })
+					const [original] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+					const repeated = await readJson(await action(cancelPost, "owner", body))
+					expect(repeated.ledger.id).toBe(first.ledger.id)
+					expect(repeated.quote.id).toBe(first.quote.id)
+					expect(
+						(await action(cancelPost, "owner", { bookingId, reason: "different-reason" })).status
+					).toBe(409)
+					const [after] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+					expect(after.lifecycleAuditJson).toEqual(original.lifecycleAuditJson)
+					expect(
+						await db.select().from(InventoryLock).where(eq(InventoryLock.bookingId, bookingId))
+					).toHaveLength(0)
+					expect(
+						await db.select().from(RefundLedger).where(eq(RefundLedger.bookingId, bookingId))
+					).toHaveLength(1)
+					expect(
+						await db.select().from(RefundQuote).where(eq(RefundQuote.bookingId, bookingId))
+					).toHaveLength(1)
+					expect(
+						await db
+							.select()
+							.from(PaymentTransaction)
+							.where(eq(PaymentTransaction.bookingId, bookingId))
+					).toHaveLength(0)
+					expect((await action(checkInPost, "owner", { bookingId })).status).toBe(400)
+					expect(
+						(await action(tourOperationsPost, "owner", { bookingId, action: "no_show" })).status
+					).toBe(409)
+					expect(await trip(bookingId)).toMatchObject({
+						status: "cancelled",
+						voucher: { status: "void" },
+						review: { eligible: false, reason: "cancelled" },
+					})
+					const [availability] = await db
+						.select()
+						.from(DailyInventory)
+						.where(eq(DailyInventory.variantId, variantId))
+					expect(availability.reservedCount).toBe(0)
+					expect((await hold()).status).toBe(200)
+				},
+				2,
+				true
+			)
+		}
+	)
+
+	it("step three: competing tour holds cannot oversell the last cupo", async () => {
+		await reservationScenario(async ({ hold, variantId, checkIn }) => {
+			const results = await Promise.all([hold(), hold()])
+			expect(results.map((r) => r.status).sort()).toEqual([200, 409])
+			const rows = await db
+				.select()
+				.from(DailyInventory)
+				.where(and(eq(DailyInventory.variantId, variantId), eq(DailyInventory.date, checkIn)))
+			expect(rows).toHaveLength(1)
+			expect(rows[0].reservedCount).toBe(1)
+			const locks = await db
+				.select()
+				.from(InventoryLock)
+				.where(eq(InventoryLock.variantId, variantId))
+			expect(locks).toHaveLength(1)
+		}, 1)
+	}, 120_000)
+
+	it("step three: expired tour hold rejects confirmation and releases cupo once", async () => {
+		await reservationScenario(async ({ hold, confirm, variantId, checkIn }) => {
+			const response = await hold()
+			expect(response.status).toBe(200)
+			const body = await readJson(response)
+			await db
+				.update(InventoryLock)
+				.set({ expiresAt: new Date(Date.now() - 60_000) })
+				.where(eq(InventoryLock.holdId, body.holdId))
+			const rejected = await confirm(body)
+			expect(rejected.status).toBe(409)
+			expect(await readJson(rejected)).toMatchObject({ error: "HOLD_EXPIRED" })
+			const first = await releaseExpiredHolds(
+				{ repo: inventoryHoldRepository },
+				{ now: new Date() }
+			)
+			expect(first.releasedHolds).toBe(1)
+			const second = await releaseExpiredHolds(
+				{ repo: inventoryHoldRepository },
+				{ now: new Date() }
+			)
+			expect(second.releasedHolds).toBe(0)
+			const [inventory] = await db
+				.select()
+				.from(DailyInventory)
+				.where(and(eq(DailyInventory.variantId, variantId), eq(DailyInventory.date, checkIn)))
+			expect(inventory.reservedCount).toBe(0)
+			expect(
+				await db.select().from(InventoryLock).where(eq(InventoryLock.holdId, body.holdId))
+			).toHaveLength(0)
+			const replacement = await hold()
+			expect(replacement.status).toBe(200)
+		})
+	}, 120_000)
+
+	it("step three: expiry racing confirmation cannot book or double-release an expired tour", async () => {
+		await reservationScenario(async ({ hold, confirm, variantId, checkIn }) => {
+			const response = await hold()
+			expect(response.status).toBe(200)
+			const body = await readJson(response)
+			await db
+				.update(InventoryLock)
+				.set({ expiresAt: new Date(Date.now() - 60_000) })
+				.where(eq(InventoryLock.holdId, body.holdId))
+			const [confirmation, released] = await Promise.all([
+				confirm(body),
+				releaseExpiredHolds({ repo: inventoryHoldRepository }, { now: new Date() }),
+			])
+			expect(confirmation.status).toBe(409)
+			expect(["HOLD_EXPIRED", "HOLD_NOT_FOUND"]).toContain((await readJson(confirmation)).error)
+			expect(released.releasedHolds).toBe(1)
+			const [inventory] = await db
+				.select()
+				.from(DailyInventory)
+				.where(and(eq(DailyInventory.variantId, variantId), eq(DailyInventory.date, checkIn)))
+			expect(inventory.reservedCount).toBe(0)
+			expect(
+				await db.select().from(BookingLineItem).where(eq(BookingLineItem.variantId, variantId))
+			).toHaveLength(0)
+			expect(
+				(await releaseExpiredHolds({ repo: inventoryHoldRepository }, { now: new Date() }))
+					.releasedHolds
+			).toBe(0)
+		})
+	}, 120_000)
+
+	it("step three: tour confirmation freezes terms and a lost-response retry has one effect", async () => {
+		await reservationScenario(async ({ hold, confirm, variantId, ratePlanId }) => {
+			const response = await hold()
+			expect(response.status).toBe(200)
+			const body = await readJson(response)
+			const [before] = await db.select().from(Hold).where(eq(Hold.id, body.holdId))
+			const frozen = before.commercialSnapshotJson as any
+			expect(frozen.priceQuote.currency).toBe("USD")
+			await db
+				.update(EffectivePricing)
+				.set({ finalBasePrice: 999, currency: "BOB" })
+				.where(eq(EffectivePricing.variantId, variantId))
+			const changed = await createPolicyCapa6({
+				ownerProviderId: "prov_test",
+				category: "Cancellation",
+				description: "Changed after hold - synthetic",
+				cancellationTiers: [
+					{
+						daysBeforeArrival: 0,
+						hoursBeforeDeparture: 0,
+						penaltyType: "percentage",
+						penaltyAmount: 50,
+					},
+				],
+			} as any)
+			await replacePolicyAssignmentCapa6({
+				policyId: changed.policyId,
+				scope: "rate_plan",
+				scopeId: ratePlanId,
+				channel: "web",
+			})
+			const wrongQuote = {
+				...body,
+				priceQuote: { ...body.priceQuote, quoteId: `pq_${"0".repeat(32)}` },
+			}
+			const invalid = await confirm(wrongQuote)
+			expect(invalid.status).toBe(409)
+			expect(await readJson(invalid)).toMatchObject({ error: "PRICE_QUOTE_MISMATCH" })
+			// The caller discards the first response, then retries the same confirmed hold.
+			const first = await confirm(body)
+			expect(first.status).toBe(200)
+			const firstResult = await readJson(first)
+			const retried = await confirm(body)
+			expect(retried.status).toBe(200)
+			expect((await readJson(retried)).bookingId).toBe(firstResult.bookingId)
+			const [after] = await db.select().from(Hold).where(eq(Hold.id, body.holdId))
+			expect(after.commercialSnapshotJson).toEqual(frozen)
+			const bookings = await db.select().from(Booking).where(eq(Booking.id, firstResult.bookingId))
+			expect(bookings).toHaveLength(1)
+			expect(Number(bookings[0].totalAmount)).toBe(frozen.priceQuote.totalAmount)
+			expect(bookings[0].currency).toBe("USD")
+			const lines = await db
+				.select()
+				.from(BookingLineItem)
+				.where(eq(BookingLineItem.variantId, variantId))
+			expect(lines).toHaveLength(1)
+			expect((lines[0].pricingBreakdownJson as any).priceQuote).toEqual(frozen.priceQuote)
+			const policies = await db
+				.select()
+				.from(BookingPolicySnapshot)
+				.where(eq(BookingPolicySnapshot.bookingId, firstResult.bookingId))
+			const cancellation = policies.find(
+				(p) => p.category === (before.policySnapshotJson as any).cancellation.category
+			)
+			expect(cancellation?.policySnapshotJson).toEqual(
+				(before.policySnapshotJson as any).cancellation
+			)
+			expect(cancellation?.policyId).not.toBe(changed.policyId)
+			expect(
+				await db
+					.select()
+					.from(PaymentTransaction)
+					.where(eq(PaymentTransaction.bookingId, firstResult.bookingId))
+			).toHaveLength(0)
+			const locks = await db
+				.select()
+				.from(InventoryLock)
+				.where(eq(InventoryLock.holdId, body.holdId))
+			expect(locks).toHaveLength(1)
+			expect(locks[0].bookingId).toBe(firstResult.bookingId)
+		})
+	}, 120_000)
 	it.each(["identity", "collection"] as const)(
 		"rejects changed agreement %s without replacing the persisted hold terms",
 		async (change) => {

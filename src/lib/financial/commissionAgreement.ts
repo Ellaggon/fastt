@@ -49,6 +49,8 @@ export function resolveBookingCommercialLineFromRows(
 export type ResolvedCommissionAgreement = {
 	commercialLine: CommercialLine | null
 	agreementVersion: string
+	commissionRate?: number
+	currency?: string
 }
 
 /**

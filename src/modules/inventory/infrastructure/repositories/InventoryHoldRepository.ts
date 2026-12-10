@@ -348,7 +348,7 @@ export class InventoryHoldRepository implements InventoryHoldRepositoryPort {
 						await tx
 							.update(DailyInventory)
 							.set({
-								reservedCount: sql`max(0, ${DailyInventory.reservedCount} - ${Number(l.quantity)})`,
+								reservedCount: sql`greatest(0, ${DailyInventory.reservedCount} - ${Number(l.quantity)})`,
 							} as any)
 							.where(
 								and(

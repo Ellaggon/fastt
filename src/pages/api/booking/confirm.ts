@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro"
+import { publishBookingNotifications } from "@/lib/email/bookingNotifications"
 import { z, ZodError } from "zod"
 import {
 	first,
@@ -390,9 +391,15 @@ export const POST: APIRoute = async ({ request }) => {
 			durationMs: Number((performance.now() - startedAt).toFixed(1)),
 		})
 
+		const notification = holdMeta.isTourSlot
+			? await publishBookingNotifications({ bookingId: result.bookingId }).catch(() => ({
+					deferred: true,
+				}))
+			: null
 		return new Response(
 			JSON.stringify({
 				bookingId: result.bookingId,
+				notification,
 				status: result.status,
 				priceQuoteId: parsed.priceQuoteId ?? null,
 				marketplaceAttributed,

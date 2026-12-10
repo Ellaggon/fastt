@@ -23,6 +23,7 @@ export type RefundCancellationContext = {
 		checkIn: string
 		checkOut: string
 		bookedAt: Date | null
+		lifecycleAuditJson?: Record<string, unknown> | null
 	}
 	policySnapshot: HoldPolicySnapshot
 	lines: RefundQuoteMoneyLine[]
@@ -106,6 +107,7 @@ export async function loadRefundCancellationContext(params: {
 			checkOutDate: Booking.checkOutDate,
 			bookingDate: Booking.bookingDate,
 			confirmedAt: Booking.confirmedAt,
+			lifecycleAuditJson: Booking.lifecycleAuditJson,
 		})
 		.from(Booking)
 		.where(and(eq(Booking.id, bookingId), eq(Booking.providerId, providerId)))
@@ -185,6 +187,7 @@ export async function loadRefundCancellationContext(params: {
 			status: String(booking.status ?? "confirmed"),
 			currency,
 			grossAmount,
+			lifecycleAuditJson: booking.lifecycleAuditJson as Record<string, unknown> | null,
 			checkIn,
 			checkOut,
 			bookedAt:
