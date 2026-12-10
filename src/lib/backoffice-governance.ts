@@ -754,6 +754,14 @@ export const backofficeRouteClassifications: BackofficeRouteClassification[] = [
 		rationale: "Booking lifecycle APIs.",
 	},
 	{
+		pattern: "/api/trips/:bookingId/cancel",
+		status: "public",
+		context: "public-marketplace",
+		owner: "Public Marketplace",
+		rationale:
+			"Guest cancellation is owner-scoped by Booking.userId and rejects cross-origin mutations.",
+	},
+	{
 		pattern: "/api/trips/:bookingId",
 		status: "public",
 		context: "public-marketplace",

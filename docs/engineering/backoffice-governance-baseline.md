@@ -3,10 +3,10 @@
 Status: active
 Document type: canonical
 Owner: Platform / Engineering
-Last verified: 2026-10-04
+Last verified: 2026-12-09
 Scope: shells, rutas, propiedad y límites del backoffice
 Source of truth: rutas y controles enlazados
-Related code/tests: src/lib/dashboard/providerOperationalNavigation.ts; src/lib/dashboard/providerNavigationSelection.ts; tests/unit/provider-navigation-selection.test.ts; tests/render/provider-sidebar-navigation.test.ts
+Related code/tests: src/lib/backoffice-governance.ts; src/lib/dashboard/providerOperationalNavigation.ts; src/lib/dashboard/providerNavigationSelection.ts; tests/guardrails/backoffice-governance-navigation.test.ts; tests/unit/provider-navigation-selection.test.ts; tests/render/provider-sidebar-navigation.test.ts
 Review trigger: cambio de contrato o procedimiento; revisar código y evidencia antes de operar
 
 ## Purpose
@@ -26,14 +26,14 @@ Runtime invariants remain unchanged:
 
 ## Operating contexts
 
-| Context                      | Purpose                                                      | Surface rule                                                     |
-| ---------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Public Marketplace           | Guest-facing discovery, auth, search, and product detail     | Uses public/search/base layouts only.                            |
-| Provider Workspace           | Provider operational workspace                               | Uses WorkspaceLayout and ownership-driven navigation.            |
-| Enterprise Operations        | Rooms/rates, reservations, content, finance setup, analytics | Uses WorkspaceLayout and canonical enterprise sidebar.           |
-| Internal Admin               | Platform/provider governance                                 | Uses InternalAdminLayout only.                                   |
-| Internal Ops / Observability | Health, debug, backfills, shadow reports                     | Internal-only APIs; never linked directly from provider sidebar. |
-| Governance                   | Provider settings, verification, controls                    | Visible only as Administration & Governance.                     |
+| Context                      | Purpose                                                      | Surface rule                                                                                   |
+| ---------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Public Marketplace           | Guest-facing discovery, auth, search, and product detail     | Uses public/search/base layouts only.                                                          |
+| Provider Workspace           | Provider operational workspace                               | Uses WorkspaceLayout and ownership-driven navigation.                                          |
+| Enterprise Operations        | Rooms/rates, reservations, content, finance setup, analytics | Uses WorkspaceLayout and canonical enterprise sidebar.                                         |
+| Internal Admin               | Platform/provider governance                                 | Uses InternalAdminLayout only.                                                                 |
+| Internal Ops / Observability | Health, debug, backfills, shadow reports                     | Internal-only APIs; never linked directly from provider sidebar.                               |
+| Governance                   | Provider settings, verification, controls                    | Visible only as Administration & Governance.                                                   |
 | Support                      | Provider cases and responses                                 | Active provider workflow at `/provider/support`; internal review stays under `/admin/support`. |
 
 ## Shell governance
@@ -94,6 +94,7 @@ Mandatory coverage:
 | /api/pricing/**, /api/rateplans/**, /api/rates/\*\*                    | Canonical                | Enterprise Operations        | Rooms & Rates               |
 | /api/inventory/\*\*                                                    | Canonical                | Enterprise Operations        | Rooms & Rates               |
 | /api/booking/\*\*                                                      | Canonical                | Enterprise Operations        | Reservations                |
+| /api/trips/:bookingId/cancel                                           | Public                   | Public Marketplace           | Public Marketplace          |
 | /api/product/**, /api/products/**, /api/variant/\*\*                   | Canonical                | Provider Workspace           | Property Content            |
 | /api/provider/**, /api/providers/**                                    | Transitional             | Governance                   | Administration & Governance |
 | /api/admin/\*\*                                                        | Internal-only            | Internal Admin               | Internal Admin              |
