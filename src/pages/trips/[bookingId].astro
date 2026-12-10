@@ -1,5 +1,8 @@
 ---
 import Button from "@/components/ui/Button.astro"
+import Dialog from "@/components/ui/Dialog.astro"
+import IconButton from "@/components/ui/IconButton.astro"
+import { CircleX, X } from "@lucide/astro"
 import Card from "@/components/ui/Card.astro"
 import Notice from "@/components/ui/Notice.astro"
 import Textarea from "@/components/ui/Textarea.astro"
@@ -95,7 +98,13 @@ const crossSell = await loadHotelTourCrossSell({
 							</p>
 						</div>
 						<div class="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
-							{trip.status === "confirmed" ? "Confirmada" : trip.status}
+							{
+								bookingState === "confirmed"
+									? "Confirmada"
+									: bookingState === "cancelled"
+										? "Cancelada"
+										: trip.status
+							}
 						</div>
 					</div>
 					<dl class="mt-6 grid gap-4 sm:grid-cols-3">
@@ -215,7 +224,7 @@ const crossSell = await loadHotelTourCrossSell({
 							<p class="mt-1 text-sm text-slate-600">{voucherLabel}</p>
 						</div>
 						{
-							trip.voucher?.qrPayload ? (
+							trip.voucher?.qrPayload && voucherStatus === "issued" ? (
 								<div class="fastt-soft-box rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-center">
 									<p class="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
 										Código
@@ -229,8 +238,12 @@ const crossSell = await loadHotelTourCrossSell({
 					</div>
 					<p class="mt-4 text-sm leading-6 text-slate-600">
 						{
-							trip.voucher?.note ||
-								"Presenta este voucher (o el código) al llegar al punto de encuentro."
+							voucherStatus === "void"
+								? "Este voucher está anulado y no permite asistir a la salida."
+								: voucherStatus === "redeemed"
+									? "La presentación de este voucher ya fue registrada."
+									: trip.voucher?.note ||
+										"Presenta este voucher (o el código) al llegar al punto de encuentro."
 						}
 					</p>
 				</Card>
@@ -304,6 +317,15 @@ const crossSell = await loadHotelTourCrossSell({
 			}
 
 			<footer class="mt-8 flex flex-wrap gap-3">
+				{
+					bookingState === "confirmed" &&
+						!trip.checkedInAt &&
+						trip.operationalStatus !== "no_show" && (
+							<Button id="tripCancelOpen" variant="ghost" data-booking-id={trip.bookingId}>
+								<CircleX size={16} aria-hidden="true" /> Cancelar reserva
+							</Button>
+						)
+				}
 				<Button href="/trips" variant="secondary">Tus viajes</Button>
 				<Button href="/tours" variant="secondary">Explorar más experiencias</Button>
 				{
@@ -319,9 +341,91 @@ const crossSell = await loadHotelTourCrossSell({
 				Confirmación guest · {routes.tripConfirmation(trip.bookingId)}
 			</p>
 		</div>
+		<Dialog
+			id="tripCancelDialog"
+			aria-labelledby="tripCancelTitle"
+			className="m-auto w-[calc(100%-2rem)] max-w-md rounded-lg p-6 text-slate-900 shadow-xl backdrop:bg-black/40"
+		>
+			<form method="dialog" class="mb-4 flex items-center justify-between gap-4">
+				<h2 id="tripCancelTitle" class="text-lg font-semibold">Cancelar reserva</h2>
+				<IconButton type="submit" variant="ghost" size="md" label="Cerrar">
+					<X size={18} />
+				</IconButton>
+			</form>
+			<p class="text-sm text-slate-600">
+				Se aplican las condiciones que aceptaste al reservar. Al confirmar, el voucher quedará
+				anulado.
+			</p>
+			<p id="tripCancelQuote" class="my-4 text-sm font-medium" aria-live="polite"></p>
+			<p class="text-sm text-slate-600">
+				Fastt no cobra ni devuelve dinero en esta experiencia. Cualquier devolución corresponde al
+				proveedor.
+			</p>
+			<p id="tripCancelStatus" role="status" class="my-3 text-sm text-red-700"></p>
+			<div class="mt-5 flex flex-wrap justify-end gap-3">
+				<Button id="tripCancelKeep" variant="secondary">Conservar reserva</Button>
+				<Button id="tripCancelConfirm" variant="danger" disabled>Confirmar cancelación</Button>
+			</div>
+		</Dialog>
 	</main>
 
 	<script>
+		const cancelOpen = document.getElementById("tripCancelOpen") as HTMLButtonElement | null
+		const cancelDialog = document.getElementById("tripCancelDialog") as HTMLDialogElement | null
+		const cancelConfirm = document.getElementById("tripCancelConfirm") as HTMLButtonElement | null
+		const cancelStatus = document.getElementById("tripCancelStatus")
+		let cancelQuoteId: string | null = null
+		async function cancelRequest(body: Record<string, unknown>) {
+			const response = await fetch(
+				`/api/trips/${encodeURIComponent(cancelOpen?.dataset.bookingId ?? "")}/cancel`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body),
+				}
+			)
+			const result = await response.json()
+			if (!response.ok)
+				throw Error(
+					result.error === "refund_quote_expired"
+						? "El cálculo venció. Cierra y vuelve a intentarlo."
+						: "No se pudo confirmar el resultado. Revisa el estado de tu reserva antes de volver a intentarlo."
+				)
+			return result
+		}
+		cancelOpen?.addEventListener("click", async () => {
+			cancelQuoteId = null
+			const previousQuote = document.getElementById("tripCancelQuote")
+			if (previousQuote) previousQuote.textContent = ""
+			if (cancelConfirm) cancelConfirm.disabled = true
+			if (cancelStatus) cancelStatus.textContent = "Consultando condiciones..."
+			cancelDialog?.showModal()
+			try {
+				const result = await cancelRequest({ preview: true })
+				cancelQuoteId = result.quote.id
+				const quote = document.getElementById("tripCancelQuote")
+				if (quote)
+					quote.textContent = `Importe de devolución calculado según condiciones: ${result.quote.currency} ${Number(result.quote.refundAmount).toFixed(2)}. No acredita un pago previo ni una devolución realizada.`
+				if (cancelStatus) cancelStatus.textContent = ""
+				if (cancelConfirm) cancelConfirm.disabled = false
+			} catch (error) {
+				if (cancelStatus) cancelStatus.textContent = (error as Error).message
+			}
+		})
+		document
+			.getElementById("tripCancelKeep")
+			?.addEventListener("click", () => cancelDialog?.close())
+		cancelConfirm?.addEventListener("click", async () => {
+			if (!cancelQuoteId) return
+			cancelConfirm.disabled = true
+			try {
+				await cancelRequest({ refundQuoteId: cancelQuoteId })
+				window.location.reload()
+			} catch (error) {
+				if (cancelStatus) cancelStatus.textContent = (error as Error).message
+				cancelConfirm.disabled = false
+			}
+		})
 		const root = document.querySelector<HTMLElement>("[data-review-root]")
 		if (root) {
 			const bookingId = String(root.dataset.bookingId ?? "")

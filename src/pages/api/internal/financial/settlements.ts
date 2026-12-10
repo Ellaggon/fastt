@@ -4,7 +4,13 @@ import { financialSettlementRecordRepository } from "@/container/financial.conta
 import { invalidateFinancialProviderSummary } from "@/lib/cache/invalidation"
 import type { FinancialSettlementRecordSource } from "@/modules/financial/public"
 
-import { bookingBelongsToProvider, json, readJson, requireFinancialProvider } from "./_stage2"
+import {
+	bookingBelongsToProvider,
+	json,
+	readJson,
+	requireFinancialProvider,
+	requireFinancialManager,
+} from "./_stage2"
 
 const allowedSources = new Set(["import", "operator_entry"])
 
@@ -26,7 +32,7 @@ export const GET: APIRoute = async ({ request }) => {
 }
 
 export const POST: APIRoute = async ({ request }) => {
-	const auth = await requireFinancialProvider(request)
+	const auth = await requireFinancialManager(request)
 	if (!auth.ok) return auth.response
 	const body = await readJson(request)
 	const bookingId = String(body.bookingId ?? "").trim()
@@ -40,7 +46,8 @@ export const POST: APIRoute = async ({ request }) => {
 	if (
 		!settlementReference ||
 		!Number.isFinite(amount) ||
-		!currency ||
+		amount <= 0 ||
+		!/^[A-Z]{3}$/.test(currency) ||
 		Number.isNaN(settlementDate.getTime()) ||
 		!allowedSources.has(source)
 	) {
@@ -58,6 +65,13 @@ export const POST: APIRoute = async ({ request }) => {
 		source,
 		matchedAt: null,
 	})
+	if (
+		!result.created &&
+		(result.settlement.bookingId !== (bookingId || null) ||
+			result.settlement.amount !== amount ||
+			result.settlement.currency !== currency)
+	)
+		return json({ error: "settlement_reference_conflict" }, 409)
 	if (result.created) {
 		void invalidateFinancialProviderSummary({
 			providerId: auth.providerId,

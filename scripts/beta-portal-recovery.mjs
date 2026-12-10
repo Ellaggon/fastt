@@ -249,6 +249,15 @@ export async function startRestoredPortal(context) {
 		"Proveedor sintetico de recuperacion",
 		"providerDashboard"
 	)
+	if (context.tourBookingId) {
+		const tripPath = `/trips/${context.tourBookingId}`
+		await page(tripPath, provider, 200, "tripCancelOpen", "guestCancellationPage")
+		report.portalChecks = checks
+		report.portalUrl = url
+		report.portalRuntime = "astro-development-ssr-current-source-snapshot"
+		report.sourceEnvironmentFilesCopied = false
+		return { url, login, tripPath }
+	}
 	await page("/admin", admin, 200, "Estado operacional", "adminDashboard")
 	await page("/admin", provider, 403, null, "providerDeniedAdmin")
 	await page("/dashboard", null, 302, null, "anonymousDashboardDenied")

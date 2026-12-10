@@ -1,9 +1,11 @@
-import { execFile } from "node:child_process"
+import { execFile, execFileSync } from "node:child_process"
 import { randomUUID, randomBytes, createHmac, createHash } from "node:crypto"
-import { mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs"
+import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs"
 import { resolve, join } from "node:path"
 import { createServer } from "node:http"
 import { preparePortalObjects, startRestoredPortal } from "./beta-portal-recovery.mjs"
+import { tourRehearsalFixture, assertRehearsalEnvironment } from "./beta-tour-rehearsal.mjs"
+import { runTourReservationTests } from "./beta-tour-reservations.mjs"
 
 const root = process.cwd()
 const id = randomUUID()
@@ -19,6 +21,17 @@ const dbPassword = randomBytes(32).toString("hex")
 const actionToken = randomBytes(32).toString("hex")
 const containers = []
 const portalMode = process.argv.includes("--portal")
+const reservationMode = process.argv.includes("--tour-reservations")
+const operationsMode = process.argv.includes("--tour-operations")
+const tourBrowserMode = process.argv.includes("--tour-browser")
+const financeMode = process.argv.includes("--tour-finance")
+const tourMode =
+	process.argv.includes("--tour-rehearsal") ||
+	reservationMode ||
+	operationsMode ||
+	tourBrowserMode ||
+	financeMode
+if (tourMode && portalMode) throw Error("Tour preparation does not enable the recovery portal")
 let portalChild
 let networkCreated = false,
 	server,
@@ -181,6 +194,13 @@ async function cleanup() {
 		portalChild.kill("SIGTERM")
 		await new Promise((resolve) => portalChild.once("exit", resolve))
 	}
+	if (existsSync(join(privateDir, "portal.log"))) {
+		let log = readFileSync(join(privateDir, "portal.log"), "utf8")
+		for (const value of [password, dbPassword, jwtSecret, actionToken])
+			log = log.split(value).join("[redacted]")
+		log = log.replace(/(?:https?|postgres(?:ql)?):\/\/[^\s"'<>]+/g, "[local-endpoint]")
+		writeFileSync(join(dir, "portal-runtime.log"), log, { mode: 0o600 })
+	}
 	for (const name of [...containers].reverse()) await docker(["rm", "-f", name]).catch(() => {})
 	if (networkCreated) await docker(["network", "rm", prefix]).catch(() => {})
 	rmSync(privateDir, { recursive: true, force: true })
@@ -243,6 +263,45 @@ try {
 	`
 	)
 	let objects
+	let tourFixture
+	if (tourMode) {
+		stage = "tour-preparation-fixtures"
+		tourFixture = tourRehearsalFixture(providerId)
+		await pg(prefix + "-source", tourFixture.sql)
+		report.tourRehearsal = {
+			sourceCommit: execFileSync("git", ["rev-parse", "HEAD"], {
+				cwd: root,
+				encoding: "utf8",
+			}).trim(),
+			sourceFiles: Object.fromEntries(
+				[
+					"scripts/beta-auth-access-drill.mjs",
+					"scripts/beta-auth-restored-user.ts",
+					"scripts/beta-tour-rehearsal.mjs",
+					"db/postgres/0001_initial_schema.sql",
+					"src/lib/auth/requireProvider.ts",
+					"src/lib/auth/internal-authorization.ts",
+				].map((path) => [
+					path,
+					createHash("sha256")
+						.update(readFileSync(join(root, path)))
+						.digest("hex"),
+				])
+			),
+			step: 2,
+			syntheticOnly: true,
+			currency: "BOB",
+			unitPrice: 100,
+			capacity: 2,
+			classification: "fixture",
+			publicationState: "draft",
+			salesEnabled: false,
+			fixtureIds: tourFixture.ids,
+			financialTermsApproved: false,
+			permissionsScope:
+				"provider-membership-limited-reviewer-not-booking-or-financial-authorization",
+		}
+	}
 	if (portalMode) {
 		stage = "portal-source-fixtures"
 		await pg(
@@ -330,7 +389,15 @@ try {
 			DIRECT_URL: dbUrl,
 			LOCAL_QA_AUTH_ENABLED: "false",
 			FASTT_INTERNAL_AUTH_ALLOWLIST_FALLBACK: "false",
+			...(tourMode
+				? {
+						EMAIL_PROVIDER: "log",
+						FASTT_DOCUMENT_PIPELINE_ENABLED: "false",
+						FASTT_ENABLE_LIVE_MONEY_MOVEMENT: "false",
+					}
+				: {}),
 		}
+		if (tourMode) assertRehearsalEnvironment(env)
 		await new Promise((res, rej) => {
 			const child = execFile(
 				process.execPath,
@@ -378,98 +445,209 @@ try {
 		"provider-membership-and-limited-internal-iam-no-mfa-or-other-permissions"
 	report.rtoObjectiveSeconds = 86400
 	report.scope = "synthetic-auth-and-basic-authorization-not-full-application"
-	let portal
-	if (portalMode) {
-		stage = "portal-recovery"
-		const storage = await objects.restore()
-		portal = await startRestoredPortal({
-			root,
-			privateDir,
-			dbUrl,
-			gateway,
-			anonKey,
-			storage,
-			users,
-			password,
-			report,
-			waitFor,
-			onChild: (child) => {
-				portalChild = child
-			},
-		})
-		report.localPortalRecoveryVerified = true
-		report.portalRecoverySeconds = Number(((performance.now() - recoveryStart) / 1000).toFixed(2))
-		report.scope = "local-real-portal-synthetic-restoration-not-hosted-disaster-recovery"
-	}
-	save()
-	server = createServer(async (req, res) => {
-		res.setHeader("Cache-Control", "no-store")
-		res.setHeader("X-Frame-Options", "DENY")
-		try {
-			if (req.method === "POST" && req.url === "/login") {
-				let body = ""
-				for await (const part of req) {
-					body += part
-					if (body.length > 4096) throw Error("Too large")
+	if (tourMode) {
+		stage = "tour-preparation-verification"
+		const checks = JSON.parse(await pg(prefix + "-restored", tourFixture.verificationSql))
+		if (!Object.keys(checks).length || Object.values(checks).some((value) => value !== true))
+			throw Error("Synthetic tour preparation failed")
+		report.tourRehearsal.checks = checks
+		report.tourRehearsal.destinations = {
+			database: "disposable-local-postgres",
+			auth: "disposable-local-gotrue",
+			files: "unconfigured-no-documents",
+			cache: "no-external-credentials",
+			email: "log",
+			liveMoney: "disabled",
+		}
+		report.tourRehearsal.stepTwoPassed = true
+		report.scope = "phase-four-step-two-local-synthetic-preparation-not-reservation-certification"
+		if (reservationMode || operationsMode || tourBrowserMode || financeMode) {
+			stage = "tour-reservation-tests"
+			report.operationalIdentitiesReadInParentForIsolation = true
+			const result = await runTourReservationTests({
+				root,
+				dir,
+				dbUrl,
+				gateway,
+				anonKey,
+				operations: operationsMode,
+				finance: financeMode,
+				browserUser: tourBrowserMode ? users.find((user) => user.role === "provider") : undefined,
+			})
+			report[
+				financeMode ? "financeTests" : operationsMode ? "operationTests" : "reservationTests"
+			] = result
+			report.scope = financeMode
+				? "phase-four-step-five-local-tour-financial-evidence-not-money-or-accrual"
+				: operationsMode
+					? "phase-four-step-four-local-tour-operations-guest-cancellation-log-notifications-not-hosted"
+					: "phase-four-step-three-local-tour-reservation-integration-not-hosted-ui"
+			if (!result.passed) throw Error("Tour integration tests failed")
+		}
+		if (tourBrowserMode) {
+			stage = "tour-browser-portal"
+			const { bookingId } = JSON.parse(readFileSync(join(dir, "browser-booking.json")))
+			const portal = await startRestoredPortal({
+				root,
+				privateDir,
+				dbUrl,
+				gateway,
+				anonKey,
+				users,
+				password,
+				report,
+				tourBookingId: bookingId,
+				storage: { endpoint: "http://127.0.0.1:1", objectSecret: randomBytes(24).toString("hex") },
+				waitFor,
+				onChild: (child) => {
+					portalChild = child
+				},
+			})
+			server = createServer(async (req, res) => {
+				res.setHeader("Cache-Control", "no-store")
+				if (req.method === "GET" && req.url === "/") {
+					res.setHeader("Content-Type", "text/html; charset=utf-8")
+					res.end(
+						`<!doctype html><html lang="es"><title>Ensayo local de cancelacion</title><h1>Fastt: ensayo sintetico local</h1><p>No uses credenciales reales.</p><form method="post" action="/enter"><input type="hidden" name="token" value="${actionToken}"><button>Entrar a la reserva de prueba</button></form></html>`
+					)
+					return
 				}
-				const form = new URLSearchParams(body)
-				if (form.get("token") !== actionToken) {
+				if (req.method !== "POST" || req.url !== "/enter") {
+					res.writeHead(404).end()
+					return
+				}
+				let body = ""
+				for await (const chunk of req) {
+					body += chunk
+					if (body.length > 4096) {
+						res.writeHead(413).end()
+						return
+					}
+				}
+				if (new URLSearchParams(body).get("token") !== actionToken) {
 					res.writeHead(403).end()
 					return
 				}
-				const user = users.find((u) => u.role === form.get("role"))
-				if (!user) throw Error("Invalid role")
-				if (portal) {
-					const session = await portal.login(user.role)
+				try {
+					const session = await portal.login("provider")
 					res.writeHead(302, {
-						"Location": portal.url + session.destination,
+						"Location": portal.url + portal.tripPath,
 						"Set-Cookie": session.cookies,
 					})
 					res.end()
+				} catch {
+					res.writeHead(500).end("Ensayo no disponible")
+				}
+			})
+			const url = await listen(server)
+			report.scope = "local-browser-tour-cancellation-synthetic-no-email"
+			report.browserUrl = url
+			save()
+			console.log(
+				JSON.stringify({ ready: true, url, report: join(dir, "report.json"), syntheticOnly: true })
+			)
+			await new Promise((resolve) => setTimeout(resolve, 20 * 60_000))
+		}
+		await cleanup()
+		console.log(
+			JSON.stringify({ passed: true, report: join(dir, "report.json"), resourcesRemoved: true })
+		)
+	} else {
+		let portal
+		if (portalMode) {
+			stage = "portal-recovery"
+			const storage = await objects.restore()
+			portal = await startRestoredPortal({
+				root,
+				privateDir,
+				dbUrl,
+				gateway,
+				anonKey,
+				storage,
+				users,
+				password,
+				report,
+				waitFor,
+				onChild: (child) => {
+					portalChild = child
+				},
+			})
+			report.localPortalRecoveryVerified = true
+			report.portalRecoverySeconds = Number(((performance.now() - recoveryStart) / 1000).toFixed(2))
+			report.scope = "local-real-portal-synthetic-restoration-not-hosted-disaster-recovery"
+		}
+		save()
+		server = createServer(async (req, res) => {
+			res.setHeader("Cache-Control", "no-store")
+			res.setHeader("X-Frame-Options", "DENY")
+			try {
+				if (req.method === "POST" && req.url === "/login") {
+					let body = ""
+					for await (const part of req) {
+						body += part
+						if (body.length > 4096) throw Error("Too large")
+					}
+					const form = new URLSearchParams(body)
+					if (form.get("token") !== actionToken) {
+						res.writeHead(403).end()
+						return
+					}
+					const user = users.find((u) => u.role === form.get("role"))
+					if (!user) throw Error("Invalid role")
+					if (portal) {
+						const session = await portal.login(user.role)
+						res.writeHead(302, {
+							"Location": portal.url + session.destination,
+							"Set-Cookie": session.cookies,
+						})
+						res.end()
+						return
+					}
+					const login = await request(restored, "/token?grant_type=password", {
+						email: user.email,
+						password,
+					})
+					await verify(login.access_token, user.id, user.role)
+					report.checks[user.role + "BrowserEntry"] = true
+					save()
+					res.setHeader("Content-Type", "text/html; charset=utf-8")
+					res.end(
+						page(
+							`<h1>Acceso comprobado</h1><p>Identidad sintética: ${user.role === "provider" ? "proveedor" : "administrador"}.</p><p>Identidad y permisos básicos restaurados: correctos. El proveedor no accede a Administración; el revisor no accede al negocio como proveedor. Ninguno puede liberar desembolsos.</p><p>Esta prueba no acredita MFA, otros permisos ni el portal completo.</p><a href="/">Volver</a>`
+						)
+					)
 					return
 				}
-				const login = await request(restored, "/token?grant_type=password", {
-					email: user.email,
-					password,
-				})
-				await verify(login.access_token, user.id, user.role)
-				report.checks[user.role + "BrowserEntry"] = true
-				save()
+				if (req.method !== "GET" || req.url !== "/") {
+					res.writeHead(404).end()
+					return
+				}
 				res.setHeader("Content-Type", "text/html; charset=utf-8")
 				res.end(
 					page(
-						`<h1>Acceso comprobado</h1><p>Identidad sintética: ${user.role === "provider" ? "proveedor" : "administrador"}.</p><p>Identidad y permisos básicos restaurados: correctos. El proveedor no accede a Administración; el revisor no accede al negocio como proveedor. Ninguno puede liberar desembolsos.</p><p>Esta prueba no acredita MFA, otros permisos ni el portal completo.</p><a href="/">Volver</a>`
+						`<h1>Acceso después de restaurar</h1><p>Ensayo local con cuentas sintéticas. No uses tus credenciales reales.</p><p>El origen está detenido. Ambas entradas usan el servicio de autenticación restaurado.</p>${users.map((u) => `<form method="post" action="/login"><input type="hidden" name="token" value="${actionToken}"><input type="hidden" name="role" value="${u.role}"><button>Entrar como ${u.role === "provider" ? "proveedor" : "administrador"} de prueba</button></form>`).join("")}<p>Este acceso no abre el portal operativo ni certifica sus permisos.</p>`
 					)
 				)
-				return
+			} catch {
+				res
+					.writeHead(500)
+					.end("El ensayo no pudo validar el acceso. No se modificaron cuentas reales.")
 			}
-			if (req.method !== "GET" || req.url !== "/") {
-				res.writeHead(404).end()
-				return
-			}
-			res.setHeader("Content-Type", "text/html; charset=utf-8")
-			res.end(
-				page(
-					`<h1>Acceso después de restaurar</h1><p>Ensayo local con cuentas sintéticas. No uses tus credenciales reales.</p><p>El origen está detenido. Ambas entradas usan el servicio de autenticación restaurado.</p>${users.map((u) => `<form method="post" action="/login"><input type="hidden" name="token" value="${actionToken}"><input type="hidden" name="role" value="${u.role}"><button>Entrar como ${u.role === "provider" ? "proveedor" : "administrador"} de prueba</button></form>`).join("")}<p>Este acceso no abre el portal operativo ni certifica sus permisos.</p>`
-				)
-			)
-		} catch {
-			res
-				.writeHead(500)
-				.end("El ensayo no pudo validar el acceso. No se modificaron cuentas reales.")
+		})
+		const url = await listen(server)
+		report.browserUrl = url
+		save()
+		console.log(
+			JSON.stringify({ ready: true, url, report: join(dir, "report.json"), syntheticOnly: true })
+		)
+		function page(content) {
+			return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ensayo de recuperación · Fastt</title><style>body{font:16px system-ui;color:#20282b;background:#f4f6f7;margin:0}main{max-width:640px;margin:64px auto;padding:32px;background:white;border:1px solid #d9e0e2;border-radius:8px}h1{font-size:26px}p{line-height:1.6}button{padding:12px 18px;margin:8px 0;background:#126952;color:white;border:0;border-radius:6px;cursor:pointer;font:inherit}a{color:#126952}@media(max-width:700px){main{margin:16px;padding:20px}}</style><main><small>Fastt · Entorno sintético restaurado</small>${content}</main></html>`
 		}
-	})
-	const url = await listen(server)
-	report.browserUrl = url
-	save()
-	console.log(
-		JSON.stringify({ ready: true, url, report: join(dir, "report.json"), syntheticOnly: true })
-	)
-	function page(content) {
-		return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ensayo de recuperación · Fastt</title><style>body{font:16px system-ui;color:#20282b;background:#f4f6f7;margin:0}main{max-width:640px;margin:64px auto;padding:32px;background:white;border:1px solid #d9e0e2;border-radius:8px}h1{font-size:26px}p{line-height:1.6}button{padding:12px 18px;margin:8px 0;background:#126952;color:white;border:0;border-radius:6px;cursor:pointer;font:inherit}a{color:#126952}@media(max-width:700px){main{margin:16px;padding:20px}}</style><main><small>Fastt · Entorno sintético restaurado</small>${content}</main></html>`
 	}
-} catch {
+} catch (error) {
 	report.result = "failed"
+	if (error instanceof Error && /^(Portal |Readiness timeout)/.test(error.message))
+		report.failure = error.message
 	report.failedStage = stage
 	save()
 	await cleanup()

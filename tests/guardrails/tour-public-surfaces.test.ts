@@ -3,11 +3,19 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 describe("tour public surfaces (fase 0+1)", () => {
+	it("keeps guest cancellation explicit and hides presentation instructions on void vouchers", () => {
+		const trip = readFileSync(resolve("src/pages/trips/[bookingId].astro"), "utf8")
+		expect(trip).toContain('id="tripCancelDialog"')
+		expect(trip).toContain("preview: true")
+		expect(trip).toContain('voucherStatus === "issued"')
+		expect(trip).toContain("Este voucher está anulado y no permite asistir a la salida.")
+		expect(trip).toContain("La presentación de este voucher ya fue registrada.")
+	})
 	it("uses the canonical buscar route without a legacy wrapper", () => {
 		expect(() => readFileSync(resolve("src/pages/tours/search.astro"), "utf8")).toThrow()
 		expect(readFileSync(resolve("src/lib/catalog/productVerticalRegistry.ts"), "utf8")).toContain(
-		'publicSearchHref: "/buscar/tours"'
-	)
+			'publicSearchHref: "/buscar/tours"'
+		)
 	})
 
 	it("canonical buscar route renders tour discovery cards", () => {

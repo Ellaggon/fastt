@@ -28,6 +28,9 @@ Review trigger: cambio del contrato o de las superficies públicas y del proveed
 
 ## Operación y evidencia
 
+- [Base operativa de tours](../../certifications/platform/tour-operational-baseline-2026-12-09.md):
+  candidata y matriz de fase 4; separa regresiones locales, evidencia historica y escenarios pendientes.
+
 - [Mapa de procesos y evidencia de beta](./marketplace-process-map.md): actores, paginas,
   retornos, certificaciones reutilizables y puertas pendientes de apertura.
 

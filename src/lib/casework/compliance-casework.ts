@@ -621,7 +621,13 @@ export async function publishComplianceOutbox(params: { limit?: number; workerId
 	const candidates = await db
 		.select({ id: DomainEventOutbox.id })
 		.from(DomainEventOutbox)
-		.where(and(eq(DomainEventOutbox.status, "pending"), lt(DomainEventOutbox.availableAt, now)))
+		.where(
+			and(
+				eq(DomainEventOutbox.aggregateType, "ComplianceCase"),
+				eq(DomainEventOutbox.status, "pending"),
+				lt(DomainEventOutbox.availableAt, now)
+			)
+		)
 		.orderBy(DomainEventOutbox.createdAt)
 		.limit(limit)
 	let published = 0

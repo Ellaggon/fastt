@@ -209,6 +209,38 @@ hecho de elegir el piloto. Tampoco se autoriza contratar Render u otro servicio 
 
 ## Registro de apertura y decision go/no-go
 
+Ensayos locales sinteticos de tours (pasos 2, 3 y 4 de la hoja de ruta operativa):
+
+```sh
+node --test scripts/beta-tour-rehearsal.test.mjs scripts/beta-tour-reservations.test.mjs scripts/beta-portal-recovery.test.mjs
+node scripts/beta-auth-access-drill.mjs --tour-rehearsal
+node scripts/beta-auth-access-drill.mjs --tour-reservations
+node scripts/beta-auth-access-drill.mjs --tour-operations
+node scripts/beta-auth-access-drill.mjs --tour-browser
+node scripts/beta-auth-access-drill.mjs --tour-finance
+```
+
+Requiere Docker e imagenes del ejecutor. Cada comando crea DB/Auth nuevos y retira
+sus recursos incluso si falla; no combinar con `--portal` ni usar datos personales.
+El preflight valida Auth real, proveedor/revisor limitados, borrador BOB y dos cupos
+sin reservas. Correo en log, archivos sin configurar y dinero real desactivado.
+
+Reservas exige nueve casos seleccionados; operaciones exige ocho, sin omitir ninguno
+seleccionado. Vitest filtra los casos del otro paso y simula Auth, separado del preflight.
+Operaciones cubre proveedor, voucher, cancelacion propia del viajero y avisos en log;
+no entrega real de correo, hosting ni documentos. `--tour-browser` abre un acceso
+local sintetico durante 20 minutos; cerrar con SIGINT, sin credenciales reales.
+Finanzas exige tres casos propios de tours y `financeTests.passed`: registro externo,
+conciliacion y snapshot contractual; no prueba banco, deuda, devengo ni comision pagada.
+
+Revisar `result`, `resourcesRemoved`, `tourRehearsal.stepTwoPassed` y
+`reservationTests.passed` u `operationTests.passed` en `report.json` bajo
+`artifacts/beta-environments/auth-access-<id>/`. Alli quedan copia de fuentes,
+indice SHA-256, JSON y log de Vitest. Se reutilizan dependencias locales; `.env`
+solo se lee en el padre para excluir huellas operativas, nunca se copia al hijo.
+La contencion es por loopback y ausencia de secretos externos, no bloqueo de egreso.
+Ver [evidencia y limites](../certifications/platform/tour-operational-baseline-2026-12-09.md).
+
 En cada apertura/ampliacion, enlazar certificacion fechada sin secretos desde el indice.
 Cada puerta necesita entorno, commit probado, responsable, resultado
 y referencia a evidencia. En operacion unipersonal, identificar al titular y la funcion

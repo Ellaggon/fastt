@@ -1,4 +1,5 @@
 import type { ResolvedCommissionAgreement } from "@/lib/financial/commissionAgreement"
+import { isCommissionAgreementDeclared } from "@/lib/financial/commissionAgreement"
 
 import type { CommissionSnapshot } from "../../domain/commission-snapshot"
 import type {
@@ -36,6 +37,22 @@ export async function createCommissionSnapshotForBooking(
 		providerId: input.providerId,
 		bookingId: input.bookingId,
 	})
+	if (!agreement.commercialLine || !isCommissionAgreementDeclared(agreement.agreementVersion))
+		throw Error("COMMISSION_AGREEMENT_REQUIRED")
+	if (
+		agreement.commissionRate !== undefined &&
+		(input.commissionRate !== agreement.commissionRate || input.currency !== agreement.currency)
+	)
+		throw Error("COMMISSION_AGREEMENT_MISMATCH")
+	if (
+		!Number.isFinite(input.commissionRate) ||
+		input.commissionRate < 0 ||
+		input.commissionRate > 1 ||
+		!Number.isFinite(input.commissionAmount) ||
+		input.commissionAmount < 0 ||
+		(input.commissionRate === 0 && input.commissionAmount !== 0)
+	)
+		throw Error("COMMISSION_AMOUNT_INVALID")
 	const result = await deps.commissionSnapshots.createIfAbsent({
 		...input,
 		commercialLine: agreement.commercialLine,
