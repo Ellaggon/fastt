@@ -106,21 +106,39 @@ export class FinancialReferenceRepository implements FinancialReferenceRepositor
 		reference: FinancialReference
 		created: boolean
 	}> {
-		const existing = await this.findExisting({
-			providerId: input.providerId,
-			bookingId: input.bookingId,
-			type: input.type,
-			referenceValue: input.referenceValue,
-			externalSystem: input.externalSystem,
-		})
-		if (existing) return { reference: existing, created: false }
-		const row = {
-			...input,
-			id: input.id ?? crypto.randomUUID(),
-			createdAt: new Date(),
-		}
-		await db.insert(FinancialReferenceTable).values(row as any)
+		return db.transaction(async (tx) => {
+			await tx.execute(
+				sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([input.providerId, input.bookingId, input.type, input.referenceValue, input.externalSystem ?? ""])}, 0))`
+			)
+			const [stored] = await tx
+				.select()
+				.from(FinancialReferenceTable)
+				.where(
+					and(
+						eq(FinancialReferenceTable.providerId, input.providerId),
+						eq(FinancialReferenceTable.bookingId, input.bookingId),
+						eq(FinancialReferenceTable.type, input.type),
+						eq(FinancialReferenceTable.referenceValue, input.referenceValue),
+						sql`coalesce(${FinancialReferenceTable.externalSystem}, '') = ${input.externalSystem ?? ""}`
+					)
+				)
+			if (stored) {
+				const existing = map(stored)
+				if (
+					existing.amount !== (input.amount ?? null) ||
+					existing.currency !== (input.currency ?? null)
+				)
+					throw Error("FINANCIAL_REFERENCE_CONFLICT")
+				return { reference: existing, created: false }
+			}
+			const row = {
+				...input,
+				id: input.id ?? crypto.randomUUID(),
+				createdAt: new Date(),
+			}
+			await tx.insert(FinancialReferenceTable).values(row as any)
 
-		return { reference: map(row), created: true }
+			return { reference: map(row), created: true }
+		})
 	}
 }
