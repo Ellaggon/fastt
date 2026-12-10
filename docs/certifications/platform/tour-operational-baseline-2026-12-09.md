@@ -3,8 +3,8 @@
 Status: partial
 Document type: certification
 Owner: Engineering / titular de Fastt
-Last verified: 2026-12-09
-Scope: fase 4, pasos 1 a 5; evidencia local sintetica, no certificacion alojada ni cobro real
+Last verified: 2026-12-10
+Scope: fase 4, pasos 1 a 6; evidencia local sintetica, no certificacion alojada ni cobro real
 Source of truth: paquetes locales identificados abajo, codigo candidato y fuentes historicas enlazadas
 Related code/tests: scripts/beta-release-evidence.mjs, scripts/beta-release-evidence.test.mjs, tests/integration/tour-booking-e2e.test.ts, tests/financial/commission-agreement.test.ts
 Review trigger: cambio de candidata, alcance, entorno, pruebas o disponibilidad del procesamiento documental
@@ -90,13 +90,9 @@ en `snapshot.json`. La fase 3 conserva el bloqueo documental y no se autoriza ap
 
 ## Paso 2: preparacion local ejecutada
 
-La afirmacion anterior sobre ausencia de escrituras corresponde solo al paso 1.
-El paso 2 si escribio fixtures en DB/Auth nuevos, locales y desechables, nunca
-en servicios operativos. El titular autorizo este alcance local y su limpieza.
-
-Se reutilizo `scripts/beta-auth-access-drill.mjs --tour-rehearsal`, sin portal.
-Helper y tests: `scripts/beta-tour-rehearsal{,.test}.mjs`. Sin cambio de negocio.
-Son fuentes posteriores al commit base; el reporte conserva seis huellas.
+Paso 2: fixtures autorizados en DB/Auth nuevos desechables, nunca operativos.
+Ejecutor `scripts/beta-auth-access-drill.mjs --tour-rehearsal`, sin portal;
+helper/tests `scripts/beta-tour-rehearsal{,.test}.mjs`, seis huellas posteriores a la base.
 
 Evidencias locales independientes, cada una en `artifacts/beta-environments/`:
 
@@ -122,11 +118,9 @@ Dictamen: paso 2 aprobado para preparar reservas locales; fixtures anteriores el
 
 ## Paso 3: reservas locales ejecutadas
 
-Se amplio la suite existente `tests/integration/tour-booking-e2e.test.ts`, sin
-desactivar sus cinco casos previos. El ejecutor agrega `--tour-reservations` y
-`scripts/beta-tour-reservations.mjs`; sus pruebas de entorno estan en
-`scripts/beta-tour-reservations.test.mjs`. Los cambios siguen sin commit y no son
-el deployment productivo. La copia de fuentes de cada corrida identifica lo probado.
+Suite `tests/integration/tour-booking-e2e.test.ts`, incluidos sus cinco casos previos.
+Modo `--tour-reservations`; ejecutor/tests `scripts/beta-tour-reservations{,.test}.mjs`.
+Fuentes sin commit indexadas por corrida, no el deployment productivo.
 
 Corridas locales bajo `artifacts/beta-environments/`, sin mezclar resultados:
 
@@ -148,21 +142,14 @@ con una reserva/linea/lock sin pago. Pasan los cinco casos previos de acuerdos,
 compatibilidad y busqueda/hold/confirmacion por salida. No es carga ni todas las
 intercalaciones del instante exacto de vencimiento; consultar casos en cada JSON.
 
-El ensayo solo usa PostgreSQL nuevo y sintetico. La suite usa respuestas Auth
-simuladas; en la misma corrida, antes de Vitest, el preflight valida separadamente
-Auth real local y permisos basicos. No es autenticacion de navegador end-to-end.
-Los fixtures del E2E usan USD y clasificaciones de catalogo necesarias para la
-busqueda dentro de esa base aislada; son datos ficticios, no cambio de moneda de beta
-ni publicacion en el hosting. Los nueve controles de preparacion son previos a
-crear reservas; no describen las tablas despues de Vitest.
+PostgreSQL nuevo sintetico; Auth simulado en Vitest, real local en preflight separado,
+no navegador E2E. Fixtures USD/catalogo internos, no publicacion ni cambio comercial.
+Controles de preparacion anteriores a las reservas, no estado posterior a Vitest.
 
-Vitest duro 11,9 segundos, no latencia alojada. Reporte, JSON, log e indice conservan
-2815 fuentes verificadas; dependencias locales por enlace, sin instalacion nueva.
-Sin configuracion operativa en el hijo; cero contenedores y redes restantes.
-
-Tipos en `f74b6a5b`: dos copias incompletas fallan con 10 y tres errores de archivos
-ausentes. `typecheck-v2.json` incluye `services/`: 2650 archivos, cero errores,
-ocho advertencias y 293 hints. Intentos separados; sin build ni certificacion alojada.
+Vitest: 11,9 segundos locales; 2815 fuentes verificadas, dependencias locales,
+sin configuracion operativa ni recursos restantes. Tipos en `f74b6a5b`:
+dos copias incompletas fallidas conservadas; `typecheck-v2.json` completo,
+cero errores, ocho advertencias, 293 hints. Sin build ni certificacion alojada.
 
 Validacion adicional: seis pruebas de herramientas sin omitidas y ESLint de los
 archivos afectados aprobados. La correccion SQL no se desplego en Produccion.
@@ -200,11 +187,9 @@ negocios, voucher emitido/usado/anulado, cupo, ledger unico y ausencia de pagos.
 La consulta del viajero no revela notas ni reservas ajenas. Pasan regresiones previas
 de cancelacion financiera y matriz de check-in.
 
-La base parcial conserva 2815 huellas y tipos sin errores. La ampliacion conserva
-2820 fuentes verificadas por corrida, copia, casos, logs y limpieza. Tipos ampliados
-en `c82b17e4/typecheck-v2.json`: 2655 archivos, cero errores, ocho advertencias y
-294 hints; copia de 3037 fuentes, sin configuracion operativa. Siete pruebas
-de herramientas y ESLint aprobados; no sumar estas ejecuciones como una sola.
+Ampliacion: 2820 fuentes verificadas y limpieza. `c82b17e4/typecheck-v2.json`:
+cero errores, ocho advertencias, 294 hints; siete controles del ejecutor y ESLint
+aprobados. Sin configuracion operativa; no sumar corridas independientes.
 
 La ampliacion reutiliza la cancelacion en `executeBookingCancellation`: el viajero
 solo consulta y confirma su reserva con cotizacion vigente y motivo fijo. Se prueban
@@ -215,10 +200,9 @@ Revision visual local en LibreWolf: `auth-access-ba116834-51ce-4aff-acaa-6a021e4
 `browser-observation.json` conserva controles y hash: dialogo, cotizacion, bloqueo
 durante carga, Escape/foco, conservar sin cancelar y confirmacion con voucher anulado.
 Se corrigieron mensaje contradictorio, codigo de presentacion y etiqueta de estado.
-Desktop observado; movil no certificado. Previo: `556c3422` y `68d5a179` fallaron
-por exigir Admin al revisor limitado; `f45b0d85` creo reserva pero el proceso termino
-no-cero. No se suman como aprobados. Ensayo final retirado; guardrails 151 aprobados
-en 30 archivos, separados de integracion. Repetir con `--tour-browser` (20 min maximo).
+Solo desktop; movil no certificado. Fallos previos de permisos del ensayo conservados,
+no aprobados. Recursos finales retirados; guardrails separados: 151 en 30 archivos.
+Repetir con `--tour-browser` (20 min maximo).
 
 Avisos de confirmacion/cancelacion para viajero y owner usan `DomainEventOutbox`
 en la transaccion, sin tablas nuevas. Se prueban fallo de transporte, reintento,
@@ -234,20 +218,63 @@ finalizada, UI alojada ni devolucion ejecutada. Puede prepararse el paso 5 local
 
 ## Paso 5: evidencia financiera local
 
-Modo `--tour-finance`, mismo ejecutor aislado. Directorios `auth-access-`:
-`af3178ef-f8a9-4fa2-bcd9-6466d4070d8a` fallo (import de esquema y prueba sin
-contrapartida); `72fc582f-4ee8-4232-a25b-4f8f69670335` tres aprobados intermedios;
-`df9ecb23-62bb-415c-9eeb-6c16ac8e9e60` tres finales aprobados; regresiones separadas
-`d1059844-a897-4159-93ec-b08afd2df7fa` nueve reservas y
-`c2718c3f-052c-45e3-8d6e-d8a24c17a13c` ocho operaciones aprobadas.
+Modo `--tour-finance`, ejecutor aislado. Historico inicial (exencion cero):
+`auth-access-df9ecb23-62bb-415c-9eeb-6c16ac8e9e60`, tres casos aprobados.
+Permisos, referencias y conciliacion probados; no acreditaba base no-cero ni ciclo
+conectado. Intentos anteriores conservados en artefactos, no sumados como cobertura.
+La ampliacion siguiente reemplaza ese limite tecnico, no autoriza deuda exigible.
 
-Controles: guest/otro negocio rechazados, staff sin pagos, owner autorizado;
-referencias repetidas sin duplicado y con importe distinto rechazadas; importes
-invalidos rechazados; contrato/pago/contrapartida coinciden o muestran discrepancia.
-Comision identifica aceptacion congelada, rechaza ausencia y tasa/importe ajenos;
-fixture de exencion cero, no tarifa comercial. Confirmar/conciliar no crea comision.
+## Ampliacion del 1%: 2026-12-10
 
-Dictamen limitado: registro y cotejo sintetico aprobados, sin banco ni dinero.
-No acredita devengo por prestacion, base no-cero, factura o cobro de comision:
-no hay comando operativo completo conectado para ese ciclo. Paso 5 comercial parcial;
-no confundir snapshot probado con deuda exigible. Pendiente en backlog financiero.
+Fuentes: `src/modules/financial/domain/tour-commission-assessment.ts`,
+`tests/financial/tour-commission-one-percent.test.ts` y casos `step five:` del E2E.
+Paquetes `auth-access-` bajo `artifacts/beta-environments/`, sin sumar intentos:
+`a1c112be-7ab4-4c62-b597-637d99de5c2c` fallo de fixture por token compartido;
+`cc549a13-2d48-4922-813b-58c7c9828c95` 49 aprobados, cobertura por grupo en
+`coverage-summary.json`; `3d22e688-c586-47c9-a41d-360b0bb9b0b5` circuito conectado,
+50 aprobados (45 decisiones y cinco integraciones), sin omitir seleccionados.
+JSON/log/indices conservan casos y fuentes; intentos intermedios no eliminados.
+
+F5-01..09: cobros, partidas/descuentos/impuestos, refunds, prestacion, acuerdo,
+moneda/redondeo entero half-up, reintentos/concurrencia, documento/cobro y permisos.
+USD 80 generan USD 0,80; dos registros USD 0,40 completan el importe. Locks
+evitan snapshots/referencias duplicados; cambios incompatibles se rechazan.
+El circuito conectado lee fuentes persistidas, exige conciliacion revisada y
+prestacion declarada tras asistencia/fecha prevista; conserva desglose, asignaciones
+y huella en auditoria. Fuentes modificadas invalidan el calculo. Sin tablas nuevas.
+Endpoint y reproduccion: [runbook](../../runbooks/private-beta-release.md), finanzas.
+Solo gestor autorizado, HTTP/DB loopback y flag apagado por defecto. No es UI/hosting.
+Paso 5 tecnico sintetico conectado aprobado; no acredita prestacion independiente,
+factura fiscal, dinero bancario ni deuda exigible. Refund posterior conserva original
+sin asiento automatico. FIN-01 retiene habilitacion operativa/UI y ciclo fiscal.
+Regresiones: `ba311197-28a7-4e3f-af44-da888b24a683` nueve reservas y
+`7f4854bf-262f-4c2e-93e2-b8c3c5830e57` ocho operaciones. Ejecutores: ocho controles.
+Tipos: `ca5a8a9d-6a22-4b7c-b105-33ac9d5a7dec/typecheck-v3.json`, cero errores,
+ocho advertencias y 298 hints; intento v2 fallido conservado. Lint/documentacion
+aprobados; 2824 fuentes verificadas por corrida y recursos propios retirados.
+
+## Paso 6: devoluciones, disputas y ajustes locales
+
+Modo `--tour-refunds`; fuentes: casos `step six:` del E2E,
+`tests/financial/tour-commission-adjustments.test.ts` y mismo endpoint de ensayo.
+Paquetes `auth-access-`: `27811fd0-d7c4-4987-98e7-19da3afdb11a` fallo de replay
+concurrente por orden JSON; `091e1e91-27d7-4b9e-b57a-edfd434edcb5` 27 intermedios;
+`6c267780-0861-4fce-8b85-dc4048a60629` final, 27 aprobados (21 decisiones, seis
+integraciones), sin omitir seleccionados. Huellas canonicas corrigen el replay.
+F6-01 parcial/total/impuestos/saldos; F6-02 pendiente/fallida/exceso; F6-03 disputa
+abierta/aceptada/desestimada; F6-04 acuerdo/moneda/importes; F6-05 cancelacion y
+ledger sin transferencia; F6-06 repeticion y cadena de ajustes. Permisos y revision
+obsoleta probados en integracion. Dos llamadas concurrentes producen un solo ajuste.
+La comision original permanece inmutable; cada ajuste guarda entradas, fuentes,
+actor y diferencia. USD 80 devueltos en dos tramos reducen comision USD 0,80 a cero;
+el saldo a favor no ejecuta transferencia ni genera nota fiscal. Disputas conservan
+resolucion; cerrarlas no crea devolucion ni permite reabrirlas mediante un replay.
+Tras ajustar, nuevos cobros/documentos requieren revision manual, no automatismo.
+Dictamen: paso 6 tecnico local aprobado; no acredita UI/hosting, arbitraje real,
+prestacion independiente, banco ni asiento fiscal/contable. Paso 7 integrado pendiente.
+Regresiones: `d46a65bc-710b-43a2-9d8c-bf93e2b458d9` 50 financieras,
+`f8c9e362-ca7f-42af-bcfa-3b0a7a8a6e3a` ocho operaciones y
+`f69122d3-eb28-429a-9b95-ab4ab4df620c` nueve reservas; nueve controles del ejecutor.
+Indices verifican 2825 fuentes por corrida; limpieza propia confirmada.
+Tipos: `477ed8df-7d2a-4230-8713-84468ee0fb18/typecheck-v4.json`, cero errores,
+ocho advertencias y 300 hints; v3 fallido conservado. Lint y documentos aprobados.

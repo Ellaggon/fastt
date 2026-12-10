@@ -25,12 +25,14 @@ const reservationMode = process.argv.includes("--tour-reservations")
 const operationsMode = process.argv.includes("--tour-operations")
 const tourBrowserMode = process.argv.includes("--tour-browser")
 const financeMode = process.argv.includes("--tour-finance")
+const refundsMode = process.argv.includes("--tour-refunds")
 const tourMode =
 	process.argv.includes("--tour-rehearsal") ||
 	reservationMode ||
 	operationsMode ||
 	tourBrowserMode ||
-	financeMode
+	financeMode ||
+	refundsMode
 if (tourMode && portalMode) throw Error("Tour preparation does not enable the recovery portal")
 let portalChild
 let networkCreated = false,
@@ -461,7 +463,7 @@ try {
 		}
 		report.tourRehearsal.stepTwoPassed = true
 		report.scope = "phase-four-step-two-local-synthetic-preparation-not-reservation-certification"
-		if (reservationMode || operationsMode || tourBrowserMode || financeMode) {
+		if (reservationMode || operationsMode || tourBrowserMode || financeMode || refundsMode) {
 			stage = "tour-reservation-tests"
 			report.operationalIdentitiesReadInParentForIsolation = true
 			const result = await runTourReservationTests({
@@ -472,16 +474,25 @@ try {
 				anonKey,
 				operations: operationsMode,
 				finance: financeMode,
+				refunds: refundsMode,
 				browserUser: tourBrowserMode ? users.find((user) => user.role === "provider") : undefined,
 			})
 			report[
-				financeMode ? "financeTests" : operationsMode ? "operationTests" : "reservationTests"
+				refundsMode
+					? "refundTests"
+					: financeMode
+						? "financeTests"
+						: operationsMode
+							? "operationTests"
+							: "reservationTests"
 			] = result
-			report.scope = financeMode
-				? "phase-four-step-five-local-tour-financial-evidence-not-money-or-accrual"
-				: operationsMode
-					? "phase-four-step-four-local-tour-operations-guest-cancellation-log-notifications-not-hosted"
-					: "phase-four-step-three-local-tour-reservation-integration-not-hosted-ui"
+			report.scope = refundsMode
+				? "phase-four-step-six-local-refunds-disputes-adjustments-not-money-or-fiscal-credit"
+				: financeMode
+					? "phase-four-step-five-local-tour-financial-evidence-not-money-or-accrual"
+					: operationsMode
+						? "phase-four-step-four-local-tour-operations-guest-cancellation-log-notifications-not-hosted"
+						: "phase-four-step-three-local-tour-reservation-integration-not-hosted-ui"
 			if (!result.passed) throw Error("Tour integration tests failed")
 		}
 		if (tourBrowserMode) {

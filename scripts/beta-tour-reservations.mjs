@@ -16,45 +16,79 @@ const fingerprint = (value) => {
 	)
 }
 
-export function assessTourTestReport(report, exitCode, operations = false, finance = false) {
+export function assessTourTestReport(
+	report,
+	exitCode,
+	operations = false,
+	finance = false,
+	refunds = false
+) {
 	const cases = (report.testResults ?? []).flatMap((file) => file.assertionResults ?? [])
 	const selected = cases.filter((item) =>
-		finance
-			? item.fullName.includes("step five:")
-			: operations
-				? /step four:|quotes before cancellation|authorizes trip\/check-in matrix/.test(
-						item.fullName
-					)
-				: !item.fullName.includes("step four:") &&
-					!item.fullName.includes("step five:") &&
-					!item.fullName.includes("browser preparation:")
+		refunds
+			? /step six:|step six commission adjustments/.test(item.fullName)
+			: finance
+				? /step five:|one percent tour commission/.test(item.fullName)
+				: operations
+					? /step four:|quotes before cancellation|authorizes trip\/check-in matrix/.test(
+							item.fullName
+						)
+					: !item.fullName.includes("step four:") &&
+						!item.fullName.includes("step five:") &&
+						!item.fullName.includes("step six:") &&
+						!item.fullName.includes("browser preparation:")
 	)
-	const required = finance
-		? ["tour collection", "tour finance rejects", "tour commission binds"]
-		: operations
+	const required = refunds
+		? [
+				"F6-01",
+				"F6-02",
+				"F6-03",
+				"F6-04",
+				"F6-05",
+				"F6-06",
+				"connected refund",
+				"dispute blocks",
+				"tour cancellation ledger",
+			]
+		: finance
 			? [
-					"provider attendance",
-					"no-show replay",
-					"guest_cancelled",
-					"provider_cancelled",
-					"quotes before cancellation",
-					"authorizes trip/check-in matrix",
-					"guest cancellation previews",
-					"booking notifications persist retries",
+					"tour collection",
+					"tour finance rejects",
+					"tour commission binds",
+					"one percent persists",
+					"connected local commission workflow",
+					"F5-01",
+					"F5-02",
+					"F5-03",
+					"F5-04",
+					"F5-05",
+					"F5-06",
+					"F5-07",
 				]
-			: [
-					"competing tour holds",
-					"expired tour hold",
-					"expiry racing confirmation",
-					"tour confirmation freezes terms",
-				]
+			: operations
+				? [
+						"provider attendance",
+						"no-show replay",
+						"guest_cancelled",
+						"provider_cancelled",
+						"quotes before cancellation",
+						"authorizes trip/check-in matrix",
+						"guest cancellation previews",
+						"booking notifications persist retries",
+					]
+				: [
+						"competing tour holds",
+						"expired tour hold",
+						"expiry racing confirmation",
+						"tour confirmation freezes terms",
+					]
 	return {
 		cases,
 		selected,
 		passed:
 			exitCode === 0 &&
 			report.success === true &&
-			selected.length === (finance ? 3 : operations ? 8 : 9) &&
+			selected.length === (refunds ? 27 : finance ? 50 : operations ? 8 : 9) &&
 			selected.every((item) => item.status === "passed") &&
 			required.every((name) => selected.some((item) => item.fullName.includes(name))),
 	}
@@ -101,6 +135,7 @@ export async function runTourReservationTests({
 	operations = false,
 	browserUser,
 	finance = false,
+	refunds = false,
 }) {
 	// Read operational identities only in the parent; never pass those URLs to the test child.
 	const operational = parse(readFileSync(join(root, ".env")))
@@ -147,12 +182,16 @@ export async function runTourReservationTests({
 	symlinkSync(join(root, "node_modules"), join(source, "node_modules"), "dir")
 	const output = join(dir, "reservation-tests.json")
 	const selected = "tests/integration/tour-booking-e2e.test.ts"
-	const supplemental = operations
-		? [
-				"tests/integration/refund-cancellation-engine.test.ts",
-				"tests/integration/tour-check-in-and-guest-trip.test.ts",
-			]
-		: []
+	const supplemental = refunds
+		? ["tests/financial/tour-commission-adjustments.test.ts"]
+		: finance
+			? ["tests/financial/tour-commission-one-percent.test.ts"]
+			: operations
+				? [
+						"tests/integration/refund-cancellation-engine.test.ts",
+						"tests/integration/tour-check-in-and-guest-trip.test.ts",
+					]
+				: []
 	const args = [
 		"exec",
 		"vitest",
@@ -162,13 +201,15 @@ export async function runTourReservationTests({
 		selected,
 		...supplemental,
 		"--testNamePattern",
-		finance
-			? "step five:"
-			: browserUser
-				? "browser preparation:"
-				: operations
-					? "step four:|quotes before cancellation|authorizes trip/check-in matrix"
-					: "^(?!.*(?:step four:|step five:|browser preparation:))",
+		refunds
+			? "step six:|step six commission adjustments"
+			: finance
+				? "step five:|one percent tour commission"
+				: browserUser
+					? "browser preparation:"
+					: operations
+						? "step four:|quotes before cancellation|authorizes trip/check-in matrix"
+						: "^(?!.*(?:step four:|step five:|step six:|browser preparation:))",
 		"--maxWorkers=1",
 		"--no-file-parallelism",
 		"--reporter=json",
@@ -206,7 +247,7 @@ export async function runTourReservationTests({
 		cases,
 		selected: assessed,
 		passed: assessedPassed,
-	} = assessTourTestReport(report, execution.exitCode, operations, finance)
+	} = assessTourTestReport(report, execution.exitCode, operations, finance, refunds)
 	const executed = browserUser
 		? cases.filter((item) => item.fullName.includes("browser preparation:"))
 		: assessed
@@ -223,13 +264,15 @@ export async function runTourReservationTests({
 		startedAt,
 		finishedAt: new Date().toISOString(),
 		tests: executed.length,
-		selection: finance
-			? "step-five-tour-financial-evidence"
-			: browserUser
-				? "browser-fixture-preparation"
-				: operations
-					? "step-four-provider-operations"
-					: "step-three-reservations",
+		selection: refunds
+			? "step-six-refunds-disputes-adjustments"
+			: finance
+				? "step-five-tour-financial-evidence"
+				: browserUser
+					? "browser-fixture-preparation"
+					: operations
+						? "step-four-provider-operations"
+						: "step-three-reservations",
 		passedTests: cases.filter((item) => item.status === "passed").length,
 		cases: cases.map((item) => ({ name: item.fullName, status: item.status })),
 		selected,

@@ -209,7 +209,7 @@ hecho de elegir el piloto. Tampoco se autoriza contratar Render u otro servicio 
 
 ## Registro de apertura y decision go/no-go
 
-Ensayos locales sinteticos de tours (pasos 2, 3 y 4 de la hoja de ruta operativa):
+Ensayos locales sinteticos de tours (pasos 2 a 6 de la hoja de ruta operativa):
 
 ```sh
 node --test scripts/beta-tour-rehearsal.test.mjs scripts/beta-tour-reservations.test.mjs scripts/beta-portal-recovery.test.mjs
@@ -218,6 +218,7 @@ node scripts/beta-auth-access-drill.mjs --tour-reservations
 node scripts/beta-auth-access-drill.mjs --tour-operations
 node scripts/beta-auth-access-drill.mjs --tour-browser
 node scripts/beta-auth-access-drill.mjs --tour-finance
+node scripts/beta-auth-access-drill.mjs --tour-refunds
 ```
 
 Requiere Docker e imagenes del ejecutor. Cada comando crea DB/Auth nuevos y retira
@@ -230,11 +231,31 @@ seleccionado. Vitest filtra los casos del otro paso y simula Auth, separado del 
 Operaciones cubre proveedor, voucher, cancelacion propia del viajero y avisos en log;
 no entrega real de correo, hosting ni documentos. `--tour-browser` abre un acceso
 local sintetico durante 20 minutos; cerrar con SIGINT, sin credenciales reales.
-Finanzas exige tres casos propios de tours y `financeTests.passed`: registro externo,
-conciliacion y snapshot contractual; no prueba banco, deuda, devengo ni comision pagada.
+Finanzas exige 50 casos y `financeTests.passed`: 45 decisiones y cinco integraciones
+de tours. Incluye registro externo, conciliacion, snapshot contractual y circuito
+conectado de prestacion declarada, calculo del 1%, documento y cobros sinteticos.
+El endpoint `src/pages/api/internal/financial/tour-commission-rehearsal.ts` exige
+`FASTT_TOUR_FINANCE_REHEARSAL_ENABLED=true`, datos de test, HTTP y DB en loopback,
+sesion con gestion de pagos y reserva propia del negocio. El test habilita el flag;
+no activarlo en configuracion operativa. Comandos: `complete_service`, `assess`,
+`document`, `record_collection`; esquema en `src/lib/financial/tourCommissionRehearsal.ts`.
+Conserva entradas, fuentes y resultado en auditoria de reserva, sin tablas nuevas.
+Cambiar fuentes invalida el calculo; reintentos compatibles no duplican registros.
+No prueba banco, deuda exigible, prestacion independiente ni factura fiscal.
+
+Devoluciones exige 27 casos (21 decisiones y seis integraciones) y `refundTests.passed`.
+Reutiliza el endpoint local anterior: `open_dispute`, `resolve_dispute` y `adjust`.
+El ajuste exige desglose/asignaciones actuales, referencia unica y
+`expectedSourceFingerprint` del calculo o ajuste anterior, mas conciliacion revisada.
+Conserva original e historial; disputas abiertas y fuentes obsoletas bloquean.
+Resolucion de disputa no mueve dinero; devolucion pendiente no se cuenta como realizada.
+Devolucion total permite ajustar a cero, no crear un devengo nuevo sin cobro previo.
+Tras un ajuste, documento/cobro adicional quedan bloqueados para revision manual.
+No sustituye fiscalidad, banco, arbitraje ni una interfaz operativa alojada.
 
 Revisar `result`, `resourcesRemoved`, `tourRehearsal.stepTwoPassed` y
-`reservationTests.passed` u `operationTests.passed` en `report.json` bajo
+`reservationTests.passed`, `operationTests.passed`, `financeTests.passed` o
+`refundTests.passed` en `report.json` bajo
 `artifacts/beta-environments/auth-access-<id>/`. Alli quedan copia de fuentes,
 indice SHA-256, JSON y log de Vitest. Se reutilizan dependencias locales; `.env`
 solo se lee en el padre para excluir huellas operativas, nunca se copia al hijo.
