@@ -107,8 +107,15 @@ export class FinancialReferenceRepository implements FinancialReferenceRepositor
 		created: boolean
 	}> {
 		return db.transaction(async (tx) => {
+			const idempotencyKey = {
+				providerId: input.providerId,
+				bookingId: input.bookingId,
+				type: input.type,
+				referenceValue: input.referenceValue,
+				externalSystem: input.externalSystem ?? "",
+			}
 			await tx.execute(
-				sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([input.providerId, input.bookingId, input.type, input.referenceValue, input.externalSystem ?? ""])}, 0))`
+				sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify(idempotencyKey)}, 0))`
 			)
 			const [stored] = await tx
 				.select()
