@@ -64,11 +64,17 @@ test("operations evidence requires every selected case and distinguishes intenti
 	assert.equal(assessTourTestReport(report, 0, true).passed, false)
 })
 
-test("finance evidence requires the three tour scenarios without borrowing other steps", () => {
+test("finance evidence requires decision and persistence scenarios without borrowing other steps", () => {
 	const names = [
 		"step five: tour collection",
 		"step five: tour finance rejects",
 		"step five: tour commission binds",
+		"step five: one percent persists",
+		"step five: connected local commission workflow",
+		...Array.from(
+			{ length: 45 },
+			(_, i) => `one percent tour commission F5-0${(i % 8) + 1} case ${i}`
+		),
 	]
 	const report = {
 		success: true,
@@ -78,4 +84,27 @@ test("finance evidence requires the three tour scenarios without borrowing other
 	assert.equal(assessTourTestReport(report, 0, false, false).passed, false)
 	report.testResults[0].assertionResults[0].status = "skipped"
 	assert.equal(assessTourTestReport(report, 0, false, true).passed, false)
+})
+
+test("refund evidence requires all decision groups and connected tour scenarios", () => {
+	const names = [
+		"step six: connected refund partial",
+		"step six: connected refund total",
+		"step six: dispute blocks upheld",
+		"step six: dispute blocks dismissed",
+		"step six: pending refund blocks",
+		"step six: tour cancellation ledger",
+		...Array.from(
+			{ length: 21 },
+			(_, i) => `step six commission adjustments F6-0${(i % 6) + 1} case ${i}`
+		),
+	]
+	const report = {
+		success: true,
+		testResults: [{ assertionResults: names.map((fullName) => ({ fullName, status: "passed" })) }],
+	}
+	assert.equal(assessTourTestReport(report, 0, false, false, true).passed, true)
+	assert.equal(assessTourTestReport(report, 0, false, true).passed, false)
+	report.testResults[0].assertionResults[0].status = "skipped"
+	assert.equal(assessTourTestReport(report, 0, false, false, true).passed, false)
 })

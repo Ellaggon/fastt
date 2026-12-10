@@ -48,11 +48,20 @@ import { publishComplianceOutbox } from "@/lib/casework/compliance-casework"
 import * as emailTransport from "@/lib/email/sendTransactionalEmail"
 import { POST as recordTransaction } from "@/pages/api/internal/financial/transactions"
 import { POST as recordSettlement } from "@/pages/api/internal/financial/settlements"
+import { POST as recordReference } from "@/pages/api/internal/financial/references"
+import { POST as tourFinanceRehearsal } from "@/pages/api/internal/financial/tour-commission-rehearsal"
 import { GET as readReconciliation } from "@/pages/api/internal/financial/reconciliation"
 import { POST as reviewReconciliation } from "@/pages/api/internal/financial/reconciliation-matches/review"
 import { resolveCommissionAgreementForBooking } from "@/lib/financial/resolveCommissionAgreementForBooking"
 import { createCommissionSnapshotForBooking } from "@/modules/financial/public"
-import { commissionSnapshotRepository } from "@/container/financial.container"
+import {
+	commissionSnapshotRepository,
+	financialReferenceRepository,
+} from "@/container/financial.container"
+import {
+	assessTourCommission,
+	reviewTourCommissionCollection,
+} from "@/modules/financial/domain/tour-commission-assessment"
 import { guestTripQueryRepository } from "@/container/booking.container"
 import { getGuestTripConfirmation } from "@/modules/booking/application/use-cases/get-guest-trip-confirmation"
 import { searchOffers, inventoryHoldRepository } from "@/container"
@@ -139,15 +148,19 @@ async function seedTourCommercialReady(params: {
 	occupancy: { adults: number; children: number; infants: number }
 	unitPrice?: number
 	agreementRelease?: boolean
+	providerId?: string
+	commissionPercent?: number
 }) {
+	const providerId = params.providerId ?? "prov_test"
 	const unitPrice = params.unitPrice ?? 80
 	const occupancyKey = buildOccupancyKey(params.occupancy)
 
 	await db
 		.insert(Provider)
-		.values({ id: "prov_test", legalName: "Provider prov_test" })
+		.values({ id: providerId, legalName: "Synthetic provider" })
 		.onConflictDoNothing()
-	if (params.agreementRelease !== false) await ensureTourCommercialAgreementFixture("prov_test")
+	if (params.agreementRelease !== false)
+		await ensureTourCommercialAgreementFixture(providerId, params.commissionPercent)
 
 	await upsertGeoPlace({
 		id: params.geoPlaceId,
@@ -163,7 +176,7 @@ async function seedTourCommercialReady(params: {
 			id: params.productId,
 			name: "City Tour",
 			productType: "Tour",
-			providerId: "prov_test",
+			providerId,
 		} as any)
 		.onConflictDoNothing()
 	await db
@@ -237,7 +250,7 @@ async function seedTourCommercialReady(params: {
 	} as any)
 
 	await assignTourRatePlanPolicies({
-		ownerProviderId: "prov_test",
+		ownerProviderId: providerId,
 		ratePlanId: params.ratePlanId,
 	})
 
@@ -308,11 +321,16 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 	afterEach(() => {
 		vi.unstubAllEnvs()
 		vi.restoreAllMocks()
+		vi.useRealTimers()
 	})
 	async function reservationScenario(
 		run: (fixture: any) => Promise<void>,
 		maxPax = 2,
-		operations = false
+		operations = false,
+		commercial: { providerId: string; commissionPercent: number } = {
+			providerId: "prov_test",
+			commissionPercent: 0,
+		}
 	) {
 		vi.stubEnv("LOCAL_QA_AUTH_ENABLED", "false")
 		vi.stubEnv("TOURS_CHECKOUT_ENABLED", "true")
@@ -335,6 +353,8 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 		const occupancy = { adults: 1, children: 0, infants: 0 }
 		await db.insert(User).values({ id: guestId, email }).onConflictDoNothing()
 		await seedTourCommercialReady({
+			providerId: commercial.providerId,
+			commissionPercent: commercial.commissionPercent,
 			productId: `step-three-product-${suffix}`,
 			geoPlaceId: `step-three-geo-${suffix}`,
 			variantId,
@@ -373,19 +393,21 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 				}),
 			} as any)
 		const actors: Record<string, SupabaseTestUser> = { [token]: { id: guestId, email } }
+		const actorToken = (actor: string) =>
+			commercial.providerId === "prov_test" ? actor : `${actor}-${suffix}`
 		if (operations) {
 			vi.stubEnv("FASTT_BOOKING_NOTIFICATIONS_ENABLED", "true")
 			await db
 				.insert(Provider)
 				.values({ id: `foreign-${suffix}`, legalName: "Synthetic foreign provider" })
 			for (const [actor, providerId] of [
-				["owner", "prov_test"],
-				["staff", "prov_test"],
+				["owner", commercial.providerId],
+				["staff", commercial.providerId],
 				["foreign", `foreign-${suffix}`],
 			]) {
 				const id = `${actor}-${suffix}`
-				actors[actor] = { id, email: `${id}@fastt.test` }
-				await db.insert(User).values(actors[actor])
+				actors[actorToken(actor)] = { id, email: `${id}@fastt.test` }
+				await db.insert(User).values(actors[actorToken(actor)])
 				await db.insert(ProviderUser).values({
 					id: crypto.randomUUID(),
 					providerId,
@@ -398,7 +420,7 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 			route({
 				request: makeAuthedJsonRequest({
 					path: "/api/booking/synthetic-action",
-					token: actor === "guest" ? token : actor,
+					token: actor === "guest" ? token : actorToken(actor),
 					body,
 				}),
 			} as any)
@@ -412,16 +434,352 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 		) => {
 			const request = makeAuthedJsonRequest({
 				path: `/api/trips/${bookingId}/cancel`,
-				token: actor === "guest" ? token : actor,
+				token: actor === "guest" ? token : actorToken(actor),
 				body,
 			})
 			if (origin) request.headers.set("origin", origin)
 			return guestCancelPost({ request, params: { bookingId } } as any)
 		}
 		await withSupabaseAuthStub(actors, () =>
-			run({ hold, confirm, variantId, ratePlanId, checkIn, userId, action, trip, guestCancel })
+			run({
+				hold,
+				confirm,
+				variantId,
+				ratePlanId,
+				checkIn,
+				userId,
+				action,
+				trip,
+				guestCancel,
+				providerId: commercial.providerId,
+			})
 		)
 	}
+
+	async function adjustmentScenario(run: (context: any) => Promise<void>) {
+		const providerId = `step-six-${crypto.randomUUID()}`
+		await reservationScenario(
+			async ({ hold, confirm, action }) => {
+				const confirmed = await confirm(await readJson(await hold()))
+				expect(confirmed.status).toBe(200)
+				const { bookingId } = await readJson(confirmed)
+				vi.stubEnv("FASTT_TOUR_FINANCE_REHEARSAL_ENABLED", "true")
+				const call = (body: Record<string, unknown>, actor = "owner") =>
+					action(tourFinanceRehearsal, actor, { bookingId, ...body })
+				expect((await action(checkInPost, "owner", { bookingId })).status).toBe(200)
+				const [booking] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+				vi.useFakeTimers({ toFake: ["Date"] })
+				vi.setSystemTime(new Date(`${booking.checkOutDate}T12:00:00Z`))
+				expect(
+					(await call({ action: "complete_service", evidenceReference: "SYNTHETIC-SERVICE" }))
+						.status
+				).toBe(200)
+				const [line] = await db
+					.select()
+					.from(BookingLineItem)
+					.where(eq(BookingLineItem.bookingId, bookingId))
+				const record = async (
+					amount: number,
+					reference: string,
+					status = "recorded",
+					type = "refund"
+				) => {
+					const response = await action(recordTransaction, "owner", {
+						bookingId,
+						type,
+						status,
+						amount,
+						currency: "USD",
+						externalReference: reference,
+						pspProvider: "synthetic-external",
+						source: "operator_entry",
+					})
+					expect(response.status).toBe(201)
+					return (await readJson(response)).transaction
+				}
+				const payment = await record(80, "SYNTHETIC-CAPTURE", "recorded", "capture")
+				expect(
+					(
+						await action(recordSettlement, "owner", {
+							bookingId,
+							settlementReference: "SYNTHETIC-SETTLEMENT",
+							amount: 80,
+							currency: "USD",
+							source: "operator_entry",
+						})
+					).status
+				).toBe(201)
+				const review = async () => {
+					expect(
+						(
+							await action(reviewReconciliation, "owner", {
+								bookingId,
+								reviewNote: "Synthetic evidence review; no bank verification",
+							})
+						).status
+					).toBe(200)
+				}
+				await review()
+				const assess = {
+					action: "assess",
+					parts: [
+						{
+							id: "service",
+							bookingLineItemId: line.id,
+							kind: "service",
+							amountMinor: 8000,
+							discountMinor: 0,
+						},
+					],
+					allocations: [
+						{ transactionId: payment.id, allocations: [{ lineId: "service", amountMinor: 8000 }] },
+					],
+				}
+				const response = await call(assess)
+				expect(response.status).toBe(200)
+				const original = (await readJson(response)).state
+				expect((await call({ action: "document" })).status).toBe(200)
+				expect(
+					(
+						await call({
+							action: "record_collection",
+							reference: "SYNTHETIC-COMMISSION",
+							amountMinor: 80,
+							currency: "USD",
+						})
+					).status
+				).toBe(200)
+				await run({ call, assess, original, record, review, bookingId, action })
+			},
+			2,
+			true,
+			{ providerId, commissionPercent: 1 }
+		)
+	}
+
+	it.each([40, 80])(
+		"step six: F6-01 connected refund %i adjusts once and preserves original",
+		async (amount) => {
+			await adjustmentScenario(
+				async ({ call, assess, original, record, review, bookingId }: any) => {
+					const refund = await record(amount, "SYNTHETIC-REFUND")
+					const command = {
+						...assess,
+						action: "adjust",
+						adjustmentReference: "SYNTHETIC-ADJUSTMENT",
+						expectedSourceFingerprint: original.sourceFingerprint,
+						allocations: [
+							...assess.allocations,
+							{
+								transactionId: refund.id,
+								allocations: [{ lineId: "service", amountMinor: amount * 100 }],
+							},
+						],
+					}
+					expect((await call(command)).status).toBe(409)
+					await review()
+					expect((await call(command, "staff")).status).toBe(403)
+					expect((await call(command, "guest")).status).toBe(404)
+					expect((await call(command, "foreign")).status).toBe(404)
+					const results = await Promise.all([call(command), call(command)])
+					expect(results.map((r: Response) => r.status)).toEqual([200, 200])
+					const result = await readJson(results[0])
+					expect(result.state.assessment).toEqual(original.assessment)
+					expect(result.state.adjustments).toHaveLength(1)
+					expect(result.state.adjustments[0]).toMatchObject({
+						deltaMinor: -amount,
+						creditDueMinor: amount,
+						transferExecuted: false,
+						assessment: { commissionMinor: 80 - amount },
+					})
+					expect(
+						(await call({ ...command, expectedSourceFingerprint: "0".repeat(64) })).status
+					).toBe(409)
+					expect((await call({ action: "document" })).status).toBe(409)
+					expect(
+						(
+							await call({
+								action: "record_collection",
+								reference: "EXTRA",
+								amountMinor: 1,
+								currency: "USD",
+							})
+						).status
+					).toBe(409)
+					const [stored] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+					expect(
+						(stored.lifecycleAuditJson as any).tourCommissionRehearsal.adjustments
+					).toHaveLength(1)
+					if (amount === 40) {
+						const nextRefund = await record(40, "SYNTHETIC-SECOND-REFUND")
+						await review()
+						const next = {
+							...command,
+							adjustmentReference: "SYNTHETIC-SECOND-ADJUSTMENT",
+							allocations: [
+								...command.allocations,
+								{
+									transactionId: nextRefund.id,
+									allocations: [{ lineId: "service", amountMinor: 4000 }],
+								},
+							],
+						}
+						expect((await call(next)).status).toBe(409)
+						const response = await call({
+							...next,
+							expectedSourceFingerprint: result.state.adjustments[0].sourceFingerprint,
+						})
+						expect(response.status).toBe(200)
+						const final = (await readJson(response)).state
+						expect(final.assessment).toEqual(original.assessment)
+						expect(final.adjustments).toHaveLength(2)
+						expect(final.adjustments[0]).toEqual(result.state.adjustments[0])
+						expect(final.adjustments[1]).toMatchObject({
+							deltaMinor: -40,
+							creditDueMinor: 80,
+							assessment: { commissionMinor: 0 },
+							transferExecuted: false,
+						})
+						expect((await call(command)).status).toBe(409)
+					}
+				}
+			)
+		}
+	)
+
+	it.each(["upheld", "dismissed"])(
+		"step six: F6-03 dispute blocks and %s resolution replays without executing refund",
+		async (decision) => {
+			await adjustmentScenario(async ({ call, assess, original, bookingId }: any) => {
+				const dispute = {
+					action: "open_dispute",
+					reference: "SYNTHETIC-DISPUTE",
+					reason: "Synthetic disagreement",
+				}
+				expect(
+					(
+						await call({
+							action: "resolve_dispute",
+							reference: "MISSING",
+							decision: "dismissed",
+							note: "No record",
+						})
+					).status
+				).toBe(409)
+				const first = await readJson(await call(dispute))
+				expect((await readJson(await call(dispute))).state.disputes).toEqual(first.state.disputes)
+				expect((await call({ ...dispute, reason: "Changed reason" })).status).toBe(409)
+				expect((await call({ action: "document" })).status).toBe(409)
+				expect(
+					(
+						await call({
+							...assess,
+							action: "adjust",
+							adjustmentReference: "DISPUTED",
+							expectedSourceFingerprint: original.sourceFingerprint,
+						})
+					).status
+				).toBe(409)
+				const resolve = {
+					action: "resolve_dispute",
+					reference: dispute.reference,
+					decision,
+					note: "Synthetic review accepted; no transfer",
+				}
+				const resolved = await readJson(await call(resolve))
+				expect(resolved.state.disputes[0]).toMatchObject({
+					status: decision,
+					financialEffect: "none-review-only",
+				})
+				expect((await readJson(await call(resolve))).state.disputes).toEqual(
+					resolved.state.disputes
+				)
+				expect(
+					(await call({ ...resolve, decision: decision === "upheld" ? "dismissed" : "upheld" }))
+						.status
+				).toBe(409)
+				expect((await readJson(await call(dispute))).state.disputes[0].status).toBe(decision)
+				const transactions = await db
+					.select()
+					.from(PaymentTransaction)
+					.where(eq(PaymentTransaction.bookingId, bookingId))
+				expect(transactions.filter((p) => p.type === "refund")).toHaveLength(0)
+				expect(
+					(
+						await call({
+							...assess,
+							action: "adjust",
+							adjustmentReference: "RESOLVED",
+							expectedSourceFingerprint: original.sourceFingerprint,
+						})
+					).status
+				).toBe(200)
+			})
+		}
+	)
+
+	it("step six: F6-02 failed refund leaves commission unchanged and pending refund blocks", async () => {
+		await adjustmentScenario(async ({ call, assess, original, record, review }: any) => {
+			const failed = await record(40, "SYNTHETIC-FAILED-REFUND", "failed")
+			await review()
+			const command = {
+				...assess,
+				action: "adjust",
+				adjustmentReference: "FAILED-REFUND-REVIEW",
+				expectedSourceFingerprint: original.sourceFingerprint,
+				allocations: [
+					...assess.allocations,
+					{ transactionId: failed.id, allocations: [{ lineId: "service", amountMinor: 4000 }] },
+				],
+			}
+			const result = await call(command)
+			expect(result.status).toBe(200)
+			const saved = (await readJson(result)).state.adjustments[0]
+			expect(saved).toMatchObject({ deltaMinor: 0, creditDueMinor: 0 })
+			const pending = await record(40, "SYNTHETIC-PENDING-REFUND", "visible")
+			await review()
+			const blocked = await call({
+				...command,
+				adjustmentReference: "PENDING-REFUND-REVIEW",
+				expectedSourceFingerprint: saved.sourceFingerprint,
+				allocations: [
+					...command.allocations,
+					{ transactionId: pending.id, allocations: [{ lineId: "service", amountMinor: 4000 }] },
+				],
+			})
+			expect(blocked.status).toBe(409)
+			expect((await readJson(blocked)).error).toBe("ADJUSTMENT_BLOCKED:refund_pending")
+		})
+	})
+
+	it("step six: F6-05 tour cancellation ledger is not an executed provider refund", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, guestCancel }: any) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				const preview = await readJson(await guestCancel(bookingId, { preview: true }))
+				expect(preview.quote.currency).toBe("USD")
+				const result = await guestCancel(bookingId, { refundQuoteId: preview.quote.id })
+				expect(result.status).toBe(200)
+				expect(await readJson(result)).toMatchObject({ status: "cancelled", moneyMoved: false })
+				expect((await guestCancel(bookingId, { refundQuoteId: preview.quote.id })).status).toBe(200)
+				const ledger = await db
+					.select()
+					.from(RefundLedger)
+					.where(eq(RefundLedger.bookingId, bookingId))
+				expect(ledger).toHaveLength(1)
+				expect(ledger[0].externalReference).toBeNull()
+				expect(
+					await db
+						.select()
+						.from(PaymentTransaction)
+						.where(eq(PaymentTransaction.bookingId, bookingId))
+				).toHaveLength(0)
+			},
+			2,
+			true,
+			{ providerId: `step-six-cancel-${crypto.randomUUID()}`, commissionPercent: 1 }
+		)
+	})
 
 	it("step five: tour collection and reconciliation require authority and replay once", async () => {
 		await reservationScenario(
@@ -634,6 +992,325 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 			},
 			2,
 			true
+		)
+	})
+
+	it("step five: one percent persists a nonzero commission and synthetic document references without funds", async () => {
+		const providerId = `one-percent-${crypto.randomUUID()}`
+		await reservationScenario(
+			async ({ hold, confirm, action }) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				const frozen = await resolveCommissionAgreementForBooking({ providerId, bookingId })
+				expect(frozen.commissionRate).toBe(0.01)
+				const [line] = await db
+					.select()
+					.from(BookingLineItem)
+					.where(eq(BookingLineItem.bookingId, bookingId))
+				const accepted = (line.pricingBreakdownJson as any).commercialAgreement
+				const assessment = assessTourCommission({
+					bookedAt: new Date().toISOString(),
+					currency: "USD",
+					breakdownComplete: true,
+					lines: [{ id: line.id, kind: "service", amountMinor: 8000, discountMinor: 0 }],
+					agreement: {
+						id: accepted.id,
+						version: accepted.version,
+						hash: accepted.termsHash,
+						accepted: true,
+						rateBps: 100,
+						currency: "USD",
+						validFrom: "2020-01-01",
+						validTo: "2099-12-31",
+					},
+					performance: { status: "completed", evidenceId: "synthetic-performance-not-bank-proof" },
+					collections: [
+						{
+							id: "synthetic-guest-receipt",
+							status: "recorded",
+							currency: "USD",
+							allocations: [{ lineId: line.id, amountMinor: 8000 }],
+						},
+					],
+					refunds: [],
+				})
+				if (!assessment.eligible) throw Error(assessment.reason)
+				expect(assessment.commissionMinor).toBe(80)
+				const input = {
+					providerId,
+					bookingId,
+					commissionRate: 0.01,
+					commissionAmount: assessment.commissionMinor / 100,
+					currency: "USD",
+					basis: "booking_line_item_snapshot" as const,
+					snapshotAt: new Date(),
+				}
+				const deps = {
+					commissionSnapshots: commissionSnapshotRepository,
+					resolveAgreement: resolveCommissionAgreementForBooking,
+				}
+				const concurrent = await Promise.all([
+					createCommissionSnapshotForBooking(deps, input),
+					createCommissionSnapshotForBooking(deps, input),
+				])
+				expect(concurrent.filter((row) => row.created)).toHaveLength(1)
+				const saved = concurrent[0]
+				expect(concurrent[1].snapshot.id).toBe(saved.snapshot.id)
+				await expect(
+					createCommissionSnapshotForBooking(deps, { ...input, commissionAmount: 0.79 })
+				).rejects.toThrow("COMMISSION_SNAPSHOT_CONFLICT")
+				expect((await createCommissionSnapshotForBooking(deps, input)).snapshot.id).toBe(
+					saved.snapshot.id
+				)
+				const invoice = {
+					providerId,
+					bookingId,
+					type: "invoice_reference" as const,
+					referenceValue: `SYNTHETIC-NOT-FISCAL:${saved.snapshot.id}`,
+					amount: 0.8,
+					currency: "USD",
+					source: "operator_entry" as const,
+					basis: "contract_snapshot" as const,
+					externalSystem: "isolated-commission-rehearsal",
+					recordedAt: new Date(),
+				}
+				const documents = await Promise.all([
+					financialReferenceRepository.createIfAbsent(invoice),
+					financialReferenceRepository.createIfAbsent(invoice),
+				])
+				expect(documents.filter((row) => row.created)).toHaveLength(1)
+				expect((await action(recordReference, "staff", invoice)).status).toBe(403)
+				expect((await action(recordReference, "foreign", invoice)).status).toBe(404)
+				expect((await action(recordReference, "guest", invoice)).status).toBe(404)
+				expect((await action(recordReference, "owner", invoice)).status).toBe(200)
+				expect((await action(recordReference, "owner", { ...invoice, amount: 9 })).status).toBe(409)
+				expect((await financialReferenceRepository.createIfAbsent(invoice)).created).toBe(false)
+				await expect(
+					financialReferenceRepository.createIfAbsent({ ...invoice, amount: 9 })
+				).rejects.toThrow("FINANCIAL_REFERENCE_CONFLICT")
+				for (const part of ["first", "second"]) {
+					const payment = {
+						...invoice,
+						type: "payment_evidence" as const,
+						referenceValue: `SYNTHETIC-NOT-BANK:${saved.snapshot.id}:${part}`,
+						amount: 0.4,
+					}
+					expect((await financialReferenceRepository.createIfAbsent(payment)).created).toBe(true)
+					expect((await financialReferenceRepository.createIfAbsent(payment)).created).toBe(false)
+				}
+				const refs = await financialReferenceRepository.findByBookingId(bookingId)
+				expect(refs).toHaveLength(3)
+				expect(
+					reviewTourCommissionCollection(
+						assessment,
+						{
+							reference: invoice.referenceValue,
+							agreementIdentity: assessment.agreementIdentity,
+							amountMinor: 80,
+							currency: "USD",
+						},
+						refs
+							.filter((row) => row.type === "payment_evidence")
+							.map((row) => ({
+								reference: row.referenceValue,
+								amountMinor: Math.round(Number(row.amount) * 100),
+								currency: row.currency!,
+								status: "recorded" as const,
+							}))
+					)
+				).toMatchObject({
+					ok: true,
+					state: "fully_recorded",
+					bankVerified: false,
+					fiscalInvoiceVerified: false,
+				})
+				expect(
+					refs
+						.filter((row) => row.type === "payment_evidence")
+						.reduce((sum, row) => sum + Number(row.amount), 0)
+				).toBe(0.8)
+				expect(
+					await db
+						.select()
+						.from(PaymentTransaction)
+						.where(eq(PaymentTransaction.bookingId, bookingId))
+				).toHaveLength(0)
+			},
+			2,
+			true,
+			{ providerId, commissionPercent: 1 }
+		)
+	})
+
+	it("step five: connected local commission workflow reads persisted evidence and completes synthetic collection", async () => {
+		const providerId = `connected-finance-${crypto.randomUUID()}`
+		await reservationScenario(
+			async ({ hold, confirm, action }) => {
+				const { bookingId } = await readJson(await confirm(await readJson(await hold())))
+				const complete = {
+					bookingId,
+					action: "complete_service",
+					evidenceReference: "SYNTHETIC-SERVICE-REPORT",
+				}
+				expect((await action(tourFinanceRehearsal, "owner", complete)).status).toBe(404)
+				vi.stubEnv("FASTT_TOUR_FINANCE_REHEARSAL_ENABLED", "true")
+				expect((await action(tourFinanceRehearsal, "staff", complete)).status).toBe(403)
+				expect((await action(tourFinanceRehearsal, "guest", complete)).status).toBe(404)
+				expect((await action(tourFinanceRehearsal, "foreign", complete)).status).toBe(404)
+				expect((await action(tourFinanceRehearsal, "owner", complete)).status).toBe(409)
+				expect((await action(checkInPost, "owner", { bookingId })).status).toBe(200)
+				expect((await action(tourFinanceRehearsal, "owner", complete)).status).toBe(409)
+				const [booking] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+				vi.useFakeTimers({ toFake: ["Date"] })
+				vi.setSystemTime(new Date(`${booking.checkOutDate}T12:00:00Z`))
+				expect((await action(tourFinanceRehearsal, "owner", complete)).status).toBe(200)
+				const firstPerformance = (
+					await readJson(await action(tourFinanceRehearsal, "owner", complete))
+				).state.performance
+				expect(
+					(await readJson(await action(tourFinanceRehearsal, "owner", complete))).state.performance
+				).toEqual(firstPerformance)
+				expect(
+					(await action(tourFinanceRehearsal, "owner", { ...complete, evidenceReference: "OTHER" }))
+						.status
+				).toBe(409)
+				const [line] = await db
+					.select()
+					.from(BookingLineItem)
+					.where(eq(BookingLineItem.bookingId, bookingId))
+				const assess = {
+					action: "assess",
+					bookingId,
+					parts: [
+						{
+							id: "service",
+							bookingLineItemId: line.id,
+							kind: "service",
+							amountMinor: 8000,
+							discountMinor: 0,
+						},
+					],
+					allocations: [] as any[],
+				}
+				expect((await action(tourFinanceRehearsal, "owner", assess)).status).toBe(409)
+				const receiptResponse = await action(recordTransaction, "owner", {
+					bookingId,
+					type: "capture",
+					status: "recorded",
+					amount: 80,
+					currency: "USD",
+					externalReference: "synthetic-guest-collection",
+					pspProvider: "synthetic-external",
+					source: "operator_entry",
+				})
+				expect(receiptResponse.status).toBe(201)
+				const receipt = await readJson(receiptResponse)
+				assess.allocations = [
+					{
+						transactionId: receipt.transaction.id,
+						allocations: [{ lineId: "service", amountMinor: 8000 }],
+					},
+				]
+				expect((await action(tourFinanceRehearsal, "owner", assess)).status).toBe(409)
+				expect(
+					(
+						await action(recordSettlement, "owner", {
+							bookingId,
+							settlementReference: "synthetic-counterpart",
+							amount: 80,
+							currency: "USD",
+							source: "operator_entry",
+						})
+					).status
+				).toBe(201)
+				expect(
+					(
+						await action(reviewReconciliation, "owner", {
+							bookingId,
+							reviewNote: "Synthetic local review, not bank proof",
+						})
+					).status
+				).toBe(200)
+				const assessmentResponse = await action(tourFinanceRehearsal, "owner", assess)
+				expect(assessmentResponse.status).toBe(200)
+				expect((await readJson(assessmentResponse)).state.assessment).toMatchObject({
+					eligible: true,
+					baseMinor: 8000,
+					commissionMinor: 80,
+				})
+				expect(
+					(
+						await action(tourFinanceRehearsal, "owner", {
+							...assess,
+							parts: [{ ...assess.parts[0], amountMinor: 9000 }],
+						})
+					).status
+				).toBe(409)
+				const collection = {
+					action: "record_collection",
+					bookingId,
+					reference: "SYNTHETIC-COMMISSION-RECEIPT-1",
+					amountMinor: 40,
+					currency: "USD",
+				}
+				expect((await action(tourFinanceRehearsal, "owner", collection)).status).toBe(409)
+				const document = { action: "document", bookingId }
+				const docResponse = await action(tourFinanceRehearsal, "owner", document)
+				expect(docResponse.status).toBe(200)
+				const doc = (await readJson(docResponse)).state.document
+				expect(
+					(await readJson(await action(tourFinanceRehearsal, "owner", document))).state.document
+				).toEqual(doc)
+				const partial = await action(tourFinanceRehearsal, "owner", collection)
+				expect(partial.status).toBe(200)
+				expect((await readJson(partial)).state.collectionReview.state).toBe("partially_recorded")
+				expect(
+					(await action(tourFinanceRehearsal, "owner", { ...collection, amountMinor: 41 })).status
+				).toBe(409)
+				expect(
+					(
+						await action(tourFinanceRehearsal, "owner", {
+							...collection,
+							reference: "OTHER-CURRENCY",
+							currency: "BOB",
+						})
+					).status
+				).toBe(409)
+				const second = await action(tourFinanceRehearsal, "owner", {
+					...collection,
+					reference: "SYNTHETIC-COMMISSION-RECEIPT-2",
+				})
+				expect(second.status).toBe(200)
+				const finished = await readJson(second)
+				expect(finished).toMatchObject({
+					syntheticOnly: true,
+					bankVerified: false,
+					fiscalInvoiceVerified: false,
+					state: {
+						collectionReview: { state: "fully_recorded", recordedMinor: 80, remainingMinor: 0 },
+					},
+				})
+				expect(
+					(await readJson(await action(tourFinanceRehearsal, "owner", collection))).state
+						.collections
+				).toHaveLength(2)
+				expect(
+					(
+						await action(tourFinanceRehearsal, "owner", {
+							...collection,
+							reference: "OVERPAYMENT",
+							amountMinor: 1,
+						})
+					).status
+				).toBe(409)
+				await db
+					.update(PaymentTransaction)
+					.set({ amount: 79 })
+					.where(eq(PaymentTransaction.id, receipt.transaction.id))
+				expect((await action(tourFinanceRehearsal, "owner", document)).status).toBe(409)
+			},
+			2,
+			true,
+			{ providerId, commissionPercent: 1 }
 		)
 	})
 

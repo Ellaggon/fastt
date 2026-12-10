@@ -51,3 +51,12 @@ export * from "./application/use-cases/search-financial-booking-candidates"
 
 // Infrastructure export for composition-root wiring.
 export { RefundCalculationRepository } from "./infrastructure/repositories/RefundCalculationRepository"
+export {
+	assessTourCommission,
+	assessTourCommissionAdjustment,
+	reviewTourCommissionCollection,
+} from "./domain/tour-commission-assessment"
+export type {
+	TourCommissionAssessmentInput,
+	TourCommissionAssessment,
+} from "./domain/tour-commission-assessment"

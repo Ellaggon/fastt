@@ -15,7 +15,10 @@ import {
 } from "@/modules/financial/commercial-agreements"
 
 /** Non-binding fixture contract, created through the same commands as the application. */
-export async function ensureTourCommercialAgreementFixture(providerId: string) {
+export async function ensureTourCommercialAgreementFixture(
+	providerId: string,
+	commissionPercent = 0
+) {
 	process.env.FASTT_TOUR_AGREEMENT_MODE = "enforce"
 	process.env.FASTT_TOUR_AGREEMENT_APPROVAL_REFERENCE = "non-binding-isolated-test-fixture"
 	process.env.FASTT_TOUR_AGREEMENT_PROVIDER_IDS = [
@@ -94,7 +97,7 @@ export async function ensureTourCommercialAgreementFixture(providerId: string) {
 		signerUserId: actor,
 		representationReference: "fixture-reviewed-representation",
 		terms: {
-			commissionPercent: 0,
+			commissionPercent,
 			commissionBase: "Importe del servicio de prueba, sin efecto económico real.",
 			currency: "USD",
 			effectiveFrom: "2020-01-01",

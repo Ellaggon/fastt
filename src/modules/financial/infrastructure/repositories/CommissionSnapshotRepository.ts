@@ -5,6 +5,7 @@ import {
 	desc,
 	eq,
 	inArray,
+	sql,
 } from "@/shared/infrastructure/db/compat"
 
 import type {
@@ -56,29 +57,48 @@ export class CommissionSnapshotRepository implements CommissionSnapshotRepositor
 		snapshot: CommissionSnapshot
 		created: boolean
 	}> {
-		const existing = (
-			await this.findByProvider({
-				providerId: input.providerId,
-				bookingIds: [input.bookingId],
-				limit: 1,
+		return db.transaction(async (tx) => {
+			await tx.execute(
+				sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([input.providerId, input.bookingId, "commission"])}, 0))`
+			)
+			const [stored] = await tx
+				.select()
+				.from(CommissionSnapshotTable)
+				.where(
+					and(
+						eq(CommissionSnapshotTable.providerId, input.providerId),
+						eq(CommissionSnapshotTable.bookingId, input.bookingId)
+					)
+				)
+			if (stored) {
+				const existing = map(stored)
+				if (
+					existing.commissionRate !== input.commissionRate ||
+					existing.commissionAmount !== input.commissionAmount ||
+					existing.currency !== input.currency ||
+					existing.commercialLine !== input.commercialLine ||
+					existing.agreementVersion !== input.agreementVersion ||
+					existing.basis !== input.basis
+				)
+					throw Error("COMMISSION_SNAPSHOT_CONFLICT")
+				return { snapshot: existing, created: false }
+			}
+			const row = { ...input, id: input.id ?? crypto.randomUUID(), createdAt: new Date() }
+			await tx.insert(CommissionSnapshotTable).values({
+				id: row.id,
+				bookingId: row.bookingId,
+				providerId: row.providerId,
+				commercialLine: row.commercialLine,
+				agreementVersion: row.agreementVersion,
+				commissionRate: row.commissionRate,
+				commissionAmount: row.commissionAmount,
+				basis: row.basis,
+				currency: row.currency,
+				snapshotAt: row.snapshotAt,
+				createdAt: row.createdAt,
 			})
-		)[0]
-		if (existing) return { snapshot: existing, created: false }
-		const row = { ...input, id: input.id ?? crypto.randomUUID(), createdAt: new Date() }
-		await db.insert(CommissionSnapshotTable).values({
-			id: row.id,
-			bookingId: row.bookingId,
-			providerId: row.providerId,
-			commercialLine: row.commercialLine,
-			agreementVersion: row.agreementVersion,
-			commissionRate: row.commissionRate,
-			commissionAmount: row.commissionAmount,
-			basis: row.basis,
-			currency: row.currency,
-			snapshotAt: row.snapshotAt,
-			createdAt: row.createdAt,
-		})
 
-		return { snapshot: map(row), created: true }
+			return { snapshot: map(row), created: true }
+		})
 	}
 }
