@@ -349,6 +349,48 @@ export const ProviderSupportRequest = pgTable(
 	]
 )
 
+export const ProviderSupportTriage = pgTable(
+	"ProviderSupportTriage",
+	{
+		requestId: text("requestId")
+			.primaryKey()
+			.references(() => ProviderSupportRequest.id),
+		priority: text("priority").notNull().default("normal"),
+		assigneeUserId: txtOpt("assigneeUserId").references((): AnyPgColumn => User.id),
+		bookingId: txtOpt("bookingId").references((): AnyPgColumn => Booking.id),
+		revision: intDefault("revision", 0),
+		updatedAt: now("updatedAt"),
+	},
+	(table) => [
+		check(
+			"ProviderSupportTriage_priority_check",
+			sql`${table.priority} IN ('normal', 'high', 'urgent')`
+		),
+		check("ProviderSupportTriage_revision_check", sql`${table.revision} >= 0`),
+		index("ProviderSupportTriage_assignee_priority_idx").on(table.assigneeUserId, table.priority),
+	]
+)
+
+export const ProviderSupportTriageEvent = pgTable(
+	"ProviderSupportTriageEvent",
+	{
+		id: pk(),
+		requestId: txt("requestId").references(() => ProviderSupportRequest.id),
+		actorUserId: txt("actorUserId").references((): AnyPgColumn => User.id),
+		requestKey: txt("requestKey"),
+		command: jsonb("command").notNull(),
+		before: jsonb("before").notNull(),
+		after: jsonb("after").notNull(),
+		createdAt: now("createdAt"),
+	},
+	(table) => [
+		uniqueIndex("ProviderSupportTriageEvent_request_key_unique").on(
+			table.requestId,
+			table.requestKey
+		),
+	]
+)
+
 export const ProviderSupportMessage = pgTable(
 	"ProviderSupportMessage",
 	{

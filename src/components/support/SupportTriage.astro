@@ -1,0 +1,99 @@
+---
+import Button from "@/components/ui/Button.astro"
+import { supportPriorities, type SupportTriage } from "@/lib/provider-support-triage"
+const {
+	requestId,
+	triage,
+	actorId,
+	canManage = false,
+	returnStatus = "all",
+	returnPage = 1,
+} = Astro.props as {
+	requestId: string
+	triage?: SupportTriage
+	actorId?: string
+	canManage?: boolean
+	returnStatus?: string
+	returnPage?: number
+}
+const owned = triage?.assigneeUserId === actorId
+---
+
+<section
+	class="mt-4 space-y-3 border-t border-slate-200 pt-4 text-sm"
+	aria-label="Gestión de incidencia"
+>
+	<p><strong>Prioridad:</strong> {supportPriorities[triage?.priority ?? "normal"]}</p>
+	<p>
+		<strong>Responsable:</strong>
+		{
+			triage?.assigneeUserId
+				? owned
+					? "Tú"
+					: canManage
+						? (triage.assigneeLabel ?? "Operador asignado")
+						: "Operador asignado"
+				: "Sin asignar"
+		}
+	</p>
+	{
+		triage?.bookingId && (
+			<p>
+				<strong>Reserva vinculada:</strong> <code class="break-all">{triage.bookingId}</code>
+			</p>
+		)
+	}
+	{
+		canManage && (
+			<form
+				data-astro-reload
+				method="post"
+				action={`/api/admin/support/${encodeURIComponent(requestId)}/triage`}
+				class="space-y-3"
+			>
+				<input type="hidden" name="requestKey" value={crypto.randomUUID()} />
+				<input type="hidden" name="returnStatus" value={returnStatus} />
+				<input type="hidden" name="returnPage" value={returnPage} />
+				<input type="hidden" name="revision" value={triage?.revision ?? 0} />
+				<label class="block">
+					Prioridad
+					<select name="priority" class="fastt-field mt-1 block bg-white px-3 py-2">
+						{Object.entries(supportPriorities).map(([key, label]) => (
+							<option value={key} selected={triage?.priority === key}>
+								{label}
+							</option>
+						))}
+					</select>
+				</label>
+				<Button type="submit" name="command" value="priority" variant="secondary">
+					Guardar prioridad
+				</Button>
+				{!triage?.assigneeUserId && (
+					<Button type="submit" name="command" value="claim" variant="secondary" class="ml-2">
+						Asignarme
+					</Button>
+				)}
+				{owned && (
+					<Button type="submit" name="command" value="release" variant="secondary" class="ml-2">
+						Dejar asignación
+					</Button>
+				)}
+				{!triage?.bookingId && (
+					<div class="space-y-2">
+						<label class="block">
+							Referencia de reserva
+							<input
+								name="bookingId"
+								maxlength="150"
+								class="fastt-field mt-1 block w-full bg-white px-3 py-2"
+							/>
+						</label>
+						<Button type="submit" name="command" value="link_booking" variant="secondary">
+							Vincular reserva
+						</Button>
+					</div>
+				)}
+			</form>
+		)
+	}
+</section>

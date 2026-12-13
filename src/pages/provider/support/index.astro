@@ -1,4 +1,6 @@
 ---
+import SupportHours from "@/components/support/SupportHours.astro"
+import SupportTriage from "@/components/support/SupportTriage.astro"
 import Button from "@/components/ui/Button.astro"
 import Notice from "@/components/ui/Notice.astro"
 import ProviderSettingsLayout from "@/layouts/ProviderSettingsLayout.astro"
@@ -11,7 +13,9 @@ import {
 	supportStatuses,
 	supportTopics,
 } from "@/lib/provider-support"
+import { listSupportTriage, supportTriageEnabled } from "@/lib/provider-support-triage"
 import { routes } from "@/lib/routes"
+import { supportDate } from "@/lib/support-presentation"
 
 const session = await requireProviderSessionSurface(Astro.request).catch((error: unknown) => {
 	if (error instanceof Response && error.status === 401) return "login"
@@ -22,6 +26,13 @@ if (session === "login") return Astro.redirect("/SignInPage")
 if (session === "provider") return Astro.redirect(routes.providerOnboardingStart())
 
 const threads = await listProviderSupport(session.provider.providerId)
+const triageEnabled = supportTriageEnabled()
+const triageById = new Map(
+	(await listSupportTriage(threads.map((thread) => thread.id))).map((item) => [
+		item.requestId,
+		item,
+	])
+)
 const selectedTopic = parseSupportTopic(Astro.url.searchParams.get("topic")) ?? "other"
 const selectedLine = parseSupportLine(Astro.url.searchParams.get("line")) ?? "account"
 const historical = selectedTopic === "historical_tour_collection"
@@ -54,8 +65,7 @@ try {
 } catch {
 	// The default destination is always the provider settings page.
 }
-const formatDate = (value: Date) =>
-	new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeStyle: "short" }).format(value)
+const formatDate = supportDate
 const messageInputClass =
 	"mt-2 min-h-28 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300"
 const selectClass =
@@ -72,12 +82,19 @@ const lineOptions = Object.keys(supportLines) as Array<keyof typeof supportLines
 	showSettingsTabs={false}
 >
 	<div class="mx-auto max-w-4xl space-y-6" data-provider-support>
+		<SupportHours />
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<a
 				class="text-sm font-semibold text-slate-200 underline underline-offset-4 hover:text-white"
 				href={backHref}>← {backLabel}</a
 			>
-			<span class="text-sm text-slate-400">Canal del proveedor · no es la ayuda de reservas</span>
+			<span class="text-sm text-slate-400"
+				>{
+					triageEnabled
+						? "Consultas del proveedor e incidencias vinculadas por el equipo · no es un canal de emergencias"
+						: "Canal del proveedor · no es la ayuda de reservas"
+				}</span
+			>
 		</div>
 		{
 			result === "sent" && (
@@ -207,6 +224,9 @@ const lineOptions = Object.keys(supportLines) as Array<keyof typeof supportLines
 									</li>
 								))}
 							</ol>
+							{triageEnabled && (
+								<SupportTriage requestId={thread.id} triage={triageById.get(thread.id)} />
+							)}
 							<form
 								action="/api/provider/support"
 								method="post"

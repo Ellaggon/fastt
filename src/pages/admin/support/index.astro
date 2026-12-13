@@ -1,4 +1,6 @@
 ---
+import SupportHours from "@/components/support/SupportHours.astro"
+import SupportTriage from "@/components/support/SupportTriage.astro"
 import Button from "@/components/ui/Button.astro"
 import Notice from "@/components/ui/Notice.astro"
 import InternalAdminLayout from "@/layouts/InternalAdminLayout.astro"
@@ -16,6 +18,12 @@ import {
 	supportStatuses,
 	supportTopics,
 } from "@/lib/provider-support"
+import {
+	listSupportTriage,
+	listSupportTriageHistory,
+	supportTriageEnabled,
+} from "@/lib/provider-support-triage"
+import { supportDate, supportErrorMessages } from "@/lib/support-presentation"
 
 const principal = await requireInternalPermission(Astro.request, "provider.compliance.read").catch(
 	(error: unknown) => {
@@ -31,12 +39,29 @@ const filter = parseSupportInboxFilter(Astro.url.searchParams.get("status"))
 const page = parseSupportInboxPage(Astro.url.searchParams.get("page"))
 const inbox = await listInternalProviderSupport({ filter, page })
 const threads = inbox.threads
+const triageEnabled = supportTriageEnabled()
+const triageById = new Map(
+	(await listSupportTriage(threads.map((thread) => thread.id))).map((item) => [
+		item.requestId,
+		item,
+	])
+)
 const alertReadiness = providerSupportAlertReadiness()
 const focusedRequest = String(Astro.url.searchParams.get("request") ?? "")
 const result = String(Astro.url.searchParams.get("result") ?? "")
 const error = String(Astro.url.searchParams.get("error") ?? "")
-const formatDate = (value: Date) =>
-	new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeStyle: "short" }).format(value)
+const formatDate = supportDate
+const selectedId = focusedRequest || threads[0]?.id
+const managementHistory =
+	triageEnabled && threads.some((thread) => thread.id === selectedId)
+		? await listSupportTriageHistory(selectedId!)
+		: []
+const historyActions: Record<string, string> = {
+	priority: "Prioridad actualizada",
+	claim: "Responsable asignado",
+	release: "Asignación liberada",
+	link_booking: "Reserva vinculada",
+}
 const textareaClass =
 	"mt-2 min-h-24 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-300"
 const filterHref = (nextFilter: keyof typeof supportInboxFilters) =>
@@ -51,7 +76,25 @@ const canReplyById = new Map(
 ---
 
 <InternalAdminLayout title="Soporte a proveedores · Centro de Mando">
-	<div class="mx-auto max-w-5xl space-y-6" data-internal-provider-support>
+	<div class="mx-auto max-w-7xl space-y-6" data-internal-provider-support>
+		<details>
+			<summary class="cursor-pointer text-sm text-slate-300">Horario de atención</summary
+			><SupportHours />
+		</details>
+		{
+			result === "triaged" && (
+				<Notice variant="success" title="Incidencia actualizada">
+					Prioridad, responsable o reserva guardados con historial.
+				</Notice>
+			)
+		}
+		{
+			error === "triage_changed" && (
+				<Notice variant="warning" title="La incidencia cambió">
+					Revisa el estado actual antes de volver a guardar.
+				</Notice>
+			)
+		}
 		<header>
 			<p class="text-xs font-semibold tracking-[0.14em] text-amber-300 uppercase">
 				Soporte a proveedores
@@ -114,7 +157,7 @@ const canReplyById = new Map(
 		{
 			error && (
 				<Notice variant="warning" title="No se pudo responder">
-					Revisa el mensaje e inténtalo de nuevo.
+					{supportErrorMessages[error] ?? "Revisa el mensaje e inténtalo de nuevo."}
 				</Notice>
 			)
 		}
@@ -124,75 +167,145 @@ const canReplyById = new Map(
 					No hay solicitudes en esta vista.
 				</div>
 			) : (
-				<div class="space-y-4">
-					{threads.map((thread) => (
-						<details
-							class="fastt-card rounded-xl border border-slate-200 bg-white p-5 text-slate-900"
-							open={focusedRequest === thread.id ? true : undefined}
-						>
-							<summary class="cursor-pointer text-sm font-semibold marker:text-slate-500">
-								{supportTopics[thread.topic as keyof typeof supportTopics] ?? "Consulta"} ·{" "}
-								{thread.providerName} ·{" "}
-								{supportStatuses[thread.status as keyof typeof supportStatuses] ?? "Recibida"}
-							</summary>
-							<p class="mt-2 text-xs text-slate-500">
-								{supportLines[thread.line as keyof typeof supportLines] ?? "Cuenta"} · Referencia{" "}
-								{thread.id.slice(0, 8).toUpperCase()} · {formatDate(thread.updatedAt)}
+				<div class="grid items-start gap-6 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+					<nav aria-label="Cola de solicitudes" class="min-w-0 divide-y divide-slate-700">
+						{threads.map((thread) => (
+							<a
+								href={`/admin/support?status=${filter}&page=${inbox.page}&request=${encodeURIComponent(thread.id)}#support-detail`}
+								aria-current={selectedId === thread.id ? "page" : undefined}
+								class:list={[
+									"block min-w-0 border-l-2 px-4 py-4 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300",
+									selectedId === thread.id
+										? "border-amber-300 bg-slate-800 text-white"
+										: "border-transparent text-slate-300 hover:bg-slate-900",
+								]}
+							>
+								<strong class="block break-words">{thread.providerName}</strong>
+								<span class="mt-1 block">
+									{supportTopics[thread.topic as keyof typeof supportTopics] ?? "Consulta"}
+								</span>
+								<span class="mt-2 block text-xs">
+									{supportStatuses[thread.status as keyof typeof supportStatuses]} ·{" "}
+									{formatDate(thread.updatedAt)}
+								</span>
+								{triageEnabled && (
+									<span class="mt-1 block text-xs">
+										{triageById.get(thread.id)?.assigneeUserId ? "Asignada" : "Sin asignar"} ·{" "}
+										{triageById.get(thread.id)?.priority === "urgent"
+											? "Urgente"
+											: triageById.get(thread.id)?.priority === "high"
+												? "Alta"
+												: "Normal"}
+									</span>
+								)}
+							</a>
+						))}
+					</nav>
+					<div id="support-detail" class="min-w-0">
+						{!threads.some((thread) => thread.id === selectedId) && (
+							<p class="text-slate-300">
+								La solicitud no está en esta página. Selecciona una de la cola.
 							</p>
-							<ol class="mt-5 space-y-3" aria-label={`Conversación con ${thread.providerName}`}>
-								{thread.messages.map((message) => (
-									<li class="fastt-soft-box rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
-										<p class="font-semibold">
-											{message.authorRole === "internal" ? "Equipo Fastt" : "Proveedor"} ·{" "}
-											{formatDate(message.createdAt)}
-										</p>
-										<p class="mt-1 whitespace-pre-wrap text-slate-700">{message.body}</p>
-									</li>
-								))}
-							</ol>
-							{canReplyById.get(thread.id) ? (
-								<form
-									action={`/api/admin/support/${encodeURIComponent(thread.id)}`}
-									method="post"
-									class="mt-5 space-y-3 border-t border-slate-200 pt-4"
-									data-support-form
-									data-success="replied"
-								>
-									<input type="hidden" name="requestKey" value={crypto.randomUUID()} />
-									<input type="hidden" name="returnStatus" value={filter} />
-									<input type="hidden" name="returnPage" value={inbox.page} />
-									<label class="block text-sm font-medium">
-										Respuesta visible al proveedor
-										<textarea
-											name="body"
-											required
-											minlength="12"
-											maxlength="2000"
-											class={textareaClass}
+						)}
+						{threads
+							.filter((thread) => thread.id === selectedId)
+							.map((thread) => (
+								<details class="border-t border-slate-200 bg-white p-5 text-slate-900" open>
+									<summary class="cursor-pointer text-sm font-semibold marker:text-slate-500">
+										{supportTopics[thread.topic as keyof typeof supportTopics] ?? "Consulta"} ·{" "}
+										{thread.providerName} ·{" "}
+										{supportStatuses[thread.status as keyof typeof supportStatuses] ?? "Recibida"}
+									</summary>
+									<p class="mt-2 text-xs text-slate-500">
+										{supportLines[thread.line as keyof typeof supportLines] ?? "Cuenta"} ·
+										Referencia {thread.id.slice(0, 8).toUpperCase()} ·{" "}
+										{formatDate(thread.updatedAt)}
+									</p>
+									<ol class="mt-5 space-y-3" aria-label={`Conversación con ${thread.providerName}`}>
+										{thread.messages.map((message) => (
+											<li class="border-b border-slate-200 py-3 text-sm">
+												<p class="font-semibold">
+													{message.authorRole === "internal" ? "Equipo Fastt" : "Proveedor"} ·{" "}
+													{formatDate(message.createdAt)}
+												</p>
+												<p class="mt-1 whitespace-pre-wrap text-slate-700">{message.body}</p>
+											</li>
+										))}
+									</ol>
+									{triageEnabled && (
+										<SupportTriage
+											requestId={thread.id}
+											triage={triageById.get(thread.id)}
+											actorId={principal.user.id}
+											canManage={canReplyById.get(thread.id)}
+											returnStatus={filter}
+											returnPage={inbox.page}
 										/>
-									</label>
-									<label class="block text-sm font-medium">
-										Estado después de responder
-										<select
-											name="status"
-											class="fastt-field mt-2 block w-full max-w-xs bg-white px-3 py-2 text-sm"
+									)}
+									{managementHistory.length > 0 && (
+										<details class="mt-5 border-t border-slate-200 py-3 text-sm">
+											<summary class="cursor-pointer font-medium">Historial de gestión</summary>
+											<ol class="mt-3 divide-y divide-slate-200">
+												{managementHistory.map((entry) => (
+													<li class="py-2">
+														<p>{historyActions[entry.action] ?? "Gestión actualizada"}</p>
+														<p class="text-xs text-slate-500">
+															{entry.actorLabel} · {formatDate(entry.createdAt)}
+														</p>
+													</li>
+												))}
+											</ol>
+										</details>
+									)}
+									{canReplyById.get(thread.id) ? (
+										<form
+											action={`/api/admin/support/${encodeURIComponent(thread.id)}`}
+											method="post"
+											class="mt-5 space-y-3 border-t border-slate-200 pt-4"
+											data-support-form
+											data-support-inbox
+											data-success="replied"
 										>
-											<option value="waiting_provider">Esperando al proveedor</option>
-											<option value="resolved">Resuelta</option>
-										</select>
-									</label>
-									<div class="flex flex-wrap items-center gap-3">
-										<Button type="submit">Responder</Button>
-										<p class="text-sm text-slate-600" aria-live="polite" data-support-feedback />
-									</div>
-								</form>
-							) : (
-								<p class="mt-4 text-sm text-slate-600">
-									Puedes consultar este hilo; responder requiere permiso de gestión de casos.
-								</p>
-							)}
-						</details>
-					))}
+											<input type="hidden" name="requestKey" value={crypto.randomUUID()} />
+											<input type="hidden" name="returnStatus" value={filter} />
+											<input type="hidden" name="returnPage" value={inbox.page} />
+											<label class="block text-sm font-medium">
+												Respuesta visible al proveedor
+												<textarea
+													name="body"
+													required
+													minlength="12"
+													maxlength="2000"
+													class={textareaClass}
+												/>
+											</label>
+											<label class="block text-sm font-medium">
+												Estado después de responder
+												<select
+													name="status"
+													class="fastt-field mt-2 block w-full max-w-xs bg-white px-3 py-2 text-sm"
+												>
+													<option value="waiting_provider">Esperando al proveedor</option>
+													<option value="resolved">Resuelta</option>
+												</select>
+											</label>
+											<div class="flex flex-wrap items-center gap-3">
+												<Button type="submit">Responder</Button>
+												<p
+													class="text-sm text-slate-600"
+													aria-live="polite"
+													data-support-feedback
+												/>
+											</div>
+										</form>
+									) : (
+										<p class="mt-4 text-sm text-slate-600">
+											Puedes consultar este hilo; responder requiere permiso de gestión de casos.
+										</p>
+									)}
+								</details>
+							))}
+					</div>
 				</div>
 			)
 		}
