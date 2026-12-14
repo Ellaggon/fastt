@@ -12,10 +12,10 @@ async function listRatePlanColumns(): Promise<Set<string>> {
 		ratePlanColumnsPromise = (async () => {
 			try {
 				const rows = (await db.execute(sql`
-					select column_name as name
-					from information_schema.columns
-					where table_schema = current_schema()
-						and table_name = 'RatePlan'
+					select attname as name
+					from pg_catalog.pg_attribute
+					where attrelid = pg_catalog.to_regclass('"RatePlan"')
+						and attnum > 0 and not attisdropped
 				`)) as Array<{ name: string }>
 				return new Set(rows.map((column) => String(column.name)))
 			} catch {
