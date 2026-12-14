@@ -8,6 +8,12 @@ export function tourRehearsalFixture(providerId) {
 	)
 	return {
 		ids,
+		calendarSql: `
+UPDATE public."RatePlan" SET "isActive" = true WHERE id = '${ids.rate}';
+INSERT INTO public."RatePlan" (id,"variantId",name,"isDefault","isActive")
+VALUES ('${randomUUID()}','${ids.variant}','Tarifa sintetica alternativa',false,true);
+INSERT INTO public."DailyInventory" (id,"variantId",date,"totalInventory","reservedCount")
+VALUES ('${randomUUID()}','${ids.variant}',current_date + 8,2,0);`,
 		// Draft and disabled sales are deliberate: this fixture is not publication evidence.
 		sql: `
 INSERT INTO public."Product" (id,name,"productType","providerId","dataClass","publicationState")
