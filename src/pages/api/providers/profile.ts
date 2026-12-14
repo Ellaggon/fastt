@@ -110,7 +110,7 @@ export const handleProviderProfilePost: APIRoute = async ({ request, cookies }) 
 				headers: { "Content-Type": "application/json" },
 			})
 		}
-		const providerId = await getProviderIdFromRequest(request)
+		const providerId = await getProviderIdFromRequest(request, user)
 		if (!providerId) {
 			if (shouldReturnHtmlRedirect(request)) {
 				return redirectToProfileSettings(request, { error: "provider_not_found" })
