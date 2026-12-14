@@ -11,6 +11,7 @@ import {
 	asc,
 	db,
 	EffectivePricing,
+	EffectiveRestriction,
 	eq,
 	first,
 	gte,
@@ -26,6 +27,10 @@ import {
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
 import { invalidateVariant } from "@/lib/cache/invalidation"
 import { recordTourHold, toursCheckoutEnabled } from "@/lib/tours/tourObservability"
+import {
+	recordMissingTourAvailability,
+	tourInventoryIncidentsEnabled,
+} from "@/lib/tours/inventory-incidents"
 import {
 	applyInventoryMutation,
 	createInventoryHold,
@@ -137,6 +142,7 @@ async function resolveHoldabilityFromView(params: {
 	checkOut: string
 	occupancyDetail: { adults: number; children: number; infants: number }
 	requestedRooms: number
+	checkTourClosure: boolean
 }): Promise<HoldabilityResult> {
 	const stayDates = enumerateStayDates(params.checkIn, params.checkOut)
 	if (!stayDates.length) {
@@ -155,6 +161,36 @@ async function resolveHoldabilityFromView(params: {
 
 	const occupancyDetail = normalizeOccupancy(params.occupancyDetail)
 	const occupancyKey = buildOccupancyKey(occupancyDetail)
+	// The search projection may lag behind a newly saved sales closure.
+	if (params.checkTourClosure) {
+		const closure = await db
+			.select({ date: EffectiveRestriction.date })
+			.from(EffectiveRestriction)
+			.where(
+				and(
+					eq(EffectiveRestriction.variantId, params.variantId),
+					eq(EffectiveRestriction.ratePlanId, params.ratePlanId),
+					eq(EffectiveRestriction.stopSell, true),
+					gte(EffectiveRestriction.date, params.checkIn),
+					lt(EffectiveRestriction.date, params.checkOut)
+				)
+			)
+			.orderBy(asc(EffectiveRestriction.date))
+			.limit(1)
+			.then(first)
+		if (closure)
+			return {
+				holdable: false,
+				reason: "STOP_SELL",
+				failingDate: String(closure.date),
+				debug: {
+					variantId: params.variantId,
+					checkIn: params.checkIn,
+					checkOut: params.checkOut,
+					occupancyKey,
+				},
+			}
+	}
 	const predicates = [
 		eq(SearchUnitView.productId, params.productId),
 		eq(SearchUnitView.variantId, params.variantId),
@@ -581,8 +617,21 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 					checkOut: parsed.dateRange.to,
 					occupancyDetail: parsed.occupancyDetail,
 					requestedRooms: parsed.rooms,
+					checkTourClosure: isTourSlot,
 				})
 				if (!holdability.holdable) {
+					if (
+						isTourSlot &&
+						tourInventoryIncidentsEnabled() &&
+						["MISSING_COVERAGE", "RATEPLAN_CONTEXT_INVALID"].includes(holdability.reason)
+					) {
+						const recorded = await recordMissingTourAvailability({
+							variantId: parsed.variantId,
+							ratePlanId: parsed.ratePlanId,
+							date: parsed.dateRange.from,
+						}).catch(() => false)
+						if (recorded) holdability.reason = "TOUR_AVAILABILITY_UNVERIFIED"
+					}
 					if (isTourSlot) {
 						recordTourHold("not_holdable", String(holdability.reason ?? "UNKNOWN"), tourMetricCtx)
 					}
@@ -900,6 +949,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 					error: "not_holdable",
 					reason: String(details?.reason ?? "UNKNOWN"),
 					failingDate: details?.failingDate ?? null,
+					...(details?.reason === "TOUR_AVAILABILITY_UNVERIFIED" && {
+						message: "No pudimos verificar el cupo. Tu reserva no está confirmada.",
+					}),
 					debug: details?.debug ?? null,
 				}),
 				{

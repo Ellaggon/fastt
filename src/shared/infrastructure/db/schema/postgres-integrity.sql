@@ -1088,6 +1088,23 @@ CREATE TRIGGER "CommercialAgreementTemplateApproval_immutable" BEFORE UPDATE OR 
 ALTER TABLE "CommercialAgreementTemplateApproval" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON "CommercialAgreementTemplateApproval" FROM PUBLIC;
 
+-- Support triage and inventory incidents are written only by the application runtime.
+ALTER TABLE "ProviderSupportTriage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ProviderSupportTriageEvent" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "ProviderSupportTriage", "ProviderSupportTriageEvent", "TourInventoryIncident" FROM PUBLIC;
+DO $$
+DECLARE role_name text;
+BEGIN
+  FOREACH role_name IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+      EXECUTE format(
+        'REVOKE ALL ON "ProviderSupportTriage", "ProviderSupportTriageEvent", "TourInventoryIncident" FROM %I',
+        role_name
+      );
+    END IF;
+  END LOOP;
+END $$;
+
 -- Narrow, descriptive relationships; selection remains explicit, never automatic.
 
 -- Apply only after the application serving compatibility-filtered forms is deployed.

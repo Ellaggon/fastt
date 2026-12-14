@@ -41,6 +41,10 @@ export function attachProviderSupportForms() {
 				target.searchParams.set("request", String(payload.requestId))
 				target.searchParams.set("result", form.dataset.success ?? "sent")
 				target.searchParams.delete("error")
+				if (form.hasAttribute("data-support-inbox")) {
+					target.searchParams.set("status", String(new FormData(form).get("status") ?? "all"))
+					target.searchParams.set("page", "1")
+				}
 				window.location.assign(target.href)
 			} catch {
 				if (feedback)

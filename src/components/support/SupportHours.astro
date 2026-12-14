@@ -1,0 +1,13 @@
+---
+import { isSupportOpen, supportHoursLabel } from "@/lib/support-hours"
+const open = isSupportOpen()
+---
+
+<aside class="border-l-2 border-teal-600 pl-4 text-sm" aria-label="Horario de soporte">
+	<p class="font-semibold">{supportHoursLabel}</p>
+	<p class="mt-1">{open ? "Dentro del horario de atención." : "Fuera del horario de atención."}</p>
+	<p class="mt-1">
+		Puedes enviar consultas en cualquier momento. Fuera de horario quedan pendientes para el
+		siguiente turno; este canal no ofrece atención inmediata ni es un servicio de emergencias.
+	</p>
+</aside>

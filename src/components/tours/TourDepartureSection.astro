@@ -1057,9 +1057,11 @@ const initialGroupSummary = (() => {
 									? "Las reservas no están disponibles ahora. Intenta más tarde."
 									: payload?.error === "private_on_request"
 										? "Experiencia privada: envía una solicitud; no retiene cupos."
-										: payload?.error === "not_available" || payload?.error === "not_holdable"
-											? "No hay cupo suficiente para esa fecha y horario."
-											: "No se pudo crear el hold."
+										: payload?.reason === "TOUR_AVAILABILITY_UNVERIFIED"
+											? "No pudimos verificar el cupo. Tu reserva no está confirmada. Prueba otra fecha o vuelve más tarde."
+											: payload?.error === "not_available" || payload?.error === "not_holdable"
+												? "No hay cupo suficiente para esa fecha y horario."
+												: "No se pudo crear la reserva."
 						}
 						if (payload?.error === "tours_checkout_disabled" && reserveBtn) {
 							reserveBtn.disabled = true

@@ -349,6 +349,48 @@ export const ProviderSupportRequest = pgTable(
 	]
 )
 
+export const ProviderSupportTriage = pgTable(
+	"ProviderSupportTriage",
+	{
+		requestId: text("requestId")
+			.primaryKey()
+			.references(() => ProviderSupportRequest.id),
+		priority: text("priority").notNull().default("normal"),
+		assigneeUserId: txtOpt("assigneeUserId").references((): AnyPgColumn => User.id),
+		bookingId: txtOpt("bookingId").references((): AnyPgColumn => Booking.id),
+		revision: intDefault("revision", 0),
+		updatedAt: now("updatedAt"),
+	},
+	(table) => [
+		check(
+			"ProviderSupportTriage_priority_check",
+			sql`${table.priority} IN ('normal', 'high', 'urgent')`
+		),
+		check("ProviderSupportTriage_revision_check", sql`${table.revision} >= 0`),
+		index("ProviderSupportTriage_assignee_priority_idx").on(table.assigneeUserId, table.priority),
+	]
+)
+
+export const ProviderSupportTriageEvent = pgTable(
+	"ProviderSupportTriageEvent",
+	{
+		id: pk(),
+		requestId: txt("requestId").references(() => ProviderSupportRequest.id),
+		actorUserId: txt("actorUserId").references((): AnyPgColumn => User.id),
+		requestKey: txt("requestKey"),
+		command: jsonb("command").notNull(),
+		before: jsonb("before").notNull(),
+		after: jsonb("after").notNull(),
+		createdAt: now("createdAt"),
+	},
+	(table) => [
+		uniqueIndex("ProviderSupportTriageEvent_request_key_unique").on(
+			table.requestId,
+			table.requestKey
+		),
+	]
+)
+
 export const ProviderSupportMessage = pgTable(
 	"ProviderSupportMessage",
 	{
@@ -3368,6 +3410,23 @@ export const VariantInventoryConfig = pgTable("VariantInventoryConfig", {
 	horizonDays: intDefault("horizonDays", 365),
 	createdAt: now("createdAt"),
 })
+
+export const TourInventoryIncident = pgTable(
+	"TourInventoryIncident",
+	{
+		variantId: txt("variantId").references(() => Variant.id),
+		departureDate: day("departureDate"),
+		attempts: intDefault("attempts", 1),
+		lastSeenAt: now("lastSeenAt"),
+	},
+	(table) => [
+		uniqueIndex("TourInventoryIncident_variantId_departureDate_unique").on(
+			table.variantId,
+			table.departureDate
+		),
+		check("TourInventoryIncident_attempts_check", sql`${table.attempts} > 0`),
+	]
+).enableRLS()
 
 export const DailyInventory = pgTable(
 	"DailyInventory",
