@@ -4,7 +4,7 @@ Status: partial
 Document type: certification
 Owner: Engineering / titular de Fastt
 Last verified: 2026-12-10
-Scope: fase 4, pasos 1 a 6; evidencia local sintetica, no certificacion alojada ni cobro real
+Scope: fase 4, pasos 1 a 7; evidencia local sintetica, no certificacion alojada ni cobro real
 Source of truth: paquetes locales identificados abajo, codigo candidato y fuentes historicas enlazadas
 Related code/tests: scripts/beta-release-evidence.mjs, scripts/beta-release-evidence.test.mjs, tests/integration/tour-booking-e2e.test.ts, tests/financial/commission-agreement.test.ts
 Review trigger: cambio de candidata, alcance, entorno, pruebas o disponibilidad del procesamiento documental
@@ -55,20 +55,20 @@ externa acreditada: recuperar originales o repetir sin sobrescribir intentos.
 La matriz inicial identifica doce escenarios; las secciones de cada ensayo precisan
 la cobertura local obtenida. Codigo y pruebas estaticas no certifican operacion alojada.
 
-| Escenario | Brecha que debe resolver el ensayo | Siguiente paso |
+| Escenario | Resultado local y limite vigente | Evidencia / pendiente |
 | --- | --- | --- |
-| Elegibilidad/publicacion | Negativas por requisitos pendientes, rechazados o vencidos; documentos alojados bloquean aceptacion hospedada. | 2 y fase 3 |
-| Precio/moneda/politicas | Validar snapshots de tours ante cambios posteriores de tarifa y condiciones. | 3 |
-| Concurrencia/cupo | Probar carrera por ultimo cupo de una salida, no heredar cobertura de alojamiento. | 3 |
-| Expiracion/liberacion | Carrera entre vencimiento y confirmacion, con una sola liberacion del cupo. | 3 |
-| Confirmacion/reintento | Respuesta perdida y repeticion sin duplicar reserva, inventario ni evidencia financiera. | 3 |
-| Voucher/permisos | UI autenticada real por actor y negativas entre negocios; Auth simulado no acredita acceso alojado. | 4 |
-| Prestacion/ausencia | Identificar comandos de tours y persistencia; fechas no equivalen a prestacion. | 4 |
-| Cancelacion por actor | Repeticion, cupo, voucher y comunicaciones; separar tour de hotel. | 4 |
-| Cobro externo/conciliacion | Identificar escritura/UI de tours; lectura y fixtures multi-room no acreditan el ciclo. | 5 |
-| Comision/acuerdo | Validar integracion de linea y version de acuerdo, sin generar deuda real. | 5 |
-| Devolucion/disputa/ajuste | Parciales/totales, repeticion y trazabilidad; handoff no equivale a dinero devuelto. | 6 |
-| Permisos financieros | Negativas runtime y ausencia de elevacion; guardrails de codigo no sustituyen autorizacion real. | 2, 5 y 6 |
+| Elegibilidad/publicacion | Solo fixture/preflight; documentos y elegibilidad alojada no certificados. | 2 / DOC-01 |
+| Precio/moneda/politicas | Snapshots/rechazos aprobados en integracion, no alojados. | 3, 7 / FIN-02 |
+| Concurrencia/cupo | Ultimo cupo y liberacion al cancelar aprobados; no prueba de carga. | 3, 7 |
+| Expiracion/liberacion | Carrera y liberacion unica aprobadas; no todas las intercalaciones. | 3, 7 |
+| Confirmacion/reintento | Reserva/linea/locks sin duplicados; sin captura bancaria. | 3, 7 / FIN-03 |
+| Voucher/permisos | Consultas por propietario y estados aprobados; no UI alojada. | 4, 7 / FIN-02 |
+| Prestacion/ausencia | Comandos y evidencia declarada; no acreditacion independiente. | 4, 7 / FIN-01 |
+| Cancelacion por actor | Cupo/voucher/auditoria y log aprobados; no recepcion de correo. | 4, 7 / MAIL-02 |
+| Cobro externo/conciliacion | Registros/revision enlazados; no banco ni interfaz alojada. | 5, 7 / FIN-02, FIN-03 |
+| Comision/acuerdo | Acuerdo congelado/1% ficticio probado; no factura ni deuda exigible. | 5, 7 / FIN-01 |
+| Devolucion/disputa/ajuste | Historial y reintentos aprobados; no transferencia ni arbitraje real. | 6, 7 / FIN-03 |
+| Permisos financieros | Negativas runtime con Auth simulado; Auth real basico separado. | 2, 7 / FIN-02 |
 
 Los numeros corresponden a la hoja de ruta de siete pasos acordada en la conversacion,
 no a los numeros de fases del plan historico. La finalizacion corresponde al paso 7.
@@ -271,10 +271,30 @@ el saldo a favor no ejecuta transferencia ni genera nota fiscal. Disputas conser
 resolucion; cerrarlas no crea devolucion ni permite reabrirlas mediante un replay.
 Tras ajustar, nuevos cobros/documentos requieren revision manual, no automatismo.
 Dictamen: paso 6 tecnico local aprobado; no acredita UI/hosting, arbitraje real,
-prestacion independiente, banco ni asiento fiscal/contable. Paso 7 integrado pendiente.
+prestacion independiente, banco ni asiento fiscal/contable. Paso 7 registrado abajo.
 Regresiones: `d46a65bc-710b-43a2-9d8c-bf93e2b458d9` 50 financieras,
 `f8c9e362-ca7f-42af-bcfa-3b0a7a8a6e3a` ocho operaciones y
 `f69122d3-eb28-429a-9b95-ab4ab4df620c` nueve reservas; nueve controles del ejecutor.
 Indices verifican 2825 fuentes por corrida; limpieza propia confirmada.
 Tipos: `477ed8df-7d2a-4230-8713-84468ee0fb18/typecheck-v4.json`, cero errores,
 ocho advertencias y 300 hints; v3 fallido conservado. Lint y documentos aprobados.
+
+## Paso 7: recorrido integrado y dictamen
+
+`--tour-integrated`, misma DB/Auth nuevos por corrida y fuentes indexadas. Paquetes
+`auth-access-48ffc502-12f3-4dbf-bed8-cfa90361d5ed` inicial y
+`auth-access-4cc0e6f9-ac35-49b5-b1de-cde1074c0ff7` final: 94 aprobados cada uno,
+sin sumar intentos. Bloques: nueve reservas, seis operaciones de tours, 50 financieros,
+27 devoluciones y dos recorridos `step seven:`. Un caso de navegador filtrado,
+ningun seleccionado omitido. Excluye suplementos de alojamiento del modo operaciones.
+Recorridos: servicio prestado hasta cobro/disputa/refund/ajuste con contrato inmutable;
+reserva cancelada hasta cupo libre/voucher anulado/registro de refund sin comision.
+El ejecutor comprueba retiro de contenedores/red por etiqueta y genera
+`integratedVerdict`: integracion local aprobada, hosting/dinero/apertura no aprobados.
+Once controles del ejecutor, lint y documentacion aprobados. `typecheck-v4.json`:
+cero errores, ocho advertencias, 300 hints. Vitest 11,035 s locales, no latencia alojada.
+`coverage-summary.json` relaciona casos/bloques, limites y pendientes;
+`quality-gates.json` y los indices conservan integridad de fuentes/herramientas.
+Dictamen: paso 7 de integracion local aprobado; no son doce puertas comerciales
+cerradas. Para retomar, ver [pendientes](../../domains/platform/project-backlog.md):
+FIN-01/02/03, DOC-01 y MAIL-01/02. Sin deploy, costes ni movimiento de fondos.
