@@ -3,7 +3,7 @@ CREATE TABLE "TourInventoryIncident" (
   "variantId" text NOT NULL REFERENCES "Variant"("id"),
   "departureDate" date NOT NULL,
   "attempts" integer NOT NULL DEFAULT 1 CHECK ("attempts" > 0),
-  "lastSeenAt" timestamptz NOT NULL DEFAULT now(),
+  "lastSeenAt" timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE "TourInventoryIncident" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON "TourInventoryIncident" FROM PUBLIC;
