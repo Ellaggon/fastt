@@ -515,6 +515,12 @@ export default function MultiCalendarWorkspace({ initialSurface, initialRules }:
 			to: dates.at(-1) || "",
 		}
 	}, [selected, surface.rows])
+	const exactSellabilitySelection =
+		selection.dates.length > 0 &&
+		selection.cells.length === selection.ratePlanIds.length * selection.dates.length &&
+		selection.dates.every(
+			(date, index) => index === 0 || date === addDays(selection.dates[index - 1], 1)
+		)
 
 	function queryUrl(
 		overrides: Record<string, string> = {},
@@ -977,6 +983,8 @@ export default function MultiCalendarWorkspace({ initialSurface, initialRules }:
 	}
 
 	async function saveSellabilityRule() {
+		if (!exactSellabilitySelection)
+			return setFeedback("Selecciona las mismas fechas consecutivas para cada tarifa.")
 		if (!previewReady) return setFeedback("Revisa el impacto antes de guardar.")
 		const form = new FormData()
 		form.set("action", "create-batch")
@@ -1561,7 +1569,9 @@ export default function MultiCalendarWorkspace({ initialSurface, initialRules }:
 					].includes(activeAction) && (
 						<div className="mt-5 space-y-4">
 							<p className="text-sm text-slate-600">
-								La regla se aplicará a la selección y permanecerá activa durante este periodo.
+								{exactSellabilitySelection
+									? "La regla se aplicará solo a las tarifas y fechas seleccionadas."
+									: "Selecciona las mismas fechas consecutivas para cada tarifa."}
 							</p>
 							{["min_lead_time", "max_lead_time", "min_los", "max_los"].includes(activeAction) && (
 								<label className="block text-sm font-medium text-slate-700">
@@ -1581,6 +1591,7 @@ export default function MultiCalendarWorkspace({ initialSurface, initialRules }:
 							<div className="grid grid-cols-2 gap-2">
 								<Button
 									type="button"
+									disabled={!exactSellabilitySelection}
 									onClick={() => {
 										setPreviewReady(true)
 										setFeedback(`La regla afectará ${selection.cells.length} noches-tarifa.`)
@@ -1591,7 +1602,7 @@ export default function MultiCalendarWorkspace({ initialSurface, initialRules }:
 								</Button>
 								<Button
 									type="button"
-									disabled={loading || !previewReady}
+									disabled={loading || !previewReady || !exactSellabilitySelection}
 									onClick={() => void saveSellabilityRule()}
 								>
 									Guardar regla

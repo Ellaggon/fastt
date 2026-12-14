@@ -178,6 +178,15 @@ try {
 		"local disposable Postgres; Auth responses stubbed; no real mail, hosted certification or money movement"
 	if (report.passed && process.argv.includes("--review")) {
 		const fixture = JSON.parse(readFileSync(join(dir, "review-fixture.json"), "utf8"))
+		if (!/^[0-9a-f-]{36}$/i.test(fixture.variant)) throw Error("Invalid synthetic variant")
+		const reviewSql = (sql) =>
+			docker(["exec", "-i", name, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"], sql)
+		reviewSql(
+			readFileSync(join(root, "db/migrations/2026-12-14_tour_inventory_incidents.sql"), "utf8")
+		)
+		reviewSql(
+			`INSERT INTO "TourInventoryIncident" ("variantId", "departureDate", "attempts") VALUES ('${fixture.variant}', current_date + 1, 5);`
+		)
 		cpSync(join(root, "astro.config.mjs"), join(source, "astro.config.mjs"))
 		cpSync(join(root, "scripts"), join(source, "scripts"), { recursive: true })
 		cpSync(join(root, "public"), join(source, "public"), { recursive: true })
@@ -207,6 +216,7 @@ try {
 						LOCAL_QA_AUTH_EMAIL: role === "admin" ? fixture.adminEmail : fixture.ownerEmail,
 						INTERNAL_ADMIN_EMAILS: fixture.adminEmail,
 						FASTT_INTERNAL_AUTH_ALLOWLIST_FALLBACK: "true",
+						FASTT_TOUR_INVENTORY_INCIDENTS_ENABLED: "true",
 					},
 					stdio: ["ignore", "pipe", "pipe"],
 				}
@@ -227,7 +237,13 @@ try {
 		process.stdin.resume()
 		const keepAlive = setInterval(() => {}, 1000)
 		try {
-			await new Promise((resolve) => process.stdin.once("data", resolve))
+			for await (const input of process.stdin) {
+				if (String(input).trim() !== "restore") break
+				reviewSql(
+					`INSERT INTO "EffectiveAvailability" (id,"variantId",date,"totalUnits","heldUnits","bookedUnits","availableUnits","computedAt") VALUES ('${randomUUID()}','${fixture.variant}',current_date + 1,2,0,0,2,now());`
+				)
+				console.log(JSON.stringify({ syntheticAvailabilityRestored: true }))
+			}
 		} finally {
 			clearInterval(keepAlive)
 			process.stdin.pause()

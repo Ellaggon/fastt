@@ -24,6 +24,10 @@ import {
 	supportTriageEnabled,
 } from "@/lib/provider-support-triage"
 import { supportDate, supportErrorMessages } from "@/lib/support-presentation"
+import {
+	listTourInventoryIncidents,
+	tourInventoryIncidentsEnabled,
+} from "@/lib/tours/inventory-incidents"
 
 const principal = await requireInternalPermission(Astro.request, "provider.compliance.read").catch(
 	(error: unknown) => {
@@ -36,6 +40,11 @@ if (principal instanceof Response) {
 	return principal
 }
 const filter = parseSupportInboxFilter(Astro.url.searchParams.get("status"))
+const inventoryIncidents =
+	tourInventoryIncidentsEnabled() &&
+	principalHasPermission(principal, "provider.compliance.read", { type: "global" })
+		? await listTourInventoryIncidents().catch(() => null)
+		: undefined
 const page = parseSupportInboxPage(Astro.url.searchParams.get("page"))
 const inbox = await listInternalProviderSupport({ filter, page })
 const threads = inbox.threads
@@ -77,6 +86,37 @@ const canReplyById = new Map(
 
 <InternalAdminLayout title="Soporte a proveedores · Centro de Mando">
 	<div class="mx-auto max-w-7xl space-y-6" data-internal-provider-support>
+		{
+			inventoryIncidents === null && (
+				<Notice variant="warning" title="Incidencias de cupo no disponibles" />
+			)
+		}
+		{
+			inventoryIncidents && (
+				<section class="space-y-3" aria-labelledby="inventory-incidents-heading">
+					<h2 id="inventory-incidents-heading" class="text-lg font-semibold">
+						Incidencias de cupo
+					</h2>
+					{inventoryIncidents.length === 0 ? (
+						<p class="text-sm">No hay incidencias de cupo pendientes.</p>
+					) : (
+						<ul class="divide-y divide-slate-200">
+							{inventoryIncidents.map((item) => (
+								<li class="flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm">
+									<span>
+										<strong>{item.tour}</strong> · {item.departure} · {item.date}
+									</span>
+									<span>
+										{item.attempts} {item.attempts === 1 ? "intento" : "intentos"} ·{" "}
+										{supportDate(item.lastSeenAt)}
+									</span>
+								</li>
+							))}
+						</ul>
+					)}
+				</section>
+			)
+		}
 		<details>
 			<summary class="cursor-pointer text-sm text-slate-300">Horario de atención</summary
 			><SupportHours />

@@ -3411,6 +3411,20 @@ export const VariantInventoryConfig = pgTable("VariantInventoryConfig", {
 	createdAt: now("createdAt"),
 })
 
+export const TourInventoryIncident = pgTable(
+	"TourInventoryIncident",
+	{
+		variantId: txt("variantId").references(() => Variant.id),
+		departureDate: day("departureDate"),
+		attempts: intDefault("attempts", 1),
+		lastSeenAt: now("lastSeenAt"),
+	},
+	(table) => [
+		primaryKey({ columns: [table.variantId, table.departureDate] }),
+		check("TourInventoryIncident_attempts_check", sql`${table.attempts} > 0`),
+	]
+).enableRLS()
+
 export const DailyInventory = pgTable(
 	"DailyInventory",
 	{

@@ -16,6 +16,7 @@ import {
 	ProductGeoPlace,
 	EffectiveAvailability,
 	EffectivePricing,
+	EffectiveRestriction,
 	Hold,
 	InventoryLock,
 	eq,
@@ -68,9 +69,19 @@ import { searchOffers, inventoryHoldRepository } from "@/container"
 import { releaseExpiredHolds } from "@/modules/inventory/public"
 import { createPolicyCapa6, replacePolicyAssignmentCapa6 } from "@/modules/policies/public"
 import { tourDepartureToStay } from "@/lib/tours/tourSemantics"
+import {
+	listTourInventoryIncidents,
+	recordMissingTourAvailability,
+} from "@/lib/tours/inventory-incidents"
 import { assignTourRatePlanPolicies } from "../test-support/tour-policy-fixture"
 import { buildOccupancyKey } from "@/shared/domain/occupancy"
 import { markProductPublished } from "../test-support/catalog-db-test-data"
+import { waitForProductSurfaceRefreshes } from "@/lib/cache/invalidation"
+import { listCommercialSellabilityRulesForScopes } from "@/lib/commercial-rules/commercialRulesRepository"
+import {
+	createRestrictionsSurfaceRule,
+	setRestrictionsSurfaceRuleActive,
+} from "@/lib/rates/restrictionsSurface"
 import { ensureTourCommercialAgreementFixture } from "../test-support/commercial-agreement-fixture"
 import { upsertGeoPlace } from "@/shared/infrastructure/test-support/db-test-data"
 
@@ -365,15 +376,21 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 			meetingPoint: { address: "Synthetic reservation fixture" },
 			occupancy,
 		})
-		const hold = () =>
+		const hold = (rate = ratePlanId, date = checkIn) =>
 			holdPost({
 				request: makeAuthedJsonRequest({
 					path: "/api/inventory/hold",
 					token,
 					body: {
 						variantId,
-						ratePlanId,
-						dateRange: { from: checkIn, to: checkOut },
+						ratePlanId: rate,
+						dateRange: {
+							from: date,
+							to:
+								date === checkIn
+									? checkOut
+									: tourDepartureToStay(date).checkOut.toISOString().slice(0, 10),
+						},
 						rooms: 1,
 						occupancyDetail: occupancy,
 						sessionId: crypto.randomUUID(),
@@ -459,7 +476,7 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 	async function adjustmentScenario(run: (context: any) => Promise<void>) {
 		const providerId = `step-six-${crypto.randomUUID()}`
 		await reservationScenario(
-			async ({ hold, confirm, action }) => {
+			async ({ hold, confirm, action, trip }) => {
 				const confirmed = await confirm(await readJson(await hold()))
 				expect(confirmed.status).toBe(200)
 				const { bookingId } = await readJson(confirmed)
@@ -549,13 +566,239 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 						})
 					).status
 				).toBe(200)
-				await run({ call, assess, original, record, review, bookingId, action })
+				await run({ call, assess, original, record, review, bookingId, action, trip })
 			},
 			2,
 			true,
 			{ providerId, commissionPercent: 1 }
 		)
 	}
+
+	it("step seven: integrated performed service preserves contract through collection dispute refund and adjustment", async () => {
+		await adjustmentScenario(
+			async ({ call, assess, original, record, review, bookingId, trip }: any) => {
+				const contract = await db
+					.select()
+					.from(BookingLineItem)
+					.where(eq(BookingLineItem.bookingId, bookingId))
+				const policies = await db
+					.select()
+					.from(BookingPolicySnapshot)
+					.where(eq(BookingPolicySnapshot.bookingId, bookingId))
+				expect(original.assessment).toMatchObject({
+					baseMinor: 8000,
+					commissionMinor: 80,
+					rateBps: 100,
+				})
+				expect(await trip(bookingId)).toMatchObject({
+					status: "confirmed",
+					operationalStatus: "checked_out",
+					voucher: { status: "redeemed" },
+				})
+				expect(await trip(bookingId, "unrelated-traveler")).toBeNull()
+				const dispute = {
+					action: "open_dispute",
+					reference: "INTEGRATED-INCIDENT",
+					reason: "Synthetic post-service complaint",
+				}
+				expect((await call(dispute)).status).toBe(200)
+				const refund = await record(40, "INTEGRATED-REFUND")
+				const adjust = {
+					...assess,
+					action: "adjust",
+					adjustmentReference: "INTEGRATED-ADJUSTMENT",
+					expectedSourceFingerprint: original.sourceFingerprint,
+					allocations: [
+						...assess.allocations,
+						{ transactionId: refund.id, allocations: [{ lineId: "service", amountMinor: 4000 }] },
+					],
+				}
+				expect((await call(adjust)).status).toBe(409)
+				expect(
+					(
+						await call({
+							action: "resolve_dispute",
+							reference: dispute.reference,
+							decision: "upheld",
+							note: "Synthetic review; external refund evidence recorded separately",
+						})
+					).status
+				).toBe(200)
+				expect((await call(adjust)).status).toBe(409)
+				await review()
+				const response = await call(adjust)
+				expect(response.status).toBe(200)
+				const final = (await readJson(response)).state
+				expect(final.assessment).toEqual(original.assessment)
+				expect(final.adjustments).toHaveLength(1)
+				expect(final.adjustments[0]).toMatchObject({
+					deltaMinor: -40,
+					creditDueMinor: 40,
+					transferExecuted: false,
+					assessment: { baseMinor: 4000, commissionMinor: 40 },
+				})
+				expect((await call(adjust)).status).toBe(200)
+				expect(
+					(await call({ ...adjust, adjustmentReference: "FOREIGN-ATTEMPT" }, "foreign")).status
+				).toBe(404)
+				const [stored] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+				expect(stored).toMatchObject({
+					status: "confirmed",
+					totalAmount: 80,
+					currency: "USD",
+					operationalStatus: "checked_out",
+				})
+				expect((stored.lifecycleAuditJson as any).tourCommissionRehearsal.adjustments).toHaveLength(
+					1
+				)
+				expect(
+					await db.select().from(BookingLineItem).where(eq(BookingLineItem.bookingId, bookingId))
+				).toEqual(contract)
+				expect(
+					await db
+						.select()
+						.from(BookingPolicySnapshot)
+						.where(eq(BookingPolicySnapshot.bookingId, bookingId))
+				).toEqual(policies)
+				const money = await db
+					.select()
+					.from(PaymentTransaction)
+					.where(eq(PaymentTransaction.bookingId, bookingId))
+				expect(money.map((row) => [row.type, row.amount]).sort()).toEqual([
+					["capture", 80],
+					["refund", 40],
+				])
+				const notices = await db
+					.select()
+					.from(DomainEventOutbox)
+					.where(eq(DomainEventOutbox.aggregateId, bookingId))
+				expect(notices).toHaveLength(2)
+				expect(notices.every((row) => (row.payloadJson as any).delivery === "logged")).toBe(true)
+			}
+		)
+	})
+
+	it("step seven: integrated cancelled booking releases capacity and records refund evidence without commission", async () => {
+		await reservationScenario(
+			async ({ hold, confirm, action, trip, guestCancel, variantId }: any) => {
+				const held = await readJson(await hold())
+				const response = await confirm(held)
+				expect(response.status).toBe(200)
+				const { bookingId } = await readJson(response)
+				expect((await confirm(held)).status).toBe(200)
+				const [line] = await db
+					.select()
+					.from(BookingLineItem)
+					.where(eq(BookingLineItem.bookingId, bookingId))
+				const paymentBody = {
+					bookingId,
+					type: "capture",
+					status: "recorded",
+					amount: 80,
+					currency: "USD",
+					externalReference: "INTEGRATED-CAPTURE",
+					pspProvider: "synthetic-external",
+					source: "operator_entry",
+				}
+				const paymentResponse = await action(recordTransaction, "owner", paymentBody)
+				expect(paymentResponse.status).toBe(201)
+				const payment = (await readJson(paymentResponse)).transaction
+				const preview = await readJson(await guestCancel(bookingId, { preview: true }))
+				expect(preview).toMatchObject({ status: "confirmed", moneyMoved: false })
+				expect(preview.quote.refundAmount).toBeGreaterThan(0)
+				const cancelled = await guestCancel(bookingId, { refundQuoteId: preview.quote.id })
+				expect(cancelled.status).toBe(200)
+				expect(await readJson(cancelled)).toMatchObject({
+					status: "cancelled",
+					moneyMoved: false,
+					voucherStatus: "void",
+				})
+				expect((await guestCancel(bookingId, { refundQuoteId: preview.quote.id })).status).toBe(200)
+				const refundBody = {
+					...paymentBody,
+					type: "refund",
+					amount: preview.quote.refundAmount,
+					externalReference: "INTEGRATED-CANCEL-REFUND",
+				}
+				const refundResponse = await action(recordTransaction, "owner", refundBody)
+				expect(refundResponse.status).toBe(201)
+				const refund = (await readJson(refundResponse)).transaction
+				expect((await action(recordTransaction, "owner", refundBody)).status).toBe(200)
+				expect(
+					(
+						await action(recordTransaction, "owner", {
+							...refundBody,
+							amount: refundBody.amount + 1,
+						})
+					).status
+				).toBe(409)
+				vi.stubEnv("FASTT_TOUR_FINANCE_REHEARSAL_ENABLED", "true")
+				const assess = await action(tourFinanceRehearsal, "owner", {
+					action: "assess",
+					bookingId,
+					parts: [
+						{
+							id: "service",
+							bookingLineItemId: line.id,
+							kind: "service",
+							amountMinor: 8000,
+							discountMinor: 0,
+						},
+					],
+					allocations: [
+						{ transactionId: payment.id, allocations: [{ lineId: "service", amountMinor: 8000 }] },
+						{
+							transactionId: refund.id,
+							allocations: [
+								{ lineId: "service", amountMinor: Math.round(refundBody.amount * 100) },
+							],
+						},
+					],
+				})
+				expect(assess.status).toBe(409)
+				expect((await readJson(assess)).error).toBe("ASSESSMENT_BLOCKED:performance_not_accredited")
+				expect(await trip(bookingId)).toMatchObject({
+					status: "cancelled",
+					voucher: { status: "void" },
+				})
+				expect(
+					await db.select().from(InventoryLock).where(eq(InventoryLock.bookingId, bookingId))
+				).toHaveLength(0)
+				const inventory = await db
+					.select()
+					.from(DailyInventory)
+					.where(eq(DailyInventory.variantId, variantId))
+				expect(inventory.every((row) => row.reservedCount === 0)).toBe(true)
+				expect(
+					await db.select().from(RefundLedger).where(eq(RefundLedger.bookingId, bookingId))
+				).toHaveLength(1)
+				expect(
+					await db
+						.select()
+						.from(CommissionSnapshot)
+						.where(eq(CommissionSnapshot.bookingId, bookingId))
+				).toHaveLength(0)
+				expect(
+					await db
+						.select()
+						.from(PaymentTransaction)
+						.where(eq(PaymentTransaction.bookingId, bookingId))
+				).toHaveLength(2)
+				expect(
+					await db.select().from(BookingLineItem).where(eq(BookingLineItem.bookingId, bookingId))
+				).toEqual([line])
+				const notices = await db
+					.select()
+					.from(DomainEventOutbox)
+					.where(eq(DomainEventOutbox.aggregateId, bookingId))
+				expect(notices).toHaveLength(4)
+				expect(notices.every((row) => (row.payloadJson as any).delivery === "logged")).toBe(true)
+			},
+			2,
+			true,
+			{ providerId: `step-seven-${crypto.randomUUID()}`, commissionPercent: 1 }
+		)
+	})
 
 	it.each([40, 80])(
 		"step six: F6-01 connected refund %i adjusts once and preserves original",
@@ -1323,6 +1566,7 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 				const response = await confirm(await readJson(await hold()))
 				expect(response.status).toBe(200)
 				const { bookingId } = await readJson(response)
+				await waitForProductSurfaceRefreshes()
 				writeFileSync(process.env.FASTT_REHEARSAL_BOOKING_FILE!, JSON.stringify({ bookingId }), {
 					mode: 0o600,
 				})
@@ -1636,6 +1880,177 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 				.where(eq(InventoryLock.variantId, variantId))
 			expect(locks).toHaveLength(1)
 		}, 1)
+
+		await reservationScenario(async ({ hold, variantId, ratePlanId, checkIn }) => {
+			vi.stubEnv("FASTT_TOUR_INVENTORY_INCIDENTS_ENABLED", "true")
+			const target = { variantId, ratePlanId, date: checkIn }
+			expect(await recordMissingTourAvailability(target)).toBe(false)
+			await db.delete(EffectiveAvailability).where(eq(EffectiveAvailability.variantId, variantId))
+			await db.delete(SearchUnitView).where(eq(SearchUnitView.ratePlanId, ratePlanId))
+			await db
+				.update(DailyInventory)
+				.set({ reservedCount: 3 })
+				.where(eq(DailyInventory.variantId, variantId))
+			expect(await recordMissingTourAvailability(target)).toBe(false)
+			await db
+				.update(DailyInventory)
+				.set({ reservedCount: 0 })
+				.where(eq(DailyInventory.variantId, variantId))
+			const failures = await Promise.all(Array.from({ length: 5 }, () => hold()))
+			for (const failure of failures) {
+				expect(failure.status).toBe(409)
+				expect(await readJson(failure)).toMatchObject({ reason: "TOUR_AVAILABILITY_UNVERIFIED" })
+			}
+			expect(await listTourInventoryIncidents()).toEqual([
+				expect.objectContaining({ date: checkIn, attempts: 5 }),
+			])
+			vi.stubEnv("FASTT_TOUR_INVENTORY_INCIDENTS_ENABLED", "false")
+		}, 3)
+
+		await reservationScenario(async ({ hold, confirm, variantId }) => {
+			const admission = await hold()
+			expect(admission.status).toBe(200)
+			const confirmation = await confirm(await readJson(admission))
+			expect(confirmation.status).toBe(200)
+			const { bookingId } = await readJson(confirmation)
+			const [slot] = await db.select().from(Variant).where(eq(Variant.id, variantId))
+			await db
+				.update(Product)
+				.set({ publicationState: "draft" })
+				.where(eq(Product.id, slot.productId))
+			const paused = await hold()
+			expect(paused.status).toBeGreaterThanOrEqual(400)
+			expect(paused.status).toBeLessThan(500)
+			const [booking] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+			expect(booking.status).toBe("confirmed")
+			await db
+				.update(Product)
+				.set({ publicationState: "published" })
+				.where(eq(Product.id, slot.productId))
+			expect((await hold()).status).toBe(200)
+		})
+		for (const scope of ["rate_plan", "variant"])
+			await reservationScenario(
+				async ({ hold, confirm, ratePlanId, variantId, checkIn, providerId }) => {
+					const scopeId = scope === "variant" ? variantId : ratePlanId
+					const first = await hold()
+					expect(first.status).toBe(200)
+					const confirmation = await confirm(await readJson(first))
+					expect(confirmation.status).toBe(200)
+					const { bookingId } = await readJson(confirmation)
+					const form = new FormData()
+					for (const [key, value] of Object.entries({
+						scope,
+						scopeId: String(scopeId),
+						type: "stop_sell",
+						startDate: String(checkIn),
+						endDate: String(checkIn),
+					}))
+						form.set(key, value)
+					await createRestrictionsSurfaceRule(providerId, form)
+					const [rule] = await listCommercialSellabilityRulesForScopes({
+						scopeIds: [scopeId],
+						providerId,
+					})
+					const blocked = await hold()
+					expect(blocked.status).toBeGreaterThanOrEqual(400)
+					expect(blocked.status).toBeLessThan(500)
+					const [booking] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+					expect(booking.status).toBe("confirmed")
+					await setRestrictionsSurfaceRuleActive(providerId, rule.id, false)
+					expect((await hold()).status).toBe(200)
+				}
+			)
+		await reservationScenario(
+			async ({ hold, confirm, ratePlanId, variantId, checkIn, providerId }) => {
+				const alternateRate = `alternate-${crypto.randomUUID()}`
+				const nextDate = tourDepartureToStay(checkIn).checkOut.toISOString().slice(0, 10)
+				await db
+					.insert(RatePlan)
+					.values({ id: alternateRate, variantId, name: "Alternative", isActive: true })
+				await assignTourRatePlanPolicies({ ownerProviderId: providerId, ratePlanId: alternateRate })
+				const [pricing] = await db
+					.select()
+					.from(EffectivePricing)
+					.where(eq(EffectivePricing.ratePlanId, ratePlanId))
+				const [inventory] = await db
+					.select()
+					.from(DailyInventory)
+					.where(eq(DailyInventory.variantId, variantId))
+				await db
+					.insert(DailyInventory)
+					.values({ ...inventory, id: crypto.randomUUID(), date: nextDate })
+				const [availability] = await db
+					.select()
+					.from(EffectiveAvailability)
+					.where(eq(EffectiveAvailability.variantId, variantId))
+				await db
+					.insert(EffectiveAvailability)
+					.values({ ...availability, id: crypto.randomUUID(), date: nextDate })
+				const [offer] = await db
+					.select()
+					.from(SearchUnitView)
+					.where(eq(SearchUnitView.ratePlanId, ratePlanId))
+				for (const [rate, date] of [
+					[alternateRate, checkIn],
+					[ratePlanId, nextDate],
+					[alternateRate, nextDate],
+				]) {
+					await db
+						.insert(EffectivePricing)
+						.values({ ...pricing, id: crypto.randomUUID(), ratePlanId: rate, date })
+					await db
+						.insert(SearchUnitView)
+						.values({ ...offer, id: crypto.randomUUID(), ratePlanId: rate, date })
+				}
+				const first = await hold()
+				expect(first.status).toBe(200)
+				const confirmation = await confirm(await readJson(first))
+				expect(confirmation.status).toBe(200)
+				const { bookingId } = await readJson(confirmation)
+				for (const rate of [ratePlanId, alternateRate]) {
+					const form = new FormData()
+					for (const [key, value] of Object.entries({
+						scope: "rate_plan",
+						scopeId: String(rate),
+						type: "stop_sell",
+						startDate: String(checkIn),
+						endDate: String(checkIn),
+					}))
+						form.set(key, value)
+					await createRestrictionsSurfaceRule(providerId, form)
+				}
+				const projection = () =>
+					db
+						.select()
+						.from(EffectiveRestriction)
+						.where(
+							and(
+								eq(EffectiveRestriction.variantId, variantId),
+								eq(EffectiveRestriction.date, checkIn)
+							)
+						)
+				expect((await projection()).map((row) => row.stopSell)).toEqual([true, true])
+				for (const rate of [ratePlanId, alternateRate]) {
+					const blocked = await hold(rate)
+					expect(blocked.status).toBeGreaterThanOrEqual(400)
+					expect(blocked.status).toBeLessThan(500)
+					const open = await hold(rate, nextDate)
+					expect(open.status, await open.text()).toBe(200)
+				}
+				const rules = await listCommercialSellabilityRulesForScopes({
+					scopeIds: [ratePlanId, alternateRate],
+					providerId,
+				})
+				expect(rules).toHaveLength(2)
+				for (const rule of rules) await setRestrictionsSurfaceRuleActive(providerId, rule.id, false)
+				expect((await projection()).map((row) => row.stopSell)).toEqual([false, false])
+				for (const rate of [ratePlanId, alternateRate]) expect((await hold(rate)).status).toBe(200)
+				const [booking] = await db.select().from(Booking).where(eq(Booking.id, bookingId))
+				expect(booking.status).toBe("confirmed")
+			},
+			3
+		)
 	}, 120_000)
 
 	it("step three: expired tour hold rejects confirmation and releases cupo once", async () => {

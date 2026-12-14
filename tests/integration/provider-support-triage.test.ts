@@ -183,6 +183,7 @@ describe("support triage isolated persistence", () => {
 					ownerEmail,
 					ownerId: `user_${ownerEmail}`,
 					ownBooking,
+					variant,
 				}),
 				{ mode: 0o600 }
 			)

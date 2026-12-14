@@ -45,12 +45,23 @@ async function invalidateRatePlanSurfacesByOwnership(params: {
 	)
 }
 
+const pendingProductSurfaceRefreshes = new Set<Promise<void>>()
+
+export async function waitForProductSurfaceRefreshes(): Promise<void> {
+	await Promise.allSettled([...pendingProductSurfaceRefreshes])
+}
+
 function refreshProductSurface(productId: string, source: string): void {
-	void import("@/lib/product/productOperationalSurface")
+	const refresh: Promise<void> = import("@/lib/product/productOperationalSurface")
 		.then(({ refreshProductOperationalSurfaceByProductId }) =>
 			refreshProductOperationalSurfaceByProductId({ productId, source })
 		)
-		.catch(() => {})
+		.then(
+			() => {},
+			() => {}
+		)
+		.finally(() => pendingProductSurfaceRefreshes.delete(refresh))
+	pendingProductSurfaceRefreshes.add(refresh)
 }
 
 const pendingProviderConfigurationRefreshes = new Set<Promise<void>>()
