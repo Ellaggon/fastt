@@ -166,7 +166,10 @@ function buildContractFacts(resolved: any, snapshot: any) {
 		(tier: any) =>
 			String(tier?.penaltyType ?? "") === "percentage" && Number(tier?.penaltyAmount) <= 0
 	)
-	const configuredFreeHours = Number(configuredFreeTier?.hoursBeforeDeparture)
+	const configuredFreeHours =
+		configuredFreeTier?.hoursBeforeDeparture == null
+			? null
+			: Number(configuredFreeTier.hoursBeforeDeparture)
 	const chargedTiers = cancellationTiers.filter((tier: any) => Number(tier?.penaltyAmount ?? 0) > 0)
 	const penaltyValues = Array.from(
 		new Set(chargedTiers.map((tier: any) => penaltyLabel(tier.penaltyType, tier.penaltyAmount)))
@@ -184,8 +187,12 @@ function buildContractFacts(resolved: any, snapshot: any) {
 			? presetName(cancellation, "Condición personalizada")
 			: "Sin configurar",
 		cancellationDeadline: cancellation
-			? Number.isFinite(configuredFreeHours) && configuredFreeHours > 0
-				? `Hasta ${configuredFreeHours} ${configuredFreeHours === 1 ? "hora" : "horas"} antes`
+			? configuredFreeHours != null &&
+				Number.isFinite(configuredFreeHours) &&
+				configuredFreeHours >= 0
+				? configuredFreeHours === 0
+					? "Hasta antes de comenzar la salida"
+					: `Hasta ${configuredFreeHours} ${configuredFreeHours === 1 ? "hora" : "horas"} antes`
 				: freeTier
 					? `Hasta ${pluralDays(Number(freeTier.daysBeforeArrival ?? 0))} antes`
 					: "Sin cancelación gratuita"

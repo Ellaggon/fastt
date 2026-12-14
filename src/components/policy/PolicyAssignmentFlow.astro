@@ -1213,7 +1213,7 @@ const policyModalCopy = {
 			penaltyAmount: 0,
 		}
 		if (freeLeadDays === 0 && (freeHours == null || freeHours === 0)) {
-			return [{ daysBeforeArrival: 0, penaltyType: "percentage", penaltyAmount: penalty }]
+			return [{ ...freeTier, penaltyAmount: penalty }]
 		}
 		return [freeTier, { daysBeforeArrival: 0, penaltyType: "percentage", penaltyAmount: penalty }]
 	}
