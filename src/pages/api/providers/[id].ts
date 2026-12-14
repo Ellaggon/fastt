@@ -66,7 +66,9 @@ async function handleProviderUpdate(ctx: Parameters<APIRoute>[0]): Promise<Respo
 	let identityFlash: ProviderFormFlash | null = null
 
 	try {
-		const providerId = await getProviderIdFromRequest(request)
+		const user = await getUserFromRequest(request)
+		if (!user?.id) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
+		const providerId = await getProviderIdFromRequest(request, user)
 		if (!providerId) {
 			if (shouldReturnHtmlRedirect(request)) {
 				return redirectToProfileSettings(request, { error: "provider_not_found" })
@@ -79,9 +81,6 @@ async function handleProviderUpdate(ctx: Parameters<APIRoute>[0]): Promise<Respo
 		if (params.id !== providerId) {
 			return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 })
 		}
-		const user = await getUserFromRequest(request)
-		if (!user?.id) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 })
-
 		const form = await request.formData()
 		onboardingNext = form.get("onboardingNext")
 		const raw = {
