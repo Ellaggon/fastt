@@ -97,13 +97,22 @@ try {
 	// The committed baseline may already contain triage; recreate its pre-migration state only here.
 	docker(
 		["exec", "-i", name, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"],
-		'DROP TABLE IF EXISTS "ProviderSupportTriageEvent"; DROP TABLE IF EXISTS "ProviderSupportTriage";'
+		'DROP TABLE IF EXISTS "ProviderSupportTriageEvent"; DROP TABLE IF EXISTS "ProviderSupportTriage"; DROP TABLE IF EXISTS "TourInventoryIncident";'
 	)
 	const migration = readFileSync(
 		join(root, "db/migrations/2026-12-13_provider_support_triage.sql"),
 		"utf8"
 	)
 	docker(["exec", "-i", name, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"], migration)
+	const inventoryMigration = readFileSync(
+		join(root, "db/migrations/2026-12-14_tour_inventory_incidents.sql"),
+		"utf8"
+	)
+	docker(
+		["exec", "-i", name, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"],
+		inventoryMigration
+	)
+	report.inventoryMigrationSha256 = hash(inventoryMigration)
 	report.migrationPassed = true
 	report.migrationSha256 = hash(migration)
 	const source = join(dir, "source")
@@ -181,9 +190,6 @@ try {
 		if (!/^[0-9a-f-]{36}$/i.test(fixture.variant)) throw Error("Invalid synthetic variant")
 		const reviewSql = (sql) =>
 			docker(["exec", "-i", name, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1"], sql)
-		reviewSql(
-			readFileSync(join(root, "db/migrations/2026-12-14_tour_inventory_incidents.sql"), "utf8")
-		)
 		reviewSql(
 			`INSERT INTO "TourInventoryIncident" ("variantId", "departureDate", "attempts") VALUES ('${fixture.variant}', current_date + 1, 5);`
 		)
