@@ -19,6 +19,8 @@ CREATE TABLE "ProviderSupportTriageEvent" (
   UNIQUE ("requestId", "requestKey")
 );
 CREATE INDEX "ProviderSupportTriage_assignee_priority_idx" ON "ProviderSupportTriage"("assigneeUserId", "priority");
+ALTER TABLE "ProviderSupportTriage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ProviderSupportTriageEvent" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON "ProviderSupportTriage", "ProviderSupportTriageEvent" FROM PUBLIC;
 DO $$
 DECLARE role_name text;

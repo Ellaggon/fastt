@@ -95,6 +95,26 @@ CREATE TABLE "ProviderSupportMessage" (
 	"createdAt" timestamp with time zone NOT NULL DEFAULT now()
 );
 
+CREATE TABLE "ProviderSupportTriage" (
+	"requestId" text PRIMARY KEY,
+	"priority" text NOT NULL DEFAULT 'normal',
+	"assigneeUserId" text,
+	"bookingId" text,
+	"revision" integer NOT NULL DEFAULT 0,
+	"updatedAt" timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE TABLE "ProviderSupportTriageEvent" (
+	"id" text PRIMARY KEY,
+	"requestId" text NOT NULL,
+	"actorUserId" text NOT NULL,
+	"requestKey" text NOT NULL,
+	"command" jsonb NOT NULL,
+	"before" jsonb NOT NULL,
+	"after" jsonb NOT NULL,
+	"createdAt" timestamp with time zone NOT NULL DEFAULT now()
+);
+
 CREATE TABLE "ProviderPreparationSession" (
 	"id" text PRIMARY KEY,
 	"providerId" text NOT NULL,
@@ -934,6 +954,13 @@ CREATE TABLE "TourDepartureInstance" (
 	"isCancelled" boolean NOT NULL DEFAULT false,
 	"createdAt" timestamp with time zone NOT NULL DEFAULT now(),
 	"updatedAt" timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE TABLE "TourInventoryIncident" (
+	"variantId" text NOT NULL,
+	"departureDate" date NOT NULL,
+	"attempts" integer NOT NULL DEFAULT 1,
+	"lastSeenAt" timestamp with time zone NOT NULL DEFAULT now()
 );
 
 CREATE TABLE "TourOperationalResource" (
@@ -2415,6 +2442,36 @@ ALTER TABLE "ProviderSupportMessage"
 	REFERENCES "User" ("id")
 ;
 
+ALTER TABLE "ProviderSupportTriage"
+	ADD CONSTRAINT "ProviderSupportTriage_requestId_fk"
+	FOREIGN KEY ("requestId")
+	REFERENCES "ProviderSupportRequest" ("id")
+;
+
+ALTER TABLE "ProviderSupportTriage"
+	ADD CONSTRAINT "ProviderSupportTriage_assigneeUserId_fk"
+	FOREIGN KEY ("assigneeUserId")
+	REFERENCES "User" ("id")
+;
+
+ALTER TABLE "ProviderSupportTriage"
+	ADD CONSTRAINT "ProviderSupportTriage_bookingId_fk"
+	FOREIGN KEY ("bookingId")
+	REFERENCES "Booking" ("id")
+;
+
+ALTER TABLE "ProviderSupportTriageEvent"
+	ADD CONSTRAINT "ProviderSupportTriageEvent_requestId_fk"
+	FOREIGN KEY ("requestId")
+	REFERENCES "ProviderSupportRequest" ("id")
+;
+
+ALTER TABLE "ProviderSupportTriageEvent"
+	ADD CONSTRAINT "ProviderSupportTriageEvent_actorUserId_fk"
+	FOREIGN KEY ("actorUserId")
+	REFERENCES "User" ("id")
+;
+
 ALTER TABLE "ProviderPreparationSession"
 	ADD CONSTRAINT "ProviderPreparationSession_providerId_fk"
 	FOREIGN KEY ("providerId")
@@ -3156,6 +3213,12 @@ ALTER TABLE "TourDepartureInstance"
 
 ALTER TABLE "TourDepartureInstance"
 	ADD CONSTRAINT "TourDepartureInstance_variantId_fk"
+	FOREIGN KEY ("variantId")
+	REFERENCES "Variant" ("id")
+;
+
+ALTER TABLE "TourInventoryIncident"
+	ADD CONSTRAINT "TourInventoryIncident_variantId_fk"
 	FOREIGN KEY ("variantId")
 	REFERENCES "Variant" ("id")
 ;
@@ -4455,6 +4518,10 @@ CREATE UNIQUE INDEX "ProviderSupportMessage_request_key_unique" ON "ProviderSupp
 
 CREATE INDEX "ProviderSupportMessage_request_created_idx" ON "ProviderSupportMessage" ("requestId", "createdAt");
 
+CREATE INDEX "ProviderSupportTriage_assignee_priority_idx" ON "ProviderSupportTriage" ("assigneeUserId", "priority");
+
+CREATE UNIQUE INDEX "ProviderSupportTriageEvent_request_key_unique" ON "ProviderSupportTriageEvent" ("requestId", "requestKey");
+
 CREATE UNIQUE INDEX "ProviderPreparationSession_owner_product_playbook_unique" ON "ProviderPreparationSession" ("providerId", "userId", "productId", "playbookId");
 
 CREATE INDEX "ProviderPreparationSession_owner_status_updated_idx" ON "ProviderPreparationSession" ("providerId", "userId", "status", "updatedAt");
@@ -4740,6 +4807,8 @@ CREATE INDEX "TourSlotProfile_bookingMode_idx" ON "TourSlotProfile" ("bookingMod
 CREATE UNIQUE INDEX "TourDepartureInstance_variant_date_unique" ON "TourDepartureInstance" ("variantId", "date");
 
 CREATE INDEX "TourDepartureInstance_provider_date_idx" ON "TourDepartureInstance" ("providerId", "date");
+
+CREATE UNIQUE INDEX "TourInventoryIncident_variantId_departureDate_unique" ON "TourInventoryIncident" ("variantId", "departureDate");
 
 CREATE INDEX "TourOperationalResource_provider_type_status_idx" ON "TourOperationalResource" ("providerId", "type", "status");
 
@@ -5237,6 +5306,10 @@ ALTER TABLE "ProviderSupportRequest" ADD CONSTRAINT "ProviderSupportRequest_stat
 
 ALTER TABLE "ProviderSupportMessage" ADD CONSTRAINT "ProviderSupportMessage_authorRole_check" CHECK ("authorRole" IN ('provider', 'internal'));
 
+ALTER TABLE "ProviderSupportTriage" ADD CONSTRAINT "ProviderSupportTriage_priority_check" CHECK ("priority" IN ('normal', 'high', 'urgent'));
+
+ALTER TABLE "ProviderSupportTriage" ADD CONSTRAINT "ProviderSupportTriage_revision_check" CHECK ("revision" >= 0);
+
 ALTER TABLE "ProviderPreparationSession" ADD CONSTRAINT "ProviderPreparationSession_playbook_check" CHECK ("playbookId" IN ('launch', 'launch-tour', 'complete-to-publish'));
 
 ALTER TABLE "ProviderPreparationSession" ADD CONSTRAINT "ProviderPreparationSession_vertical_check" CHECK ("vertical" IN ('hotel', 'tour'));
@@ -5382,6 +5455,8 @@ ALTER TABLE "WholeHomeUnit" ADD CONSTRAINT "WholeHomeUnit_unitCount_check" CHECK
 ALTER TABLE "TourSlotProfile" ADD CONSTRAINT "TourSlotProfile_bookingMode_check" CHECK ("bookingMode" in ('shared', 'private'));
 
 ALTER TABLE "TourSlotProfile" ADD CONSTRAINT "TourSlotProfile_maxPax_check" CHECK ("maxPax" >= 1);
+
+ALTER TABLE "TourInventoryIncident" ADD CONSTRAINT "TourInventoryIncident_attempts_check" CHECK ("attempts" > 0);
 
 ALTER TABLE "TourOperationalResource" ADD CONSTRAINT "TourOperationalResource_declaration_check" CHECK (("declarationJson" IS NULL AND "type" <> 'service_operator') OR ((jsonb_typeof("declarationJson") = 'object' AND "declarationJson"->>'country' ~ '^[A-Z]{2}$') IS TRUE));
 
@@ -6665,6 +6740,23 @@ CREATE TRIGGER "CommercialAgreementTemplateApproval_immutable" BEFORE UPDATE OR 
 ALTER TABLE "CommercialAgreementTemplateApproval" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON "CommercialAgreementTemplateApproval" FROM PUBLIC;
 
+-- Support triage and inventory incidents are written only by the application runtime.
+ALTER TABLE "ProviderSupportTriage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ProviderSupportTriageEvent" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON "ProviderSupportTriage", "ProviderSupportTriageEvent", "TourInventoryIncident" FROM PUBLIC;
+DO $$
+DECLARE role_name text;
+BEGIN
+  FOREACH role_name IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+      EXECUTE format(
+        'REVOKE ALL ON "ProviderSupportTriage", "ProviderSupportTriageEvent", "TourInventoryIncident" FROM %I',
+        role_name
+      );
+    END IF;
+  END LOOP;
+END $$;
+
 -- Narrow, descriptive relationships; selection remains explicit, never automatic.
 
 -- Apply only after the application serving compatibility-filtered forms is deployed.
@@ -7379,46 +7471,6 @@ CREATE TRIGGER "CaseDecisionApproval_prevent_self_approval"
 BEFORE INSERT OR UPDATE ON "CaseDecisionApproval"
 FOR EACH ROW EXECUTE FUNCTION fastt_prevent_case_decision_self_approval();
 
-CREATE TABLE "ProviderSupportTriage" (
-  "requestId" text PRIMARY KEY REFERENCES "ProviderSupportRequest"("id"),
-  "priority" text NOT NULL DEFAULT 'normal' CHECK ("priority" IN ('normal','high','urgent')),
-  "assigneeUserId" text REFERENCES "User"("id"),
-  "bookingId" text REFERENCES "Booking"("id"),
-  "revision" integer NOT NULL DEFAULT 0 CHECK ("revision" >= 0),
-  "updatedAt" timestamptz NOT NULL DEFAULT now()
-);
-CREATE TABLE "ProviderSupportTriageEvent" (
-  "id" text PRIMARY KEY,
-  "requestId" text NOT NULL REFERENCES "ProviderSupportRequest"("id"),
-  "actorUserId" text NOT NULL REFERENCES "User"("id"),
-  "requestKey" text NOT NULL,
-  "command" jsonb NOT NULL,
-  "before" jsonb NOT NULL,
-  "after" jsonb NOT NULL,
-  "createdAt" timestamptz NOT NULL DEFAULT now(),
-  UNIQUE ("requestId", "requestKey")
-);
-CREATE INDEX "ProviderSupportTriage_assignee_priority_idx" ON "ProviderSupportTriage"("assigneeUserId", "priority");
-CREATE TABLE "TourInventoryIncident" (
-  "variantId" text NOT NULL REFERENCES "Variant"("id"),
-  "departureDate" date NOT NULL,
-  "attempts" integer NOT NULL DEFAULT 1 CHECK ("attempts" > 0),
-  "lastSeenAt" timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY ("variantId", "departureDate")
-);
-ALTER TABLE "TourInventoryIncident" ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON "TourInventoryIncident" FROM PUBLIC;
-REVOKE ALL ON "ProviderSupportTriage", "ProviderSupportTriageEvent" FROM PUBLIC;
-DO $$
-DECLARE role_name text;
-BEGIN
-  FOREACH role_name IN ARRAY ARRAY['anon', 'authenticated', 'service_role'] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
-      EXECUTE format('REVOKE ALL ON "ProviderSupportTriage", "ProviderSupportTriageEvent" FROM %I', role_name);
-      EXECUTE format('REVOKE ALL ON "TourInventoryIncident" FROM %I', role_name);
-    END IF;
-  END LOOP;
-END $$;
 
 
 COMMIT;

@@ -3420,7 +3420,10 @@ export const TourInventoryIncident = pgTable(
 		lastSeenAt: now("lastSeenAt"),
 	},
 	(table) => [
-		primaryKey({ columns: [table.variantId, table.departureDate] }),
+		uniqueIndex("TourInventoryIncident_variantId_departureDate_unique").on(
+			table.variantId,
+			table.departureDate
+		),
 		check("TourInventoryIncident_attempts_check", sql`${table.attempts} > 0`),
 	]
 ).enableRLS()
