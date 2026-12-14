@@ -1,6 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { reservationTestEnvironment, assessTourTestReport } from "./beta-tour-reservations.mjs"
+import {
+	reservationTestEnvironment,
+	assessTourTestReport,
+	assessIntegratedTourReport,
+	integratedTourVerdict,
+} from "./beta-tour-reservations.mjs"
 
 const input = {
 	dbUrl: "postgres://test:synthetic@127.0.0.1:55432/postgres",
@@ -107,4 +112,80 @@ test("refund evidence requires all decision groups and connected tour scenarios"
 	assert.equal(assessTourTestReport(report, 0, false, true).passed, false)
 	report.testResults[0].assertionResults[0].status = "skipped"
 	assert.equal(assessTourTestReport(report, 0, false, false, true).passed, false)
+})
+
+test("integrated evidence requires each block, both journeys and no selected skips", () => {
+	const names = [
+		"competing tour holds",
+		"expiry racing confirmation",
+		...Array.from({ length: 7 }, (_, i) => `reservation ${i}`),
+		"step four: booking notifications persist retries",
+		...Array.from({ length: 5 }, (_, i) => `step four: operation ${i}`),
+		"step five: connected local commission workflow",
+		...Array.from({ length: 4 }, (_, i) => `step five: finance ${i}`),
+		...Array.from({ length: 45 }, (_, i) => `one percent tour commission F5-0${(i % 8) + 1} ${i}`),
+		"step six: connected refund",
+		"step six: dispute blocks",
+		...Array.from({ length: 4 }, (_, i) => `step six: refund ${i}`),
+		...Array.from(
+			{ length: 21 },
+			(_, i) => `step six commission adjustments F6-0${(i % 6) + 1} ${i}`
+		),
+		"step seven: integrated performed service",
+		"step seven: integrated cancelled booking",
+	]
+	const report = {
+		success: true,
+		testResults: [
+			{
+				assertionResults: names
+					.map((fullName) => ({ fullName, status: "passed" }))
+					.concat([{ fullName: "browser preparation:", status: "skipped" }]),
+			},
+		],
+	}
+	assert.equal(assessIntegratedTourReport(report, 0).passed, true)
+	assert.equal(assessIntegratedTourReport(report, 1).passed, false)
+	const rows = report.testResults[0].assertionResults
+	rows[0].status = "skipped"
+	assert.equal(assessIntegratedTourReport(report, 0).passed, false)
+	rows[0].status = "passed"
+	rows[1].fullName = "step four: replaced reservation"
+	assert.equal(assessIntegratedTourReport(report, 0).passed, false)
+})
+
+test("integrated verdict cannot approve hosting, real money or incomplete cleanup", () => {
+	const report = {
+		result: "passed",
+		syntheticOnly: true,
+		operationalConnectionsLoaded: false,
+		publishedPortsLoopbackOnly: true,
+		resourcesRemoved: true,
+		tourRehearsal: { stepTwoPassed: true },
+		integratedTests: { passed: true, groups: {} },
+		checks: Object.fromEntries(
+			[
+				"providerIdentityRestored",
+				"providerAuthorizationRestored",
+				"administratorIdentityRestored",
+				"administratorAuthorizationRestored",
+				"anonymousDenied",
+				"invalidTokenDenied",
+				"wrongPasswordDenied",
+				"providerDeniedAdmin",
+				"administratorDeniedProvider",
+				"bothDeniedPayoutRelease",
+				"legacyAllowlistDisabled",
+			].map((key) => [key, true])
+		),
+	}
+	assert.equal(integratedTourVerdict(report).localIntegrationPassed, true)
+	assert.equal(integratedTourVerdict(report).hostedCertified, false)
+	assert.equal(integratedTourVerdict(report).liveMoneyCertified, false)
+	assert.equal(integratedTourVerdict(report).commercialOpeningApproved, false)
+	report.resourcesRemoved = false
+	assert.equal(integratedTourVerdict(report).localIntegrationPassed, false)
+	report.resourcesRemoved = true
+	report.checks.bothDeniedPayoutRelease = false
+	assert.equal(integratedTourVerdict(report).localIntegrationPassed, false)
 })

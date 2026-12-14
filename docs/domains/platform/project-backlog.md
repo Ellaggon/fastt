@@ -3,7 +3,7 @@
 Status: active
 Document type: canonical
 Owner: Titular del proyecto y Engineering
-Last verified: 2026-12-10
+Last verified: 2026-12-13
 Scope: tareas pendientes priorizadas explicitamente por el titular; no es un inventario exhaustivo
 Source of truth: decisiones del titular y fuentes vigentes enlazadas en cada tarea
 Related code/tests: src/lib/email/sendTransactionalEmail.ts, tests/unit/transactional-email-brevo.test.ts
@@ -11,14 +11,24 @@ Review trigger: cambio de prioridad, resolucion de una tarea o preparacion de ap
 
 ## Trabajo autorizado pendiente de ejecucion
 
+- [ ] **SUP-01: incidencias activas.** UI principal aprobada sin reservas/correo.
+  Evidencia: `artifacts/beta-evidence/support-candidate-f1084484/hosted-support-flow.json`.
+  Rollback: apagar flag y revertir app, conservar historial.
+  Local: proveedor denegado en Admin; avisos simulados. Pendiente validar ambos alojados.
+  Contacto: canal restringido del titular. L-V 08-18 Bolivia; suplente pendiente.
+
 - [ ] **FIN-01: completar devengo y cobro de comision de tours.**
-  Detectado en el paso 5; no es una dependencia de AWS ni queda certificado por el ensayo local.
+  Paso 5: no depende de AWS; ensayo local no acredita operacion real.
   Responsable: Engineering y titular/Finanzas para reglas comerciales.
   Conectar prestacion acreditada, cobro externo conciliado y base elegible no devuelta
   con el acuerdo aceptado de la reserva; no interpretar texto libre de base como formula.
   Ensayo local conectado aprobado: prestacion declarada, conciliacion revisada,
   calculo y registros sinteticos; no sustituye devengo contable ni factura fiscal.
-  Pendiente comercial: interfaz operativa, acreditacion independiente y ciclo fiscal/bancario.
+  Prioridad operativa: conectar cierre/prestacion y registro de comprobante con conciliacion.
+  Revision UI principal: `artifacts/beta-environments/main-beta-operational-review-2026-12-11.json`.
+  Solo lectura; permisos por verificar.
+  Tambien corregir retorno sin scope, vocabulario hotelero y acceso por teclado a cobros.
+  Acreditacion y ciclo fiscal/bancario pendientes, sin dependencia de AWS.
   Inscripcion de linea no acredita aceptacion.
   Cierre: recorrido sintetico integrado con comision no-cero y exencion expresa, negativas
   por ausencia de prestacion/cobro/acuerdo, reintentos y trazabilidad hasta su registro final.
@@ -32,11 +42,10 @@ terceros. Solo local, sintetico y desechable: no cambia acuerdos reales, no habi
 deuda, emision fiscal ni movimientos bancarios. La evidencia anterior cubre exencion
 cero; no trasladarla como prueba de esta ampliacion.
 
-La matriz define criterios; evidencia ejecutada del 2026-12-10: 50 casos locales
-(45 de decision y cinco de integracion), incluido contrato ficticio del 1%.
-Fuentes: `tests/financial/tour-commission-one-percent.test.ts` y casos `step five:`
-de `tests/integration/tour-booking-e2e.test.ts`. El certificado enlazado distingue
-cobertura de calculo, persistencia y limites; no significa ciclo comercial cerrado.
+Evidencia del 2026-12-10: 50 casos locales (45 de decision y cinco de integracion),
+contrato ficticio del 1%: `tests/financial/tour-commission-one-percent.test.ts` y
+`step five:` de `tests/integration/tour-booking-e2e.test.ts`.
+No acredita cierre comercial; limites en el certificado enlazado.
 
 | Grupo | Variantes minimas | Resultado exigido |
 | --- | --- | --- |
@@ -50,11 +59,8 @@ cobertura de calculo, persistencia y limites; no significa ciclo comercial cerra
 | F5-08 Documento/cobro | Documento sintetico, referencia de cobro, pendiente, parcial, total, ajuste | Vincular base, acuerdo y operacion; emitir/registrar no equivale a pago bancario ni comprobante fiscal valido. |
 | F5-09 Permisos | Viajero, proveedor ajeno, staff, gestor y administrador limitado | Solo autoridad prevista por comando; no elevar permisos ni sustituir IAM por correo permitido. |
 
-Orden de ejecucion: verificar codigo vigente y cerrar ambiguedades de calculo;
-implementar base/devengo y sus negativas; conectar documento y registro sinteticos;
-ejecutar matriz y regresiones en destinos nuevos; medir cobertura y emitir dictamen.
-No pasar al cierre integrado del paso 7 con grupos pendientes declarados aprobados.
-Devoluciones se coordinan con el paso 6 sin atribuirle cobertura todavia inexistente.
+Orden: verificar reglas; conectar devengo/documento/cobro sinteticos; ejecutar matriz
+y regresiones; emitir dictamen sin declarar aprobados los alcances pendientes.
 
 Cada corrida conserva identificador, fecha, entorno, commit base y huellas de cambios
 sin commit, comando/dependencias, fixtures sin secretos, entrada/resultado esperado,
@@ -81,13 +87,19 @@ documento y cobros en auditoria de reserva. Paso 5 tecnico local completado;
 FIN-01 sigue abierto solo para habilitacion operativa, UI y ciclo fiscal/contable.
 Paso 6 local: devoluciones/disputas/ajustes conectados, 27 casos aprobados en
 `auth-access-6c267780-0861-4fce-8b85-dc4048a60629`; original e historial preservados,
-sin transferencias, notas fiscales ni resolucion externa de disputas. Siguiente:
-corrida integrada del paso 7 y dictamen, sin dar por resueltos los pendientes alojados.
+sin transferencias, notas fiscales ni resolucion externa de disputas.
+Paso 7 integrado local: 94 casos aprobados en una DB nueva, paquete
+`auth-access-4cc0e6f9-ac35-49b5-b1de-cde1074c0ff7`; no suma resultados historicos.
+Dictamen y fuentes: [base operativa de tours](../../certifications/platform/tour-operational-baseline-2026-12-09.md).
+Los siete pasos tecnicos locales no equivalen a apertura comercial. Continuar con
+FIN-02 (alojado), DOC-01 (documentos) y MAIL-02 (avisos); MAIL-01 antes de usuarios
+reales. FIN-01 conserva interfaz/contabilidad y FIN-03 evidencia bancaria, sin autorizar
+ejecucion de fondos. Resolver sus criterios antes de emitir un dictamen externo.
 
-## Tareas aplazadas
+## Validacion alojada y tareas aplazadas
 
 - [ ] **FIN-02: validar devoluciones, disputas y ajustes en el entorno alojado.**
-  Prioridad: pendiente futuro indicado por el titular; no bloquea el cierre tecnico local del paso 6.
+  Prioridad: Preview pausado; preparar candidata principal sin publicar.
   Responsable: Engineering; titular autoriza candidata, destino, despliegue y efectos permitidos.
   Punto de partida: [certificacion local, paso 6](../../certifications/platform/tour-operational-baseline-2026-12-09.md),
   `tests/financial/tour-commission-adjustments.test.ts` y casos `step six:` de
@@ -107,6 +119,16 @@ corrida integrada del paso 7 y dictamen, sin dar por resueltos los pendientes al
   Cierre: evidencia nueva con deployment/fuentes, roles, escenarios, resultados, latencias,
   integridad y limpieza; ningun caso seleccionado omitido o fallido sin dictamen explicito.
   Mantener limite: saldo a favor y documento sintetico no acreditan transferencia ni nota fiscal.
+  Avance del 2026-12-11: el titular autorizo elegir destino y ejecutar; beta principal en
+  Produccion, `dpl_6oMxQpRv1L1XzqqwvbJHCQSn1EvF` promovida y dominio confirmado.
+  Rollback: `dpl_HKK7ysm11bTQszDp8u5BpAmsoiZj`. Evidencia `beta-main-release-*`
+  bajo `artifacts/beta-environments/`; smoke `v3`: 5/5; panel con sesion existente observado.
+  Documentos/dinero/avisos/ensayo local apagados. No certifica reservas ni entrega de avisos.
+  Sin fixtures principales ni nuevos roles; no sustituir operacion por ensayo.
+  Preview: 158 tablas sin deriva; correo log, sin cron productivo. Cuenta confirmada y
+  `/trips` verificados; una excepcion de hostname con Auth Vercel, antiguos bloqueados.
+  Evidencia: `hosted-preview-*-2026-12-11.*` y `beta-main-candidate-preparation-2026-12-11.*`.
+  Sin fixtures remotos nuevos ni reservas/correo certificados.
 
 - [ ] **FIN-03: verificar devoluciones bancarias reales sin confundirlas con registros.**
   Prioridad: pendiente futuro; no hay autorizacion para mover dinero ni contratar un procesador.
@@ -128,7 +150,7 @@ corrida integrada del paso 7 y dictamen, sin dar por resueltos los pendientes al
   y pendientes. Cualquier documento fiscal requiere validacion independiente del regimen aplicable.
 
 - [ ] **MAIL-02: validar avisos de reserva en el entorno alojado.**
-  Prioridad: aplazada por el titular; implementacion y ensayo local no acreditan entrega alojada.
+  Prioridad: en preparacion para prueba restringida; implementacion local no acredita entrega alojada.
   Responsable: Engineering; el titular autoriza candidata, destino y buzones de prueba.
   No requiere AWS por si mismo: necesita desplegar una candidata compatible en el hosting elegido,
   mantener destinatarios restringidos y comprobar confirmacion/cancelacion con reservas sinteticas.
@@ -140,6 +162,10 @@ corrida integrada del paso 7 y dictamen, sin dar por resueltos los pendientes al
   Depende de MAIL-01 antes de destinatarios reales; no habilitar terceros ni costes automaticamente.
   Contrato: [cancelacion y avisos](../tours/policies.md).
   Evidencia local y limites: [base operativa de tours](../../certifications/platform/tour-operational-baseline-2026-12-09.md).
+  Avance del 2026-12-11: 23 casos vigentes de transporte/restriccion/probe aprobados en
+  `artifacts/beta-environments/hosted-tours-mail-tests-current-2026-12-11.json`.
+  Primer reporte contaminado por copias historicas: no contar 1334 como cobertura vigente.
+  Avisos apagados; faltan activacion limitada, reserva, cron y recepcion, no otro probe.
 
 - [ ] **OPS-01: evaluar GitHub Actions para ejecutar el respaldo diario sin laptop.**
   Prioridad: futura, aplazada por el titular; no migrar ni desactivar el programador local ahora.
@@ -153,14 +179,15 @@ corrida integrada del paso 7 y dictamen, sin dar por resueltos los pendientes al
   No sustituye el alojamiento del procesador documental.
   Procedimiento vigente: [respaldo y recuperacion](../../runbooks/beta-recovery.md).
 
-- [ ] **DOC-01: reevaluar Oracle Always Free para el procesador documental.**
-  Prioridad: aplazada por el titular tras rechazos del registro con metodo de pago.
+- [ ] **DOC-01: alojar antivirus, PDF y OCR.**
+  Aplazado por el titular: AWS no activado; Oracle tambien aplazado.
   Responsable: Engineering; el titular completa cualquier verificacion personal y decide costes.
   Retomar solo si se resuelve el registro o cambian sus condiciones; no repetir altas ni activar pago.
   Comprobar capacidad gratuita real, compatibilidad del contenedor y limites antes de desplegar.
   Cierre: ejecucion alojada verificada de antivirus, PDF y OCR con documentos sinteticos,
   archivos privados, reintentos, recuperacion y alertas, sin depender de la laptop.
-  Aplazar Oracle no cierra el requisito de procesamiento documental alojado de la beta.
+  No bloquea desarrollo ni ensayos sinteticos de reservas/soporte/finanzas;
+  si bloquea documentos reales y alta que los exija. No simular aprobaciones.
   Contrato: [despliegue documental](../../runbooks/document-processing-deployment.md).
   Alternativas y restricciones: [servicios de Fastt](./service-landscape.md).
   AWS es otra candidata pendiente de confirmar activacion y beneficios gratuitos reales;

@@ -3,7 +3,7 @@
 Status: active
 Document type: runbook
 Owner: Titular del proyecto (operacion unipersonal)
-Last verified: 2026-11-07
+Last verified: 2026-12-11
 Scope: alcance seleccionado de piloto comercial privado y criterios pendientes de apertura
 Source of truth: eleccion del titular del proyecto del 2026-11-05 y contratos enlazados
 Related code/tests: src/lib/provider-documents.ts, src/lib/payout-rail/index.ts, tests/integration/document-gateway-live.test.ts, vercel.json
@@ -33,10 +33,11 @@ estados honestos y soporte. El numero pequeno de usuarios no reduce los requisit
 aislamiento, permisos, respaldo ni seguridad documental. No se autoriza contratar,
 cambiar variables, migrar datos ni habilitar trafico por publicar este documento.
 
-Proponer una cohorte inicial de 3-5 proveedores invitados y hasta 20 usuarios totales.
-Es un limite de admision propuesto, no capacidad medida ni cohorte aprobada. Product
-debe confirmar participantes y responsable; Operations define horario y compromiso
-de respuesta antes de invitar.
+Alcance aprobado 2026-12-11: tours Bolivia, un proveedor, invitacion y cupo dedicado;
+sin alojamiento ni apertura. Ensayo local de cuenta sin roles internos, con acceso admin
+denegado; cancelacion gratis antes de salir y no-show sin cargo. Evidencia: artefacto
+privado `artifacts/beta-environments/provider-tour-draft.private.json`. Soporte del titular:
+L-V 08:00-18:00 Bolivia; urgencias y proveedor real pendientes.
 
 ## Apertura elegida
 
@@ -77,15 +78,19 @@ tarifas publicadas, contratos aceptados ni funcionalidades certificadas:
 
 - Mercado inicial decidido: Bolivia. Confirmar entidad legal de Fastt y titular de cada
   proveedor; operar en Bolivia no demuestra donde esta constituida una empresa.
-- Propuesta inicial: pagar al llegar al alojamiento o antes de iniciar la actividad,
-  sin anticipo obligatorio. Excluir ofertas que requieran deposito o garantia de no-show
-  hasta aprobar otro flujo. Mostrar momento y medios aceptados antes de reservar.
-- Propuesta: una moneda de precio, cobro y conciliacion por reserva, acordada de forma
-  explicita. Priorizar BOB para la cohorte local, pendiente de aceptacion; no convertir
-  tarifas USD existentes ni fijar tipos de cambio por defecto.
-- Propuesta: comision por servicio realizado y cobro acreditado, con conciliacion mensual.
-  Porcentaje, base, impuestos, moneda, vencimiento y vigencia deben acordarse por proveedor
-  y linea. Ausencia de acuerdo no significa comision cero ni autoriza generar deuda.
+- Propuesta aprobada para la beta de tours: pago directo al proveedor en BOB, antes
+  de la actividad, sin anticipo ni cobro por Fastt. Excluir depósitos/garantías de no-show;
+  mostrar solo medios confirmados. La reserva no acredita pago ni obliga al proveedor
+  o autoriza apertura.
+- Precio, cobro y conciliación en BOB, sujetos al acuerdo del proveedor. No convertir
+  tarifas USD ni modificar reservas, snapshots o acuerdos existentes; alojamiento queda
+  fuera de esta decisión.
+- Comisión beta: 1%, no exención. Base: servicio acreditado, efectivamente cobrado y no
+  devuelto, excluidos impuestos y cargos identificables de terceros; sin desglose no se
+  infiere una base elegible. Sin acuerdo no hay devengo. La vigencia propuesta es de 30
+  días desde apertura expresamente autorizada, sin inicio ni renovación implícita;
+  conciliación mensual y pago en 15 días tras el documento correspondiente. Prestación,
+  tratamiento fiscal y emisión siguen pendientes de acreditación.
 - Propuesta: cobros excepcionales por cancelacion/no-show quedan en revision humana;
   no generan comision automatica. Si no hubo cobro, no hay base de comision.
 - Una exencion de comision durante beta tambien necesita acuerdo explicito con vigencia.
@@ -203,13 +208,18 @@ la puerta pendiente. El recorrido local de publicacion/reserva no cierra este re
 5. Ensayar incidente y rollback conservando reservas existentes y evidencia.
 6. Revisar todas las puertas siguientes y autorizar apertura acotada; medir antes de ampliar.
 
+El destino runtime puede consultarse con `GET /api/internal/observability/destination-fingerprints`,
+usando `FASTT_INFRA_HEALTH_TOKEN` o una sesión con permiso interno de cumplimiento. Devuelve
+huellas de DB/Auth, nunca URLs ni credenciales; es de solo lectura y no certifica aislamiento
+ni restauración.
+
 Todos estos pasos siguen pendientes de certificacion. Las autorizaciones limitadas de
 los ADR 0007/0008 no se amplian: no autorizan migracion o activacion productiva por el
 hecho de elegir el piloto. Tampoco se autoriza contratar Render u otro servicio pago.
 
 ## Registro de apertura y decision go/no-go
 
-Ensayos locales sinteticos de tours (pasos 2 a 6 de la hoja de ruta operativa):
+Ensayos locales sinteticos de tours (pasos 2 a 7 de la hoja de ruta operativa):
 
 ```sh
 node --test scripts/beta-tour-rehearsal.test.mjs scripts/beta-tour-reservations.test.mjs scripts/beta-portal-recovery.test.mjs
@@ -219,6 +229,7 @@ node scripts/beta-auth-access-drill.mjs --tour-operations
 node scripts/beta-auth-access-drill.mjs --tour-browser
 node scripts/beta-auth-access-drill.mjs --tour-finance
 node scripts/beta-auth-access-drill.mjs --tour-refunds
+node scripts/beta-auth-access-drill.mjs --tour-integrated
 ```
 
 Requiere Docker e imagenes del ejecutor. Cada comando crea DB/Auth nuevos y retira
@@ -253,9 +264,21 @@ Devolucion total permite ajustar a cero, no crear un devengo nuevo sin cobro pre
 Tras un ajuste, documento/cobro adicional quedan bloqueados para revision manual.
 No sustituye fiscalidad, banco, arbitraje ni una interfaz operativa alojada.
 
+Integrado exige 94 casos en una DB nueva: nueve reservas, seis operaciones de tours,
+50 financieros, 27 de devoluciones y dos recorridos completos. No suma corridas
+anteriores ni cuenta el caso de preparacion del navegador filtrado. Las dos pruebas
+suplementarias del modo operaciones (incluida alojamiento) no se atribuyen a tours.
+Ver `integratedTests.passed`, sus cinco `groups` y
+`integratedVerdict.localIntegrationPassed` tras la limpieza verificada por etiqueta.
+Los recorridos enlazan servicio/conciliacion/comision/disputa/ajuste y
+cancelacion/cupo/voucher/devolucion sin devengo. Correo sigue en log; Auth simulado
+en integracion, real en preflight separado. No abre navegador ni servidor persistente.
+El dictamen no certifica hosting, dinero real ni apertura comercial; tipos, lint,
+documentacion e integridad requieren evidencia de calidad separada sobre esas fuentes.
+
 Revisar `result`, `resourcesRemoved`, `tourRehearsal.stepTwoPassed` y
 `reservationTests.passed`, `operationTests.passed`, `financeTests.passed` o
-`refundTests.passed` en `report.json` bajo
+`refundTests.passed` o `integratedTests.passed` en `report.json` bajo
 `artifacts/beta-environments/auth-access-<id>/`. Alli quedan copia de fuentes,
 indice SHA-256, JSON y log de Vitest. Se reutilizan dependencias locales; `.env`
 solo se lee en el padre para excluir huellas operativas, nunca se copia al hijo.
@@ -281,8 +304,8 @@ asumida; no registrar equipos inexistentes ni presentar auto-revision como indep
 - [ ] Titular: planes elegibles para uso comercial, presupuesto y cuotas aprobados.
 - [ ] Product y responsables anteriores: decision go explicita sobre evidencia vigente.
 
-Ninguna casilla queda certificada aqui. Reverificar pendientes previos: aislamiento de
-Preview/staging, documentos hospedados, restauracion y conciliacion de servicios.
+Avance: 94 casos locales, soporte alojado y pausa/reapertura local (2 tarifas, 1 fecha).
+No cierran las puertas anteriores. Ver [pendientes](../domains/platform/project-backlog.md).
 
 Si una puerta falla, registrar no-go y resolverla antes de admitir viajeros. No sustituir
 hosting certificado por laptop ni suprimir documentos obligatorios para mantener costo

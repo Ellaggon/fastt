@@ -40,7 +40,7 @@ try {
 			(e) =>
 				(Array.isArray(e.target) ? e.target : [e.target]).includes(target) &&
 				!e.gitBranch &&
-				typeof e.value === "string"
+				typeof e.value === "string" && e.value.length > 0
 		)
 		const values = Object.fromEntries(selected.map((e) => [e.key, e.value]))
 		return {
@@ -51,7 +51,8 @@ try {
 			settingsCount: selected.length,
 			unknownSensitiveValues: (envs.envs ?? []).filter(
 				(e) =>
-					(e.target ?? []).includes(target) && e.type === "sensitive" && typeof e.value !== "string"
+					(e.target ?? []).includes(target) && e.type === "sensitive" &&
+					(typeof e.value !== "string" || e.value.length === 0)
 			).length,
 			flags: {
 				hostingReadOnly: values.FASTT_HOSTING_EVALUATION_READ_ONLY === "true",

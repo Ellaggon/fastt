@@ -5,7 +5,7 @@ import { resolve, join } from "node:path"
 import { createServer } from "node:http"
 import { preparePortalObjects, startRestoredPortal } from "./beta-portal-recovery.mjs"
 import { tourRehearsalFixture, assertRehearsalEnvironment } from "./beta-tour-rehearsal.mjs"
-import { runTourReservationTests } from "./beta-tour-reservations.mjs"
+import { runTourReservationTests, integratedTourVerdict } from "./beta-tour-reservations.mjs"
 
 const root = process.cwd()
 const id = randomUUID()
@@ -26,14 +26,27 @@ const operationsMode = process.argv.includes("--tour-operations")
 const tourBrowserMode = process.argv.includes("--tour-browser")
 const financeMode = process.argv.includes("--tour-finance")
 const refundsMode = process.argv.includes("--tour-refunds")
+const integratedMode = process.argv.includes("--tour-integrated")
 const tourMode =
 	process.argv.includes("--tour-rehearsal") ||
 	reservationMode ||
 	operationsMode ||
 	tourBrowserMode ||
 	financeMode ||
-	refundsMode
+	refundsMode ||
+	integratedMode
 if (tourMode && portalMode) throw Error("Tour preparation does not enable the recovery portal")
+if (
+	[
+		reservationMode,
+		operationsMode,
+		tourBrowserMode,
+		financeMode,
+		refundsMode,
+		integratedMode,
+	].filter(Boolean).length > 1
+)
+	throw Error("Select one tour test mode per isolated run")
 let portalChild
 let networkCreated = false,
 	server,
@@ -206,7 +219,26 @@ async function cleanup() {
 	for (const name of [...containers].reverse()) await docker(["rm", "-f", name]).catch(() => {})
 	if (networkCreated) await docker(["network", "rm", prefix]).catch(() => {})
 	rmSync(privateDir, { recursive: true, force: true })
-	report.resourcesRemoved = true
+	try {
+		const remainingContainers = await docker([
+			"ps",
+			"-aq",
+			"--filter",
+			`label=fastt.recovery=${id}`,
+		])
+		const remainingNetworks = await docker([
+			"network",
+			"ls",
+			"-q",
+			"--filter",
+			`label=fastt.recovery=${id}`,
+		])
+		report.resourcesRemoved = remainingContainers === "" && remainingNetworks === ""
+	} catch {
+		report.resourcesRemoved = false
+	}
+	if (!report.resourcesRemoved) report.result = "failed"
+	if (integratedMode) report.integratedVerdict = integratedTourVerdict(report)
 	report.finishedAt = new Date().toISOString()
 	save()
 }
@@ -463,7 +495,14 @@ try {
 		}
 		report.tourRehearsal.stepTwoPassed = true
 		report.scope = "phase-four-step-two-local-synthetic-preparation-not-reservation-certification"
-		if (reservationMode || operationsMode || tourBrowserMode || financeMode || refundsMode) {
+		if (
+			reservationMode ||
+			operationsMode ||
+			tourBrowserMode ||
+			financeMode ||
+			refundsMode ||
+			integratedMode
+		) {
 			stage = "tour-reservation-tests"
 			report.operationalIdentitiesReadInParentForIsolation = true
 			const result = await runTourReservationTests({
@@ -475,28 +514,34 @@ try {
 				operations: operationsMode,
 				finance: financeMode,
 				refunds: refundsMode,
+				integrated: integratedMode,
 				browserUser: tourBrowserMode ? users.find((user) => user.role === "provider") : undefined,
 			})
 			report[
-				refundsMode
-					? "refundTests"
-					: financeMode
-						? "financeTests"
-						: operationsMode
-							? "operationTests"
-							: "reservationTests"
+				integratedMode
+					? "integratedTests"
+					: refundsMode
+						? "refundTests"
+						: financeMode
+							? "financeTests"
+							: operationsMode
+								? "operationTests"
+								: "reservationTests"
 			] = result
-			report.scope = refundsMode
-				? "phase-four-step-six-local-refunds-disputes-adjustments-not-money-or-fiscal-credit"
-				: financeMode
-					? "phase-four-step-five-local-tour-financial-evidence-not-money-or-accrual"
-					: operationsMode
-						? "phase-four-step-four-local-tour-operations-guest-cancellation-log-notifications-not-hosted"
-						: "phase-four-step-three-local-tour-reservation-integration-not-hosted-ui"
+			report.scope = integratedMode
+				? "phase-four-step-seven-integrated-local-tours-not-hosted-or-live-money"
+				: refundsMode
+					? "phase-four-step-six-local-refunds-disputes-adjustments-not-money-or-fiscal-credit"
+					: financeMode
+						? "phase-four-step-five-local-tour-financial-evidence-not-money-or-accrual"
+						: operationsMode
+							? "phase-four-step-four-local-tour-operations-guest-cancellation-log-notifications-not-hosted"
+							: "phase-four-step-three-local-tour-reservation-integration-not-hosted-ui"
 			if (!result.passed) throw Error("Tour integration tests failed")
 		}
 		if (tourBrowserMode) {
 			stage = "tour-browser-portal"
+			await pg(prefix + "-restored", tourFixture.calendarSql)
 			const { bookingId } = JSON.parse(readFileSync(join(dir, "browser-booking.json")))
 			const portal = await startRestoredPortal({
 				root,
@@ -560,6 +605,7 @@ try {
 			await new Promise((resolve) => setTimeout(resolve, 20 * 60_000))
 		}
 		await cleanup()
+		if (!report.resourcesRemoved) throw Error("Tour cleanup verification failed")
 		console.log(
 			JSON.stringify({ passed: true, report: join(dir, "report.json"), resourcesRemoved: true })
 		)

@@ -16,6 +16,112 @@ const fingerprint = (value) => {
 	)
 }
 
+export function assessIntegratedTourReport(report, exitCode) {
+	const cases = (report.testResults ?? []).flatMap((file) => file.assertionResults ?? [])
+	const selected = cases.filter((item) => !item.fullName.includes("browser preparation:"))
+	const groups = {
+		reservations: selected.filter(
+			(item) =>
+				!/step four:|step five:|step six:|step seven:|one percent tour commission|step six commission adjustments/.test(
+					item.fullName
+				)
+		),
+		operations: selected.filter((item) => /step four:/.test(item.fullName)),
+		finance: selected.filter((item) =>
+			/step five:|one percent tour commission/.test(item.fullName)
+		),
+		refunds: selected.filter((item) =>
+			/step six:|step six commission adjustments/.test(item.fullName)
+		),
+		journeys: selected.filter((item) => /step seven:/.test(item.fullName)),
+	}
+	const expected = { reservations: 9, operations: 6, finance: 50, refunds: 27, journeys: 2 }
+	const required = [
+		"integrated performed service",
+		"integrated cancelled booking",
+		"competing tour holds",
+		"expiry racing confirmation",
+		"booking notifications persist retries",
+		"connected local commission workflow",
+		"connected refund",
+		"dispute blocks",
+		"F5-01",
+		"F5-02",
+		"F5-03",
+		"F5-04",
+		"F5-05",
+		"F5-06",
+		"F5-07",
+		"F5-08",
+		"F6-01",
+		"F6-02",
+		"F6-03",
+		"F6-04",
+		"F6-05",
+		"F6-06",
+	]
+	return {
+		cases,
+		selected,
+		groups: Object.fromEntries(
+			Object.entries(groups).map(([name, rows]) => [
+				name,
+				{
+					expected: expected[name],
+					tests: rows.length,
+					passed: rows.filter((item) => item.status === "passed").length,
+				},
+			])
+		),
+		passed:
+			exitCode === 0 &&
+			report.success === true &&
+			selected.length === 94 &&
+			selected.every((item) => item.status === "passed") &&
+			Object.entries(groups).every(([name, rows]) => rows.length === expected[name]) &&
+			required.every((name) => selected.some((item) => item.fullName.includes(name))),
+	}
+}
+
+export function integratedTourVerdict(report) {
+	const localIntegrationPassed =
+		report.result === "passed" &&
+		report.integratedTests?.passed === true &&
+		report.resourcesRemoved === true &&
+		report.syntheticOnly === true &&
+		report.operationalConnectionsLoaded === false &&
+		report.publishedPortsLoopbackOnly === true &&
+		report.tourRehearsal?.stepTwoPassed === true &&
+		[
+			"providerIdentityRestored",
+			"providerAuthorizationRestored",
+			"administratorIdentityRestored",
+			"administratorAuthorizationRestored",
+			"anonymousDenied",
+			"invalidTokenDenied",
+			"wrongPasswordDenied",
+			"providerDeniedAdmin",
+			"administratorDeniedProvider",
+			"bothDeniedPayoutRelease",
+			"legacyAllowlistDisabled",
+		].every((key) => report.checks?.[key] === true)
+	return {
+		localIntegrationPassed,
+		hostedCertified: false,
+		liveMoneyCertified: false,
+		commercialOpeningApproved: false,
+		qualityChecks: "separate-evidence-required",
+		groups: report.integratedTests?.groups ?? {},
+		pending: ["FIN-01", "FIN-02", "FIN-03", "DOC-01", "MAIL-01", "MAIL-02"],
+		limits: [
+			"synthetic local data; USD fixtures are not commercial terms",
+			"stubbed identity in integration; separate real local Auth preflight",
+			"no hosted UI, independent service verification, fiscal issuance or bank execution",
+			"log delivery is not mailbox receipt; docker external egress is not blocked",
+		],
+	}
+}
+
 export function assessTourTestReport(
 	report,
 	exitCode,
@@ -36,6 +142,7 @@ export function assessTourTestReport(
 					: !item.fullName.includes("step four:") &&
 						!item.fullName.includes("step five:") &&
 						!item.fullName.includes("step six:") &&
+						!item.fullName.includes("step seven:") &&
 						!item.fullName.includes("browser preparation:")
 	)
 	const required = refunds
@@ -136,6 +243,7 @@ export async function runTourReservationTests({
 	browserUser,
 	finance = false,
 	refunds = false,
+	integrated = false,
 }) {
 	// Read operational identities only in the parent; never pass those URLs to the test child.
 	const operational = parse(readFileSync(join(root, ".env")))
@@ -182,16 +290,21 @@ export async function runTourReservationTests({
 	symlinkSync(join(root, "node_modules"), join(source, "node_modules"), "dir")
 	const output = join(dir, "reservation-tests.json")
 	const selected = "tests/integration/tour-booking-e2e.test.ts"
-	const supplemental = refunds
-		? ["tests/financial/tour-commission-adjustments.test.ts"]
-		: finance
-			? ["tests/financial/tour-commission-one-percent.test.ts"]
-			: operations
-				? [
-						"tests/integration/refund-cancellation-engine.test.ts",
-						"tests/integration/tour-check-in-and-guest-trip.test.ts",
-					]
-				: []
+	const supplemental = integrated
+		? [
+				"tests/financial/tour-commission-one-percent.test.ts",
+				"tests/financial/tour-commission-adjustments.test.ts",
+			]
+		: refunds
+			? ["tests/financial/tour-commission-adjustments.test.ts"]
+			: finance
+				? ["tests/financial/tour-commission-one-percent.test.ts"]
+				: operations
+					? [
+							"tests/integration/refund-cancellation-engine.test.ts",
+							"tests/integration/tour-check-in-and-guest-trip.test.ts",
+						]
+					: []
 	const args = [
 		"exec",
 		"vitest",
@@ -201,15 +314,17 @@ export async function runTourReservationTests({
 		selected,
 		...supplemental,
 		"--testNamePattern",
-		refunds
-			? "step six:|step six commission adjustments"
-			: finance
-				? "step five:|one percent tour commission"
-				: browserUser
-					? "browser preparation:"
-					: operations
-						? "step four:|quotes before cancellation|authorizes trip/check-in matrix"
-						: "^(?!.*(?:step four:|step five:|step six:|browser preparation:))",
+		integrated
+			? "^(?!.*browser preparation:)"
+			: refunds
+				? "step six:|step six commission adjustments"
+				: finance
+					? "step five:|one percent tour commission"
+					: browserUser
+						? "browser preparation:"
+						: operations
+							? "step four:|quotes before cancellation|authorizes trip/check-in matrix"
+							: "^(?!.*(?:step four:|step five:|step six:|step seven:|browser preparation:))",
 		"--maxWorkers=1",
 		"--no-file-parallelism",
 		"--reporter=json",
@@ -243,11 +358,10 @@ export async function runTourReservationTests({
 	} catch {
 		report = {}
 	}
-	const {
-		cases,
-		selected: assessed,
-		passed: assessedPassed,
-	} = assessTourTestReport(report, execution.exitCode, operations, finance, refunds)
+	const assessedReport = integrated
+		? assessIntegratedTourReport(report, execution.exitCode)
+		: assessTourTestReport(report, execution.exitCode, operations, finance, refunds)
+	const { cases, selected: assessed, passed: assessedPassed } = assessedReport
 	const executed = browserUser
 		? cases.filter((item) => item.fullName.includes("browser preparation:"))
 		: assessed
@@ -259,20 +373,25 @@ export async function runTourReservationTests({
 		: assessedPassed
 	return {
 		passed,
+		...(integrated
+			? { groups: assessedReport.groups, hostedCertified: false, liveMoneyCertified: false }
+			: {}),
 		exitCode: execution.exitCode,
 		signal: execution.signal,
 		startedAt,
 		finishedAt: new Date().toISOString(),
 		tests: executed.length,
-		selection: refunds
-			? "step-six-refunds-disputes-adjustments"
-			: finance
-				? "step-five-tour-financial-evidence"
-				: browserUser
-					? "browser-fixture-preparation"
-					: operations
-						? "step-four-provider-operations"
-						: "step-three-reservations",
+		selection: integrated
+			? "step-seven-integrated-local-tours"
+			: refunds
+				? "step-six-refunds-disputes-adjustments"
+				: finance
+					? "step-five-tour-financial-evidence"
+					: browserUser
+						? "browser-fixture-preparation"
+						: operations
+							? "step-four-provider-operations"
+							: "step-three-reservations",
 		passedTests: cases.filter((item) => item.status === "passed").length,
 		cases: cases.map((item) => ({ name: item.fullName, status: item.status })),
 		selected,
