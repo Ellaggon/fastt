@@ -36,7 +36,10 @@ const principal = await requireInternalPermission(Astro.request, "provider.compl
 	}
 )
 if (principal instanceof Response) {
-	if (principal.status === 401) return Astro.redirect("/SignInPage")
+	if (principal.status === 401) {
+		const params = new URLSearchParams({ returnTo: Astro.url.pathname + Astro.url.search })
+		return Astro.redirect(`/SignInPage?${params}`)
+	}
 	return principal
 }
 const filter = parseSupportInboxFilter(Astro.url.searchParams.get("status"))
