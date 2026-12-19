@@ -16,6 +16,7 @@ import { summarizeProductPreparation } from "@/lib/playbook/summarize-product-pr
 import { routes } from "@/lib/routes"
 import { listOptionSessionsForProducts, sessionHref } from "@/lib/onboarding/tourOptionSession"
 import { presentTourCatalogItem } from "@/lib/tours/tourCatalogPresentation"
+import { isPrivateHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 
 const user = await getUserFromRequest(Astro.request)
 if (!user) return Astro.redirect("/SignInPage")
@@ -43,9 +44,10 @@ const sessionsPromise = listOptionSessionsForProducts(
 	console.error("Tour configuration resume unavailable", error)
 	return []
 })
+const deferReadiness = process.env.NETLIFY === "true" && isPrivateHostingEvaluation()
 const [sessions, preparations] = await Promise.all([
 	sessionsPromise,
-	Promise.all(
+	deferReadiness ? [] : Promise.all(
 		catalog.products.map((product) =>
 			summarizeProductPreparation({
 				productId: product.id,
@@ -75,7 +77,8 @@ const taskRows = catalog.products.map((product, index) => {
 						handedOff: Boolean(active.handoffAt),
 						variantId: active.variantId,
 					}
-				: undefined
+				: undefined,
+			deferReadiness
 		),
 	}
 })
@@ -233,8 +236,8 @@ const filterTabs = [
 													Opciones y horarios · {Number(product.optionCount)}
 												</a>
 											</p>
-											<p class="text-sm font-medium text-slate-800">{statusLabel}</p>
-											<p class="max-w-2xl text-sm leading-5 text-slate-600">{support}</p>
+											{statusLabel && <p class="text-sm font-medium text-slate-800">{statusLabel}</p>}
+											{support && <p class="max-w-2xl text-sm leading-5 text-slate-600">{support}</p>}
 										</div>
 										<div class="flex shrink-0 basis-full flex-wrap items-center gap-2 sm:basis-auto sm:flex-col sm:items-end">
 											<Button href={primaryAction.href} variant="selection" size="sm">

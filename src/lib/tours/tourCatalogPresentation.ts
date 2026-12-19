@@ -8,7 +8,8 @@ import { buildTourCommercialLinks, contextualizeTourLink } from "./tourProviderN
 export function presentTourCatalogItem(
 	productId: string,
 	preparation?: ProductPreparationSummary | null,
-	configuration?: { resumeHref?: string | null; handedOff?: boolean; variantId?: string | null }
+	configuration?: { resumeHref?: string | null; handedOff?: boolean; variantId?: string | null },
+	deferReadiness = false
 ) {
 	const context = preparation?.tourContext
 	const base = buildTourCommercialLinks({
@@ -40,7 +41,11 @@ export function presentTourCatalogItem(
 	const correction = presentation?.primaryAction
 	const verification = correction?.href.startsWith("/provider/settings/verification")
 	const primaryAction = !presentation
-		? { label: "Reintentar evaluación", href: publicationHref }
+		? deferReadiness
+			? configuration?.resumeHref && !configuration.handedOff
+				? { label: "Continuar configuración", href: configuration.resumeHref }
+				: { label: "Revisar publicación", href: publicationHref }
+			: { label: "Reintentar evaluación", href: publicationHref }
 		: unresolved
 			? presentation.primaryAction
 			: preparation.isPublished
@@ -75,7 +80,7 @@ export function presentTourCatalogItem(
 		publicationHref,
 		primaryAction,
 		detailHref: contextualize(routes.productDetail(productId)),
-		statusLabel: presentation?.catalogStatus.label ?? "Evaluación pendiente",
-		support: presentation?.support ?? "No pudimos evaluar esta experiencia. Vuelve a intentarlo.",
+		statusLabel: presentation?.catalogStatus.label ?? (deferReadiness ? null : "Evaluación pendiente"),
+		support: presentation?.support ?? (deferReadiness ? null : "No pudimos evaluar esta experiencia. Vuelve a intentarlo."),
 	}
 }
