@@ -1,4 +1,5 @@
-import { first, and, db, eq, ProviderUser } from "@/shared/infrastructure/db/compat"
+import { first, and, db, eq, Provider, ProviderUser } from "@/shared/infrastructure/db/compat"
+import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import { cacheKeys } from "@/lib/cache/cacheKeys"
 import * as persistentCache from "@/lib/cache/persistentCache"
 import { providerRepository } from "@/container"
@@ -151,6 +152,27 @@ export async function getProviderSessionSurfaceFromRequest(
 
 	const user = preloadedUser ?? (await getUserFromRequest(request))
 	if (!user?.id) return null
+	if (isNetlifyHostingEvaluation(request)) {
+		const membership = await db
+			.select({
+				providerId: ProviderUser.providerId,
+				role: ProviderUser.role,
+				permissionsJson: ProviderUser.permissionsJson,
+			})
+			.from(ProviderUser)
+			.innerJoin(Provider, eq(Provider.id, ProviderUser.providerId))
+			.where(eq(ProviderUser.userId, user.id))
+			.limit(1)
+			.then(first)
+		if (!membership?.providerId) return null
+		const role = normalizeProviderRole(membership.role)
+		return {
+			userId: user.id,
+			providerId: String(membership.providerId),
+			role,
+			permissions: resolveProviderPermissions({ role, permissionsJson: membership.permissionsJson }),
+		}
+	}
 	const sessionId = getSessionIdFromRequest(request)
 	const cached = await getCachedProviderSessionSurface({ sessionId, userId: user.id })
 	// Owner/admin can use cache. Staff may be a stale false-negative after heal — re-read DB.
