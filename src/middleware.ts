@@ -1,5 +1,9 @@
 import type { MiddlewareHandler } from "astro"
-import { hostingEvaluationResponse } from "@/lib/platform/hosting-evaluation"
+import {
+	hostingEvaluationAccessResponse,
+	hostingEvaluationResponse,
+	isPrivateHostingEvaluation,
+} from "@/lib/platform/hosting-evaluation"
 import { requireProvider } from "@/lib/auth/requireProvider"
 import { getOptionSession } from "@/lib/onboarding/tourOptionSession"
 import { PreparationSessionError } from "@/lib/onboarding/preparationSessionContext"
@@ -73,6 +77,8 @@ function appendServerTiming(response: Response, totalMs: number): void {
 }
 
 export const onRequest: MiddlewareHandler = async (context, next) => {
+	const evaluationAccess = hostingEvaluationAccessResponse(context.request)
+	if (evaluationAccess) return evaluationAccess
 	const evaluationResponse = hostingEvaluationResponse(context.request)
 	if (evaluationResponse) return evaluationResponse
 	const requestContext: FasttRequestContext = {
@@ -134,6 +140,8 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 				"X-Fastt-Cache-Detail": cache.detail,
 			})
 			appendServerTiming(observedResponse, totalMs)
+			if (isPrivateHostingEvaluation())
+				observedResponse.headers.set("Cache-Control", "private, no-store")
 			return observedResponse
 		} catch (error) {
 			if (!isTransientDatabaseConnectivityError(error)) throw error
