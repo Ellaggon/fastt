@@ -8,6 +8,7 @@ export function assertNetlifyEvaluationIsolation(env) {
 	const required = {
 		FASTT_DATA_ENV: "staging",
 		FASTT_HOSTING_EVALUATION_READ_ONLY: "true",
+		FASTT_POSTGRES_POOL_MAX: "1",
 		SUPABASE_URL: `https://${PREVIEW_PROJECT}.supabase.co`,
 		R2_BUCKET_NAME: "fastt-preview-images",
 		EMAIL_PROVIDER: "log",
@@ -34,6 +35,13 @@ export function assertNetlifyEvaluationIsolation(env) {
 		} catch {
 			failures.push(key)
 		}
+	}
+	try {
+		const pooler = new URL(env.SUPABASE_DB_POOLER_URL ?? "")
+		if (!pooler.hostname.endsWith(".pooler.supabase.com") || pooler.port !== "6543")
+			failures.push("SUPABASE_DB_POOLER_URL transaction mode")
+	} catch {
+		failures.push("SUPABASE_DB_POOLER_URL transaction mode")
 	}
 	if (
 		env.SUPABASE_JWKS_URL &&

@@ -53,9 +53,10 @@ Netlify Blobs, conexiones de datos, permisos, reservas o rendimiento hospedado.
 No ejecutar `netlify deploy` ni copiar credenciales de produccion para esta prueba.
 
 La candidata alojada de evaluacion debe usar `FASTT_DATA_ENV=staging`,
-`FASTT_HOSTING_EVALUATION_READ_ONLY=true` y `FASTT_HOSTING_EVALUATION_PASSWORD`
+`FASTT_HOSTING_EVALUATION_READ_ONLY=true`, `FASTT_POSTGRES_POOL_MAX=1` y
+`FASTT_HOSTING_EVALUATION_PASSWORD`
 (secreto aleatorio independiente de al menos 32 caracteres). La compilacion
-rechaza destinos distintos de Preview y envios activos. Las rutas SSR exigen
+rechaza destinos distintos de Preview, pooler de sesiones y envios activos. Las rutas SSR exigen
 autenticacion HTTP Basic con usuario `fastt-evaluation` antes del login de Fastt;
 los assets publicos no quedan protegidos. Verificar el rechazo sin credencial,
 el login y las rutas directas alojadas antes de certificar. El bloqueo HTTP de
