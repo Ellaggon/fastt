@@ -9,7 +9,7 @@ import PlaybookLayout from "@/layouts/PlaybookLayout.astro"
 import WorkspaceLayout from "@/layouts/WorkspaceLayout.astro"
 import { getProviderIdFromRequest } from "@/lib/auth/getProviderIdFromRequest"
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
-import { isPrivateHostingEvaluation } from "@/lib/platform/hosting-evaluation"
+import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import { buildAddRoomHref, resolveAddRoomPlaybookFromUrl } from "@/lib/playbook/add-room"
 import {
 	type ProductPreparationSummary,
@@ -48,7 +48,7 @@ import {
 } from "@/lib/workspace/verticalContext"
 
 const dashboardStartedAt = performance.now()
-const traceEvaluation = process.env.NETLIFY === "true" && isPrivateHostingEvaluation()
+const traceEvaluation = isNetlifyHostingEvaluation(Astro.request)
 const stage = (name: string) => {
 	if (traceEvaluation)
 		console.info("[fastt] dashboard evaluation", {

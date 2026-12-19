@@ -3,6 +3,7 @@ import {
 	hostingEvaluationAccessResponse,
 	hostingEvaluationResponse,
 	isPrivateHostingEvaluation,
+	isNetlifyHostingEvaluation,
 } from "@/lib/platform/hosting-evaluation"
 import { requireProvider } from "@/lib/auth/requireProvider"
 import { getOptionSession } from "@/lib/onboarding/tourOptionSession"
@@ -86,6 +87,15 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 		startedAt: performance.now(),
 		cacheEvents: [],
 	}
+	const traceDashboard =
+		context.url.pathname === "/dashboard" && isNetlifyHostingEvaluation(context.request)
+	const traceStage = (stage: string) => {
+		if (traceDashboard)
+			console.info("[fastt] dashboard middleware", {
+				stage,
+				elapsedMs: Math.round(performance.now() - requestContext.startedAt),
+			})
+	}
 	let workspaceContextPromise: ReturnType<typeof buildWorkspaceRequestContext> | null = null
 	context.locals.getWorkspaceContext = () => {
 		workspaceContextPromise ??= buildWorkspaceRequestContext(context.request)
@@ -94,7 +104,9 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
 	return runWithRequestContext(requestContext, async () => {
 		try {
+			traceStage("refresh:start")
 			const refreshedAuthCookies = await ensureAuthSessionForRequest(context.request)
+			traceStage("refresh:end")
 			const optionContext = optionWizardContext(context.url)
 			if (optionContext && !context.url.pathname.startsWith("/api/")) {
 				try {
@@ -130,7 +142,9 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 					throw error
 				}
 			}
+			traceStage("render:start")
 			const response = appendSetCookieHeaders(await next(), refreshedAuthCookies ?? [])
+			traceStage("render:end")
 			const totalMs = performance.now() - requestContext.startedAt
 			const cache = summarizeCacheEvents(requestContext.cacheEvents)
 			const observedResponse = withObservabilityHeaders(response, {

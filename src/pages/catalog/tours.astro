@@ -16,7 +16,7 @@ import { summarizeProductPreparation } from "@/lib/playbook/summarize-product-pr
 import { routes } from "@/lib/routes"
 import { listOptionSessionsForProducts, sessionHref } from "@/lib/onboarding/tourOptionSession"
 import { presentTourCatalogItem } from "@/lib/tours/tourCatalogPresentation"
-import { isPrivateHostingEvaluation } from "@/lib/platform/hosting-evaluation"
+import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 
 const user = await getUserFromRequest(Astro.request)
 if (!user) return Astro.redirect("/SignInPage")
@@ -44,7 +44,7 @@ const sessionsPromise = listOptionSessionsForProducts(
 	console.error("Tour configuration resume unavailable", error)
 	return []
 })
-const deferReadiness = process.env.NETLIFY === "true" && isPrivateHostingEvaluation()
+const deferReadiness = isNetlifyHostingEvaluation(Astro.request)
 const [sessions, preparations] = await Promise.all([
 	sessionsPromise,
 	deferReadiness ? [] : Promise.all(
