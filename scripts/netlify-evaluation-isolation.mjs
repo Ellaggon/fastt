@@ -35,6 +35,21 @@ export function assertNetlifyEvaluationIsolation(env) {
 			failures.push(key)
 		}
 	}
+	if (
+		env.SUPABASE_JWKS_URL &&
+		env.SUPABASE_JWKS_URL !== `${required.SUPABASE_URL}/auth/v1/.well-known/jwks.json`
+	)
+		failures.push("SUPABASE_JWKS_URL")
+	if (env.SUPABASE_ANON_KEY?.startsWith("eyJ")) {
+		try {
+			const claims = JSON.parse(
+				Buffer.from(env.SUPABASE_ANON_KEY.split(".")[1], "base64url").toString()
+			)
+			if (claims.ref !== PREVIEW_PROJECT) failures.push("SUPABASE_ANON_KEY")
+		} catch {
+			failures.push("SUPABASE_ANON_KEY")
+		}
+	}
 	if ((env.FASTT_HOSTING_EVALUATION_PASSWORD ?? "").length < 32)
 		failures.push("FASTT_HOSTING_EVALUATION_PASSWORD")
 	for (const key of [
@@ -42,10 +57,17 @@ export function assertNetlifyEvaluationIsolation(env) {
 		"RESEND_API_KEY",
 		"CRON_SECRET",
 		"UPSTASH_REDIS_REST_URL",
+		"UPSTASH_REDIS_REST_TOKEN",
 		"REDIS_URL",
+		"REDIS_TOKEN",
 		"DOCUMENT_ANALYSIS_GATEWAY_URL",
+		"DOCUMENT_ANALYSIS_GATEWAY_TOKEN",
+		"SUPABASE_SERVICE_ROLE_KEY",
 	])
 		if (env[key]) failures.push(key)
+	for (const [key, content] of Object.entries(env))
+		if (content && /^(CHANNEX|CLOUDBEDS|STRIPE|PERSONA|JUMIO|R2_DOCUMENTS)_/.test(key))
+			failures.push(key)
 	if (env.LOCAL_QA_AUTH_ENABLED === "true") failures.push("LOCAL_QA_AUTH_ENABLED")
 	if (failures.length)
 		throw Error(

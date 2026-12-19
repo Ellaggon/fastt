@@ -27,6 +27,9 @@ test("accepts isolated evaluation and credential-free local build", () => {
 for (const [key, value] of Object.entries({
 	DATABASE_URL: "postgres://postgres:secret@db.wrong.supabase.co/postgres",
 	SUPABASE_URL: "https://wrong.supabase.co",
+	SUPABASE_JWKS_URL: "https://wrong.supabase.co/auth/v1/.well-known/jwks.json",
+	SUPABASE_ANON_KEY: `eyJ.${Buffer.from(JSON.stringify({ ref: "wrong" })).toString("base64url")}.fake`,
+	SUPABASE_SERVICE_ROLE_KEY: "unexpected",
 	R2_BUCKET_NAME: "first-step",
 	FASTT_DATA_ENV: "production",
 	FASTT_HOSTING_EVALUATION_READ_ONLY: "false",
@@ -34,6 +37,7 @@ for (const [key, value] of Object.entries({
 	EMAIL_PROVIDER: "brevo",
 	FASTT_BOOKING_NOTIFICATIONS_ENABLED: "true",
 	CRON_SECRET: "secret",
+	R2_DOCUMENTS_BUCKET_NAME: "unexpected",
 })) {
 	test(`rejects invalid ${key}`, () => {
 		assert.throws(
