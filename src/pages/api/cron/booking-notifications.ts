@@ -11,6 +11,8 @@ export const GET: APIRoute = async ({ request }) => {
 			{ error: auth === "misconfigured" ? "cron_secret_not_configured" : "unauthorized" },
 			{ status: auth === "misconfigured" ? 503 : 401 }
 		)
+	if (process.env.FASTT_BOOKING_NOTIFICATION_SCHEDULER_ENABLED !== "true")
+		return Response.json({ disabled: true }, { headers: { "Cache-Control": "no-store" } })
 	try {
 		return Response.json(await publishBookingNotifications(), {
 			headers: { "Cache-Control": "no-store" },
