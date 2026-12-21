@@ -145,7 +145,17 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 				}
 			}
 			traceStage("render:start")
-			const response = appendSetCookieHeaders(await next(), refreshedAuthCookies ?? [])
+			let response = appendSetCookieHeaders(await next(), refreshedAuthCookies ?? [])
+			traceStage("render:headers")
+			if (traceWorkspace && response.body && response.headers.get("Content-Type")?.includes("text/html")) {
+				// Astro may still be running async layout reads after returning the headers.
+				// Finish these small HTML responses inside the request context on Netlify.
+				response = new Response(await response.arrayBuffer(), {
+					status: response.status,
+					statusText: response.statusText,
+					headers: response.headers,
+				})
+			}
 			traceStage("render:end")
 			const totalMs = performance.now() - requestContext.startedAt
 			const cache = summarizeCacheEvents(requestContext.cacheEvents)
