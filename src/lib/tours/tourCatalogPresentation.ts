@@ -81,6 +81,6 @@ export function presentTourCatalogItem(
 		primaryAction,
 		detailHref: contextualize(routes.productDetail(productId)),
 		statusLabel: presentation?.catalogStatus.label ?? (deferReadiness ? null : "Evaluación pendiente"),
-		support: presentation?.support ?? (deferReadiness ? null : "No pudimos evaluar esta experiencia. Vuelve a intentarlo."),
+		support: presentation?.support ?? (deferReadiness ? "" : "No pudimos evaluar esta experiencia. Vuelve a intentarlo."),
 	}
 }

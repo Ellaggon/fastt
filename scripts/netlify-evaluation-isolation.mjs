@@ -3,7 +3,12 @@ import { PREVIEW_PROJECT } from "./vercel-preview-isolation.mjs"
 
 export function assertNetlifyEvaluationIsolation(env) {
 	if (env.NETLIFY !== "true") return
-	if (env.FASTT_DATA_ENV !== "staging" && env.FASTT_HOSTING_EVALUATION_READ_ONLY !== "true") return
+	const hosted = Boolean(env.CONTEXT || env.DEPLOY_ID || env.SITE_ID || env.BRANCH)
+	const configured = Object.entries(env).some(([key, value]) =>
+		Boolean(value) && /^(?:DATABASE_URL$|DIRECT_URL$|SUPABASE_|PUBLIC_SUPABASE_|R2_|REDIS_|UPSTASH_|BREVO_|RESEND_|CRON_SECRET$|DOCUMENT_ANALYSIS_GATEWAY_|CHANNEX_|CLOUDBEDS_|STRIPE_|PERSONA_|JUMIO_)/.test(key)
+	)
+	// Only a credential-free local adapter build may omit the evaluation configuration.
+	if (!hosted && !configured && env.FASTT_DATA_ENV !== "staging" && env.FASTT_HOSTING_EVALUATION_READ_ONLY !== "true") return
 	const failures = []
 	const required = {
 		FASTT_DATA_ENV: "staging",

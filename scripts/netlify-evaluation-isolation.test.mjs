@@ -25,6 +25,12 @@ test("accepts isolated evaluation and credential-free local build", () => {
 	assert.doesNotThrow(() => assertNetlifyEvaluationIsolation(isolated))
 	assert.doesNotThrow(() => assertNetlifyEvaluationIsolation({ NETLIFY: "true" }))
 })
+test("rejects a hosted build when both evaluation flags are missing", () => {
+	assert.throws(() => assertNetlifyEvaluationIsolation({ NETLIFY: "true", CONTEXT: "branch-deploy" }), /FASTT_DATA_ENV/)
+})
+test("rejects a configured adapter build without evaluation flags", () => {
+	assert.throws(() => assertNetlifyEvaluationIsolation({ NETLIFY: "true", SUPABASE_URL: "https://wrong.supabase.co", DATABASE_URL: "postgres://synthetic@fake.invalid/db" }), /FASTT_DATA_ENV/)
+})
 for (const [key, value] of Object.entries({
 	DATABASE_URL: "postgres://postgres:secret@db.wrong.supabase.co/postgres",
 	SUPABASE_URL: "https://wrong.supabase.co",
