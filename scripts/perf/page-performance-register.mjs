@@ -16,11 +16,15 @@ export function routeForFile(file) {
 export function summarize(routes, samples) {
 	for (const sample of samples) {
 		if (!sample || Object.keys(sample).some((key) =>
-			!["route", "phase", "durationMs", "environment", "measuredAt", "cache"].includes(key)) ||
+			!["route", "phase", "durationMs", "environment", "measuredAt", "cache", "hosting", "revision", "scenario"].includes(key)) ||
 			!routes.includes(sample.route) || !["load", "save"].includes(sample.phase) ||
 			!Number.isFinite(sample.durationMs) || sample.durationMs < 0 ||
 			!["local-dev", "local-build", "preview", "production"].includes(sample.environment) ||
 			!["hit", "miss", "stale", "none", "unknown"].includes(sample.cache) ||
+			(sample.hosting !== undefined && !["local", "vercel", "netlify"].includes(sample.hosting)) ||
+			(sample.revision !== undefined && (typeof sample.revision !== "string" || !/^[a-f0-9]{7,40}$/.test(sample.revision))) ||
+			(sample.scenario !== undefined && !["first-load", "repeat-load", "navigation"].includes(sample.scenario)) ||
+			(sample.scenario !== undefined && sample.phase !== "load") ||
 			!/^\d{4}-\d{2}-\d{2}T/.test(sample.measuredAt) ||
 			!Number.isFinite(Date.parse(sample.measuredAt))) {
 			throw new Error("Invalid sample: use route templates, measured durations and supported fields only")
@@ -28,15 +32,17 @@ export function summarize(routes, samples) {
 	}
 	return routes.flatMap((route) => ["load", "save"].flatMap((phase) => {
 		const matches = samples.filter((s) => s.route === route && s.phase === phase)
-		const groups = [...new Set(matches.map((s) => `${s.environment}|${s.cache}`))]
-		if (!groups.length) return [[route, phase, "pending", "", "", 0, "", "", "", ""]]
+		const groupKey = (s) => [s.environment, s.cache, s.hosting ?? "", s.revision ?? "", s.scenario ?? ""].join("|")
+		const groups = [...new Set(matches.map(groupKey))]
+		if (!groups.length) return [[route, phase, "pending", "", "", 0, "", "", "", "", "", "", ""]]
 		return groups.map((group) => {
-			const [environment, cache] = group.split("|")
-			const rows = matches.filter((s) => s.environment === environment && s.cache === cache)
+			const [environment, cache, hosting, revision, scenario] = group.split("|")
+			const rows = matches.filter((s) => groupKey(s) === group)
 			const values = rows.map((s) => s.durationMs)
 			const dates = rows.map((s) => s.measuredAt).sort()
 			return [route, phase, "measured", environment, cache, rows.length,
-				percentile(values, .5), percentile(values, .75), percentile(values, .95), dates.at(-1)]
+				percentile(values, .5), percentile(values, .75), percentile(values, .95), dates.at(-1),
+				hosting, revision, scenario]
 		})
 	}))
 }
@@ -59,7 +65,7 @@ async function main() {
 	if (!Array.isArray(samples)) throw new Error("Samples must be an array")
 	const rows = summarize(routes, samples)
 	const csv = [
-		["route", "phase", "status", "environment", "cache", "samples", "p50_ms", "p75_ms", "p95_ms", "last_measured_at"],
+		["route", "phase", "status", "environment", "cache", "samples", "p50_ms", "p75_ms", "p95_ms", "last_measured_at", "hosting", "revision", "scenario"],
 		...rows,
 	].map((row) => row.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n") + "\n"
 	await mkdir(dirname(output), { recursive: true })

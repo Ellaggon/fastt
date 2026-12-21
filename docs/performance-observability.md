@@ -113,16 +113,35 @@ does not imply that the page has a save operation. Mark applicability during rev
 The script inventories routes and summarizes supplied samples; it does not browse,
 authenticate or execute writes. Regeneration replaces the CSV; preserve sample inputs.
 
-Samples are an array with only `route` (template such as `/product/[id]/presentation`),
+Samples are an array with `route` (template such as `/product/[id]/presentation`),
 `phase` (`load` or `save`), `durationMs`, `environment` (`local-dev`, `local-build`,
 `preview`, `production`), `cache` (`hit`, `miss`, `stale`, `none`, `unknown`) and
-`measuredAt` (ISO timestamp). Never include cookies, tokens, concrete IDs or query strings.
+`measuredAt` (ISO timestamp). Optional comparison dimensions: `hosting` (`local`, `vercel`,
+`netlify`), `revision` (Git commit hash), and, for loads, `scenario` (`first-load`,
+`repeat-load`, `navigation`). Legacy samples without these labels remain separate.
+Never include cookies, tokens, concrete IDs or query strings.
 Use load for navigation start to usable destination and save for submission to confirmed
 return; keep server segments separately in structured logs. Do not mix TTFB with these
 durations or write a lower bound as an exact sample. Percentiles are descriptive of the
 provided population, not production certification; review sample count and time window.
 Environments and cache populations remain separate. This CSV is a local working artifact,
 not a durable certification. Route additions require regeneration.
+
+### Hosting comparison
+
+1. Start with Resumen (`/dashboard`) and Mis experiencias (`/catalog/tours`). Match the
+   commit, provider role, fixture volume, browser and network. Record differences in the
+   evidence; do not compare an isolated Preview directly with unrelated production data.
+2. In each environment, measure from navigation start until the target heading and data
+   are visible. Capture the first load and five repeat loads per route, and five in-app
+   navigations per destination. A first browser load does not prove a server cold start.
+   No booking, publishing, or production writes.
+3. Record browser durations in the private sample input; regenerate the CSV using that input
+   so existing samples are preserved. Keep server timing and platform function duration
+   separate. Record timeouts and blank pages as failures, not successful latency samples.
+   Report median and counts per group; five samples are too few for a reliable p95.
+4. Review before changing hosting or certifying performance. Any failure blocks that
+   route; a completed smoke test alone is not a performance baseline.
 
 Presentation saves expose `authProvider`, `persist`, `invalidate`, `surfaceRefresh`,
 and `total` in Server-Timing and structured route logs. Inspect these before attributing
