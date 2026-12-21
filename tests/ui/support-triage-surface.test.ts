@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest"
 import { supportDate } from "../../src/lib/support-presentation"
 
 describe("support triage surfaces", () => {
+	it("preserves the internal support destination only for unauthenticated requests", () => {
+		const admin = readFileSync("src/pages/admin/support/index.astro", "utf8")
+		expect(admin).toMatch(
+			/if \(principal\.status === 401\) \{\s*const params = new URLSearchParams\(\{ returnTo: Astro\.url\.pathname \+ Astro\.url\.search \}\)\s*return Astro\.redirect\(`\/SignInPage\?\$\{params\}`\)\s*\}\s*return principal/
+		)
+	})
 	it("formats SQL history strings and typed dates consistently in Bolivia", () => {
 		const timestamp = "2026-12-13T14:19:00.000Z"
 		expect(supportDate(timestamp)).toBe(supportDate(new Date(timestamp)))
