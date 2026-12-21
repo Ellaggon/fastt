@@ -18,13 +18,27 @@ import { listOptionSessionsForProducts, sessionHref } from "@/lib/onboarding/tou
 import { presentTourCatalogItem } from "@/lib/tours/tourCatalogPresentation"
 import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 
+const deferReadiness = isNetlifyHostingEvaluation(Astro.request)
+const startedAt = performance.now()
+const trace = (stage: string) => {
+	if (deferReadiness)
+		console.info("[fastt] catalog evaluation", {
+			stage,
+			elapsedMs: Math.round(performance.now() - startedAt),
+		})
+}
+trace("session:start")
 const user = await getUserFromRequest(Astro.request)
+trace("session:end")
 if (!user) return Astro.redirect("/SignInPage")
+trace("provider:start")
 const providerId = (await getProviderIdFromRequest(Astro.request, user)) ?? ""
+trace("provider:end")
 if (!providerId) return Astro.redirect(routes.providerSettingsProfile())
 const vertical = getProductVerticalEntry("tour")
 const filters = tourCatalogFilters(Astro.url.searchParams)
 let catalogError = false
+trace("catalog:start")
 const catalog = await listProviderTourCatalog(providerId, filters).catch((error) => {
 	console.error("Tour catalog unavailable", error)
 	catalogError = true
@@ -36,6 +50,8 @@ const catalog = await listProviderTourCatalog(providerId, filters).catch((error)
 		pageCount: 1,
 	}
 })
+trace("catalog:end")
+trace("sessions:start")
 const sessionsPromise = listOptionSessionsForProducts(
 	providerId,
 	user.id,
@@ -44,7 +60,6 @@ const sessionsPromise = listOptionSessionsForProducts(
 	console.error("Tour configuration resume unavailable", error)
 	return []
 })
-const deferReadiness = isNetlifyHostingEvaluation(Astro.request)
 const [sessions, preparations] = await Promise.all([
 	sessionsPromise,
 	deferReadiness ? [] : Promise.all(
@@ -61,6 +76,7 @@ const [sessions, preparations] = await Promise.all([
 		)
 	),
 ])
+trace("sessions:end")
 const taskRows = catalog.products.map((product, index) => {
 	const preparation = preparations[index]
 	const active = sessions.find(

@@ -4687,6 +4687,7 @@ CREATE INDEX "ProviderVerification_providerId_status_idx" ON "ProviderVerificati
 CREATE INDEX "ProviderVerification_providerId_created_idx" ON "ProviderVerification" ("providerId", "createdAt", "id");
 
 CREATE UNIQUE INDEX "ProviderUser_providerId_userId_unique" ON "ProviderUser" ("providerId", "userId");
+CREATE INDEX "ProviderUser_userId_idx" ON "ProviderUser" ("userId");
 
 CREATE INDEX "ProviderInvitation_providerId_status_idx" ON "ProviderInvitation" ("providerId", "status");
 

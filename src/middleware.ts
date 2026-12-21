@@ -87,11 +87,13 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 		startedAt: performance.now(),
 		cacheEvents: [],
 	}
-	const traceDashboard =
-		context.url.pathname === "/dashboard" && isNetlifyHostingEvaluation(context.request)
+	const traceWorkspace =
+		["/dashboard", "/catalog/tours"].includes(context.url.pathname) &&
+		isNetlifyHostingEvaluation(context.request)
 	const traceStage = (stage: string) => {
-		if (traceDashboard)
-			console.info("[fastt] dashboard middleware", {
+		if (traceWorkspace)
+			console.info("[fastt] workspace middleware", {
+				path: context.url.pathname,
 				stage,
 				elapsedMs: Math.round(performance.now() - requestContext.startedAt),
 			})
