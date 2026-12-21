@@ -10,7 +10,7 @@ const sample = { route: "/product/[id]", phase: "load", durationMs: 600,
 	environment: "local-dev", cache: "miss", measuredAt: "2026-11-06T12:00:00Z" }
 test("leaves unknown metrics blank, never zero", () => {
 	assert.deepEqual(summarize([sample.route], [])[0],
-		[sample.route, "load", "pending", "", "", 0, "", "", "", ""])
+		[sample.route, "load", "pending", "", "", 0, "", "", "", "", "", "", ""])
 })
 test("separates environment, phase and cache populations", () => {
 	const rows = summarize([sample.route], [sample, { ...sample, environment: "production", durationMs: 100 }])
@@ -20,5 +20,22 @@ test("separates environment, phase and cache populations", () => {
 })
 test("rejects credentials, invalid durations and concrete routes", () => {
 	for (const change of [{ token: "secret" }, { durationMs: -1 }, { route: "/product/private-id" }])
+		assert.throws(() => summarize([sample.route], [{ ...sample, ...change }]))
+})
+test("keeps hosting, revision and first load separate within preview", () => {
+	const base = { ...sample, environment: "preview", hosting: "netlify",
+		revision: "b70c54e", scenario: "first-load" }
+	const rows = summarize([sample.route], [
+		base, { ...base, durationMs: 900 }, { ...base, hosting: "vercel" },
+		{ ...base, revision: "96703d0" }, { ...base, scenario: "repeat-load" },
+		{ ...base, scenario: "navigation" },
+	])
+	assert.deepEqual(rows.filter((row) => row[2] === "measured").map((row) => row.slice(5, 6)),
+		[[2], [1], [1], [1], [1]])
+	assert.deepEqual(rows[0].slice(-3), ["netlify", "b70c54e", "first-load"])
+})
+test("rejects unrecognized comparison dimensions", () => {
+	for (const change of [{ hosting: "unknown" }, { revision: "branch/main" },
+		{ scenario: "unknown" }, { phase: "save", scenario: "navigation" }])
 		assert.throws(() => summarize([sample.route], [{ ...sample, ...change }]))
 })
