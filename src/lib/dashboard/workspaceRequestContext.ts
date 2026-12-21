@@ -6,6 +6,7 @@ import { getUserFromRequest, type AuthUser } from "@/lib/auth/getUserFromRequest
 import { getProviderUserWorkspacePreferenceRead } from "@/lib/providerUserWorkspacePreference"
 import type { ProviderWorkspaceCapabilities } from "@/lib/workspace/providerWorkspaceCapabilities"
 import { resolveProviderWorkspaceCapabilities } from "@/lib/workspace/providerWorkspaceCapabilities"
+import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import {
 	getProviderSidebarFallbackData,
 	getProviderSidebarData,
@@ -49,22 +50,32 @@ export async function buildWorkspaceRequestContext(
 	const workspaceExperience = userPreference?.schemaAvailable
 		? userPreference.experience
 		: "essential"
+	const evaluation = isNetlifyHostingEvaluation(request)
+	const startedAt = performance.now()
+	const trace = (stage: string) => {
+		if (evaluation)
+			console.info("[fastt] workspace context", {
+				stage,
+				elapsedMs: Math.round(performance.now() - startedAt),
+			})
+	}
+	const sidebarContext = {
+		userId: user?.id,
+		providerRole: provider?.role,
+		workspaceExperience,
+	}
 	const sidebarDataPromise = provider
-		? getProviderSidebarData(provider.providerId, {
-				userId: user?.id,
-				providerRole: provider.role,
-				workspaceExperience,
-			}).catch(async (error) => {
+		? (evaluation
+				? getProviderSidebarFallbackData(provider.providerId, sidebarContext)
+				: getProviderSidebarData(provider.providerId, sidebarContext)
+			).catch(async (error) => {
 				console.error("Provider sidebar readiness failed; using navigation fallback.", error)
-				return getProviderSidebarFallbackData(provider.providerId, {
-					userId: user?.id,
-					providerRole: provider.role,
-					workspaceExperience,
-				}).catch((fallbackError) => {
+				if (evaluation) return null
+				return getProviderSidebarFallbackData(provider.providerId, sidebarContext).catch((fallbackError) => {
 					console.error("Provider sidebar navigation fallback failed.", fallbackError)
 					return null
 				})
-			})
+			}).finally(() => trace("sidebar:done"))
 		: Promise.resolve(null)
 
 	const businessNamePromise = provider
@@ -79,6 +90,7 @@ export async function buildWorkspaceRequestContext(
 					console.error("Workspace business identity unavailable", error)
 					return null
 				})
+				.finally(() => trace("business-name:done"))
 		: Promise.resolve(null)
 	return {
 		user,

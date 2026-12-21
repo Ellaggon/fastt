@@ -16,14 +16,29 @@ import { summarizeProductPreparation } from "@/lib/playbook/summarize-product-pr
 import { routes } from "@/lib/routes"
 import { listOptionSessionsForProducts, sessionHref } from "@/lib/onboarding/tourOptionSession"
 import { presentTourCatalogItem } from "@/lib/tours/tourCatalogPresentation"
+import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 
+const deferReadiness = isNetlifyHostingEvaluation(Astro.request)
+const startedAt = performance.now()
+const trace = (stage: string) => {
+	if (deferReadiness)
+		console.info("[fastt] catalog evaluation", {
+			stage,
+			elapsedMs: Math.round(performance.now() - startedAt),
+		})
+}
+trace("session:start")
 const user = await getUserFromRequest(Astro.request)
+trace("session:end")
 if (!user) return Astro.redirect("/SignInPage")
+trace("provider:start")
 const providerId = (await getProviderIdFromRequest(Astro.request, user)) ?? ""
+trace("provider:end")
 if (!providerId) return Astro.redirect(routes.providerSettingsProfile())
 const vertical = getProductVerticalEntry("tour")
 const filters = tourCatalogFilters(Astro.url.searchParams)
 let catalogError = false
+trace("catalog:start")
 const catalog = await listProviderTourCatalog(providerId, filters).catch((error) => {
 	console.error("Tour catalog unavailable", error)
 	catalogError = true
@@ -35,6 +50,8 @@ const catalog = await listProviderTourCatalog(providerId, filters).catch((error)
 		pageCount: 1,
 	}
 })
+trace("catalog:end")
+trace("sessions:start")
 const sessionsPromise = listOptionSessionsForProducts(
 	providerId,
 	user.id,
@@ -45,7 +62,7 @@ const sessionsPromise = listOptionSessionsForProducts(
 })
 const [sessions, preparations] = await Promise.all([
 	sessionsPromise,
-	Promise.all(
+	deferReadiness ? [] : Promise.all(
 		catalog.products.map((product) =>
 			summarizeProductPreparation({
 				productId: product.id,
@@ -59,6 +76,7 @@ const [sessions, preparations] = await Promise.all([
 		)
 	),
 ])
+trace("sessions:end")
 const taskRows = catalog.products.map((product, index) => {
 	const preparation = preparations[index]
 	const active = sessions.find(
@@ -75,7 +93,8 @@ const taskRows = catalog.products.map((product, index) => {
 						handedOff: Boolean(active.handoffAt),
 						variantId: active.variantId,
 					}
-				: undefined
+				: undefined,
+			deferReadiness
 		),
 	}
 })
@@ -233,8 +252,8 @@ const filterTabs = [
 													Opciones y horarios · {Number(product.optionCount)}
 												</a>
 											</p>
-											<p class="text-sm font-medium text-slate-800">{statusLabel}</p>
-											<p class="max-w-2xl text-sm leading-5 text-slate-600">{support}</p>
+											{statusLabel && <p class="text-sm font-medium text-slate-800">{statusLabel}</p>}
+											{support && <p class="max-w-2xl text-sm leading-5 text-slate-600">{support}</p>}
 										</div>
 										<div class="flex shrink-0 basis-full flex-wrap items-center gap-2 sm:basis-auto sm:flex-col sm:items-end">
 											<Button href={primaryAction.href} variant="selection" size="sm">

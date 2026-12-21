@@ -1959,6 +1959,7 @@ export const ProviderUser = pgTable(
 	},
 	(table) => [
 		uniqueIndex("ProviderUser_providerId_userId_unique").on(table.providerId, table.userId),
+		index("ProviderUser_userId_idx").on(table.userId),
 	]
 )
 

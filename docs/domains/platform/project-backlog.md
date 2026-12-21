@@ -3,7 +3,7 @@
 Status: active
 Document type: canonical
 Owner: Titular del proyecto y Engineering
-Last verified: 2026-12-13
+Last verified: 2026-12-17
 Scope: tareas pendientes priorizadas explicitamente por el titular; no es un inventario exhaustivo
 Source of truth: decisiones del titular y fuentes vigentes enlazadas en cada tarea
 Related code/tests: src/lib/email/sendTransactionalEmail.ts, tests/unit/transactional-email-brevo.test.ts
@@ -11,11 +11,22 @@ Review trigger: cambio de prioridad, resolucion de una tarea o preparacion de ap
 
 ## Trabajo autorizado pendiente de ejecucion
 
-- [ ] **SUP-01: incidencias activas.** UI principal aprobada sin reservas/correo.
+- [x] **SUP-01: soporte y continuidad interna.** UI principal aprobada sin reservas/correo.
   Evidencia: `artifacts/beta-evidence/support-candidate-f1084484/hosted-support-flow.json`.
   Rollback: apagar flag y revertir app, conservar historial.
-  Local: proveedor denegado en Admin; avisos simulados. Pendiente validar ambos alojados.
-  Contacto: canal restringido del titular. L-V 08-18 Bolivia; suplente pendiente.
+  Beta principal: una sesión proveedora abrió Soporte, recibió Forbidden en
+  Administración y volvió a Soporte sin perder sesión. Avisos solo simulados.
+  Contacto: canal restringido del titular, L-V 08-18 Bolivia; no hay suplente.
+  Ensayo de mesa: atender dos confirmados con la lista mínima bajo custodia del
+  proveedor; no aceptar la solicitud incierta ni reservas fuera de Fastt. Al
+  recuperar, conciliar esa solicitud y el cupo antes de reabrir. No cerrar
+  ventas por horario de soporte. Cierre y reapertura probados en Docker:
+  `artifacts/beta-environments/auth-access-26621573-f68b-4a9e-bbc7-79d5736f410a/report.json`.
+  No acredita caída real, cobertura externa ni envío de avisos de soporte.
+
+- [ ] **Validar avisos alojados de soporte antes de operar con proveedores reales.**
+  Probar entrega al buzón autorizado y rechazo de destinos ajenos, con MAIL-01
+  resuelto. La bandeja sigue siendo el registro principal.
 
 - [ ] **FIN-01: completar devengo y cobro de comision de tours.**
   Paso 5: no depende de AWS; ensayo local no acredita operacion real.
@@ -91,15 +102,22 @@ sin transferencias, notas fiscales ni resolucion externa de disputas.
 Paso 7 integrado local: 94 casos aprobados en una DB nueva, paquete
 `auth-access-4cc0e6f9-ac35-49b5-b1de-cde1074c0ff7`; no suma resultados historicos.
 Dictamen y fuentes: [base operativa de tours](../../certifications/platform/tour-operational-baseline-2026-12-09.md).
-Los siete pasos tecnicos locales no equivalen a apertura comercial. Continuar con
-FIN-02 (alojado), DOC-01 (documentos) y MAIL-02 (avisos); MAIL-01 antes de usuarios
-reales. FIN-01 conserva interfaz/contabilidad y FIN-03 evidencia bancaria, sin autorizar
-ejecucion de fondos. Resolver sus criterios antes de emitir un dictamen externo.
+FIN-02 y MAIL-02 cerrados en ensayo. Siguiente: interfaz FIN-01 y dictamen de
+[beta interna](../../runbooks/private-beta-release.md). Para apertura real quedan
+operación y contabilidad, DOC-01, MAIL-01 y evidencia bancaria FIN-03 según alcance.
+No autoriza fondos ni ventas.
 
 ## Validacion alojada y tareas aplazadas
 
-- [ ] **FIN-02: validar devoluciones, disputas y ajustes en el entorno alojado.**
-  Prioridad: Preview pausado; preparar candidata principal sin publicar.
+- [x] **Limpiar los Previews obsoletos de Fastt.** Retirados los 43 antiguos;
+  queda el Preview estable, con inicio de sesion y retorno de recuperacion verificados.
+  revisar Site URL y retornos de Auth (inicio, confirmacion y recuperacion) y enlaces del runbook.
+  Conservar un Preview activo y protegido, con DB/Auth separados; mantener el anterior bloqueado
+  solo si sirve para comparacion o reversión. Con aprobacion de borrado, retirar los demas y
+  comprobar acceso y recuperacion en el activo, sin cambiar el dominio ni Auth de la beta principal.
+
+- [x] **FIN-02: validar devoluciones, disputas y ajustes en el entorno alojado.**
+  Prioridad: preparar ensayo en el Preview protegido, sin promover a Producción.
   Responsable: Engineering; titular autoriza candidata, destino, despliegue y efectos permitidos.
   Punto de partida: [certificacion local, paso 6](../../certifications/platform/tour-operational-baseline-2026-12-09.md),
   `tests/financial/tour-commission-adjustments.test.ts` y casos `step six:` de
@@ -108,7 +126,6 @@ ejecucion de fondos. Resolver sus criterios antes de emitir un dictamen externo.
   Es evidencia de 27 casos locales, no de interfaz, sesion o ejecucion alojadas.
   Entrada: identificar version y esquema compatibles, destinos efectivos, respaldo y rollback;
   mantener datos ficticios, dinero real desactivado, correo restringido y documentos personales fuera.
-  No depende de AWS por si mismo; separar la dependencia documental DOC-01 cuando aplique.
   Ejecucion: preparar comandos/interfaz aptos para el entorno objetivo y sus permisos;
   desplegar la candidata autorizada y recorrer con sesiones reales de prueba la devolucion
   parcial/total, pendiente/fallida, disputa abierta y ambas resoluciones, ajustes sucesivos,
@@ -116,6 +133,15 @@ ejecucion de fondos. Resolver sus criterios antes de emitir un dictamen externo.
   originales, no solo respuestas HTTP; medir tiempos y comprobar errores visibles y limpieza.
   El endpoint `src/pages/api/internal/financial/tour-commission-rehearsal.ts` es solo local:
   no quitar sus barreras ni activar su flag remotamente para aparentar cobertura alojada.
+  Reserva dedicada y acuerdo ficticio creados juntos con
+  `src/scripts/seed-preview-tour-finance.ts`. Preview: propietario cerró y concilió
+  100 BOB ficticios; devolución parcial de 40 BOB ajustó la comisión de 1 a 0,60 BOB.
+  Reintento mantuvo un solo ajuste, original intacto y sin transferencia.
+  Preview: devolución total dejó comisión cero; disputa bloqueó hasta resolverla.
+  Pasaron rechazos por pendiente, moneda, exceso y huella obsoleta; concurrencia
+  sin duplicados. Fallida dejó delta cero. Docker y Preview: repetir la misma
+  revisión conserva fecha y ajuste. Preview retirado; auditoría intacta.
+  Permisos Preview: ambos roles devolvieron 403; reserva con 4 ajustes y firewall restablecido.
   Cierre: evidencia nueva con deployment/fuentes, roles, escenarios, resultados, latencias,
   integridad y limpieza; ningun caso seleccionado omitido o fallido sin dictamen explicito.
   Mantener limite: saldo a favor y documento sintetico no acreditan transferencia ni nota fiscal.
@@ -149,8 +175,8 @@ ejecucion de fondos. Resolver sus criterios antes de emitir un dictamen externo.
   conciliacion sin duplicados ni excesos y ajustes trazables de comision; registrar diferencias
   y pendientes. Cualquier documento fiscal requiere validacion independiente del regimen aplicable.
 
-- [ ] **MAIL-02: validar avisos de reserva en el entorno alojado.**
-  Prioridad: en preparacion para prueba restringida; implementacion local no acredita entrega alojada.
+- [x] **MAIL-02: validar avisos de reserva en Preview aislado.**
+  Estado: entrega, recuperacion, agotamiento y limpieza de fixtures dedicados aprobados.
   Responsable: Engineering; el titular autoriza candidata, destino y buzones de prueba.
   No requiere AWS por si mismo: necesita desplegar una candidata compatible en el hosting elegido,
   mantener destinatarios restringidos y comprobar confirmacion/cancelacion con reservas sinteticas.
@@ -165,7 +191,7 @@ ejecucion de fondos. Resolver sus criterios antes de emitir un dictamen externo.
   Avance del 2026-12-11: 23 casos vigentes de transporte/restriccion/probe aprobados en
   `artifacts/beta-environments/hosted-tours-mail-tests-current-2026-12-11.json`.
   Primer reporte contaminado por copias historicas: no contar 1334 como cobertura vigente.
-  Avisos apagados; faltan activacion limitada, reserva, cron y recepcion, no otro probe.
+  Preview: Schedule log aprobado. Cron operativo preparado, apagado; activacion pendiente.
 
 - [ ] **OPS-01: evaluar GitHub Actions para ejecutar el respaldo diario sin laptop.**
   Prioridad: futura, aplazada por el titular; no migrar ni desactivar el programador local ahora.
@@ -195,7 +221,7 @@ ejecucion de fondos. Resolver sus criterios antes de emitir un dictamen externo.
   La dependencia es un ejecutor compatible para el contenedor, no Oracle ni AWS en particular.
 
 - [ ] **MAIL-01: autenticar el remitente de correo transaccional.**
-  Prioridad: aplazada por el titular; no bloquea pruebas internas controladas.
+  Aplazada por el titular hasta después de la beta interna; falta dominio controlado.
   Responsable: Engineering; el titular decide cualquier dominio o coste, sin contratacion automatica.
   Retomar antes de habilitar correo para proveedores reales.
   Revisar el remitente temporal admitido por Brevo o un dominio bajo control del titular;

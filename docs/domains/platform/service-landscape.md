@@ -23,37 +23,19 @@ Los planes de panel indicados son observaciones fechadas de noviembre de 2026, n
 precios garantizados. Los datos heredados del inventario local del 4 de noviembre siguen
 siendo parciales; reverificar antes de una decision economica.
 
-Actualizacion puntual del 7 de diciembre: Brevo mostro el 6 de diciembre plan Free
-con 300 envios diarios disponibles y el remitente verificado; no es una medicion
-del saldo actual. La clave restringida y las variables permanecen solo en Preview.
-El diagnostico protegido y temporal desplegado en Vercel envio un correo mediante
-el mailer real: respuesta 200 y recepcion visible confirmada en Tuta. La peticion
-completa, incluida la CLI, tardo 3156 ms; no es latencia aislada del proveedor.
-Sin clave, el diagnostico devuelve 401; en Produccion no esta habilitado.
-Tuta mantiene la advertencia de verificacion del remitente o contenido: autenticacion
-no certificada. La excepcion WAF apunta solo al Preview revisado; Produccion no cambio.
-Tras la prueba se retiraron las variables temporales de futuros builds y una regla
-WAF bloquea la ruta exacta del diagnostico solo en Preview (403 comprobado).
-Brevo muestra el buzon Proton como Verified, firma DKIM Default y advertencia de
-dominio gratuito; no hay dominio propio configurado. Verificacion de buzon no equivale
-a autenticacion del dominio ni permite administrar los registros DNS de Proton.
-El titular aplazo su resolucion para continuar pruebas internas: seguimiento en
-[MAIL-01 del backlog](./project-backlog.md). No equivale a aprobar
-la autenticacion del remitente para correo externo.
-Un envio anterior controlado figura entregado
-en Brevo, pero no se localizo en Proton; recepcion visible y ejecucion alojada pendientes.
-Una segunda prueba si se recibio en Tuta, confirmada por el titular y en Brave, pero
-Tuta muestra fallo de verificacion del remitente o contenido. La entrega puntual no
-certifica autenticacion del remitente ni justifica desactivar las protecciones del buzon.
-El titular exige cero gasto adicional, sin prepagos
-ni planes pagos; no interpretar una cuota gratuita como capacidad ilimitada.
+Brevo: prueba del 7 dic en Preview (200 y recepción en Tuta, 3156 ms con CLI);
+sin clave 401, ruta bloqueada por WAF al terminar, variables temporales retiradas.
+Un envío anterior no se localizó en Proton. Remitente Proton verificado en Brevo,
+DKIM Default y advertencia en Tuta; no acredita autenticación DNS. Ver MAIL-01 y
+MAIL-02 en [pendientes](./project-backlog.md). Presupuesto adicional cero, sin prepagos
+ni planes pagos; una cuota gratuita no es ilimitada.
 
 | Servicio | Funcion / consumidor | Entorno y estado conocido | Decision actual |
 | --- | --- | --- | --- |
 | GitHub | Repositorio, PR, Actions y artefactos | Uso de repositorio/CI confirmado; plan, minutos facturables y retencion pendientes de conciliar | Mantener; no sumar suscripcion supuesta |
 | Vercel | Astro SSR, API, previews y cron | Hosting existente; Hobby observado en panel. Destinos efectivos por despliegue no quedan certificados por este mapa | Mantener durante evaluacion; no abrir piloto comercial en Hobby |
 | Netlify | Hosting alternativo de Astro SSR | Sitio de evaluacion publicado desde rama separada; Free Legacy observado, no el plan nuevo por creditos | Evaluar, no migrar aun |
-| Supabase PostgreSQL | Datos operativos, read models, jobs y auditoria | Proyecto fastt compartido por entorno actual y evaluacion Netlify autorizada; backup separado no aprobado como staging | Mantener PostgreSQL/Drizzle; no crear otra DB solo para cambiar hosting |
+| Supabase PostgreSQL | Datos operativos, read models, jobs y auditoria | Netlify de ensayo usa fastt-preview, separado de Produccion; backup no aprobado como staging | Mantener PostgreSQL/Drizzle; no crear otra DB solo para cambiar hosting |
 | Supabase Auth | Login, sesiones y recuperacion | Lectura autenticada comprobada en Netlify; entrega de correo y recorridos completos pendientes | Mantener; DB/Auth pueden compartir factura |
 | Cloudflare R2: imagenes | Imagenes y URLs firmadas | Adaptador S3 existente; servicio usado por la aplicacion. Vinculos efectivos por entorno pendientes | Mantener; separar credenciales del bucket documental |
 | Cloudflare R2: documentos | Originales privados y cuarentena | Buckets de desarrollo/staging registrados en auditoria; CORS staging observado anteriormente no certifica pipeline hospedado | No habilitar originales sensibles sin inspeccion certificada |
@@ -94,11 +76,10 @@ ni planes pagos; no interpretar una cuota gratuita como capacidad ilimitada.
 - Local: no es automaticamente aislado; verificar destino DB/Auth antes de escribir.
 - Vercel Preview/Production: conciliar valores efectivos por despliegue en privado.
   Un alcance de variable no acredita su destino ni autoriza escrituras de prueba.
-- Netlify: evaluacion con DB/Auth compartidas autorizadas por el titular, no staging
-  aislado. Login y catalogo privado comprobados; tarifas/calendario, rendimiento y
-  recorrido completo aun no certificados. Bloqueo de comandos a nivel aplicacion,
-  no permisos SQL de solo lectura: GET puede materializar datos. Sin credenciales
-  de migraciones, Redis, correo ni archivos transferidas para esta evaluacion.
+- Netlify: rama privada con DB/Auth de fastt-preview, no de Produccion; login, Resumen
+  y Mis experiencias verificados. Tarifas/calendario y recorrido integral pendientes.
+  Bloqueo de comandos a nivel aplicacion, no permisos SQL de solo lectura: GET puede
+  materializar datos. Correo y jobs no habilitados; no compartir credenciales con Produccion.
 - Backup: no convertirlo en staging ni someterlo a pruebas destructivas sin decision
   expresa y preservacion. Tener un proyecto llamado backup no prueba restauracion.
 - Documentos: la proteccion desactivada por defecto esta en la rama documental;
@@ -156,9 +137,34 @@ solo ofertas autorizadas. **Hoy no hay evidencia suficiente para declarar apertu
 
 Conservar **Supabase + R2 + Upstash + GitHub** y completar **Resend/SMTP**.
 **Netlify es el candidato de hosting comercial a certificar**, no una migracion autorizada.
-No hace falta mantener dos hostings productivos para la beta; Vercel permanece intacto
-mientras se evalua. Cambiar hosting exige probar sesiones, APIs, jobs, archivos y latencia,
-no solo compilacion. No copiar secretos adicionales por este documento.
+Vercel permanece intacto durante la evaluación; no mantener dos hostings productivos
+ni copiar secretos por este documento.
+
+Reevaluación 2026-12-19: el piloto es comercial aunque privado.
+[Vercel Hobby](https://vercel.com/docs/limits/fair-use-guidelines) restringe el uso
+comercial, incluso si se denomina beta. Pro requiere presupuesto aprobado.
+
+Netlify Free Legacy permite proyectos comerciales según su
+[anuncio oficial](https://www.netlify.com/blog/introducing-netlify-free-plan/).
+Sitio público del 7 nov, compartido. Candidata `40fa8ae8`: build local SSR correcto.
+Rama de ensayo `a4231681`, 21 dic: acceso protegido, login y navegación aprobados.
+Menú ligero solo en Netlify de evaluación. Cinco recargas y cinco navegaciones por ruta,
+sin timeout: medianas 3,0/4,1 s catálogo y 6,2/6,0 s Resumen (recarga/navegación).
+Pendientes comparación equivalente, uploads, cron, cuotas y reversión. No migrar ni cambiar DNS.
+
+Cloudflare Workers Free observado: USD 0, 100K solicitudes/día y 10 ms CPU por solicitud;
+Paid USD 5/mes más uso. [Límites](https://developers.cloudflare.com/workers/platform/limits/).
+Fastt requiere [adaptador Astro](https://developers.cloudflare.com/workers/framework-guides/web-apps/astro/)
+y pruebas Node, PostgreSQL, sesiones, CPU y términos comerciales. R2 y cron no certifican SSR.
+Decisión del titular: Netlify primero para beta. Mediano plazo: medir cuota, latencia,
+errores y gasto antes de migrar. Conservar Legacy: pasar a créditos es irreversible
+([planes](https://docs.netlify.com/manage/billing/billing-for-legacy-plans/legacy-pricing-plans/)).
+Al crecer, comparar Netlify Personal/Pro (USD 9/20), Vercel Pro (USD 20) y Workers Paid
+(USD 5 base), incluyendo excedentes y coste de adaptación; alertar al 70% de cuota.
+[Pages Functions](https://developers.cloudflare.com/pages/functions/pricing/) comparte
+cuotas Workers; Pages estático no sustituye SSR.
+[Containers](https://developers.cloudflare.com/containers/platform/pricing/) admite
+Linux en Workers Paid, cobra recursos activos; evaluar para documentos o backend Node.
 
 Para correo, la evaluacion gratuita de Brevo puede mantener el buzon Proton como
 direccion de respuesta. Resend requiere dominio propio verificado; Proton SMTP exige
@@ -202,6 +208,31 @@ No fijar upgrades por numero supuesto de usuarios: medir cuotas, riesgo y soport
 limitar admision antes de exceder capacidad.
 
 ## Facturacion, inventario y mantenimiento
+
+Paneles 2026-12-19, solo lectura:
+
+- Netlify Free Legacy, USD 0 fijo; diciembre: 5 KB/100 GB, 0/300 minutos de build,
+  1 compilación simultánea y 1M invocaciones Edge incluidas. Reinicio mensual el día 1.
+  Consumo de funciones no disponible; no asumir cero.
+- Vercel Hobby, últimos 30 días: 35,06 MB/100 GB de transferencia, 10,3K invocaciones,
+  CPU activa 16m 59s y 240 invocaciones cron. Solo uso no comercial.
+- Supabase Free, ciclo 20 nov-20 dic, todos los proyectos: DB 0,068/0,5 GB,
+  egreso 0,352/5 GB, logs 0,039/1 GB, 9/50.000 MAU. Facturas anteriores USD 0;
+  sin cargos por excedentes, pero con riesgo de restricción por cuota.
+
+- R2: ciclo 17 dic-17 ene, USD 0 facturable, 406,45 MB almacenados, 24 operaciones A y
+  218 B. [Cuota Standard](https://developers.cloudflare.com/r2/pricing/): 10 GB-mes,
+  1M A y 10M B/mes. El precio fuera de cuota sube en 2027; vigilar consumo, sin activar pagos.
+- Upstash Redis: instancia fastt Free, USD 0, 7,8K comandos, 7 KB de almacenamiento medio.
+  [Cuotas](https://upstash.com/pricing/redis): 500K comandos/mes, 250 MB y 10 GB/mes.
+- Brevo Free: 300 envíos disponibles, 0 créditos prepagados, 0 en pausa; cuota diaria.
+  Proton: 3,03/500 MB; no acredita autenticación de dominio ni SMTP comercial.
+- GitHub Free: diciembre, USD 3,83 bruto de Actions (Fastt 3,69), íntegramente descontado;
+  USD 0 facturable. Reinicio de cuota a fin de mes; minutos y almacenamiento por confirmar.
+
+2.1 sigue abierto: mantener presupuesto de gasto adicional cero; evaluar Netlify sin migrar,
+confirmar límites y alertas de CI, vínculos efectivos, dominio y ejecutor documental.
+No extrapolar consumos parciales ni sumar cuotas compartidas.
 
 `pnpm ops:services:inventory` inspecciona presencia de configuracion local sin red ni
 valores secretos; no descubre todas las cuentas ni lee paneles. Su lista estatica aun

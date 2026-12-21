@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import type { MiddlewareHandler } from "astro"
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), session: vi.fn() }))
 vi.mock("@/lib/auth/requireProvider", () => ({ requireProvider: mocks.auth }))
@@ -33,6 +33,7 @@ beforeEach(() => {
 		status: "active",
 	})
 })
+afterEach(() => vi.unstubAllEnvs())
 it("validates and shares the session before any rendering begins", async () => {
 	const ctx = context()
 	const next = vi.fn(async () => {
@@ -66,4 +67,34 @@ it("preserves authentication return and leaves ordinary pages unaffected", async
 	mocks.auth.mockClear()
 	expect((await invoke(context(""), next)).status).toBe(200)
 	expect(mocks.auth).not.toHaveBeenCalled()
+})
+it("finishes private Netlify workspace HTML before handing it to the adapter", async () => {
+	vi.stubEnv("FASTT_DATA_ENV", "staging")
+	vi.stubEnv("FASTT_HOSTING_EVALUATION_READ_ONLY", "true")
+	vi.stubEnv("FASTT_HOSTING_EVALUATION_PASSWORD", "x".repeat(32))
+	const url = new URL("https://branch--fastt-netlify-evaluation.netlify.app/catalog/tours")
+	const source = context("")
+	const ctx = {
+		...source,
+		url,
+		request: new Request(url, {
+			headers: { authorization: `Basic ${Buffer.from(`fastt-evaluation:${"x".repeat(32)}`).toString("base64")}` },
+		}),
+	}
+	let finished = false
+	const stream = new ReadableStream({
+		async pull(controller) {
+			await Promise.resolve()
+			controller.enqueue(new TextEncoder().encode("<html>catalog</html>"))
+			finished = true
+			controller.close()
+		},
+	}, { highWaterMark: 0 })
+	const response = await invoke(ctx, async () => new Response(stream, {
+		headers: { "Content-Type": "text/html; charset=utf-8", "Set-Cookie": "session=fixture; HttpOnly" },
+	}))
+	expect(finished).toBe(true)
+	expect(await response.text()).toBe("<html>catalog</html>")
+	expect(response.headers.get("Set-Cookie")).toContain("session=fixture")
+	expect(response.headers.get("Cache-Control")).toBe("private, no-store")
 })

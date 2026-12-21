@@ -1,5 +1,10 @@
 import type { MiddlewareHandler } from "astro"
-import { hostingEvaluationResponse } from "@/lib/platform/hosting-evaluation"
+import {
+	hostingEvaluationAccessResponse,
+	hostingEvaluationResponse,
+	isPrivateHostingEvaluation,
+	isNetlifyHostingEvaluation,
+} from "@/lib/platform/hosting-evaluation"
 import { requireProvider } from "@/lib/auth/requireProvider"
 import { getOptionSession } from "@/lib/onboarding/tourOptionSession"
 import { PreparationSessionError } from "@/lib/onboarding/preparationSessionContext"
@@ -73,12 +78,25 @@ function appendServerTiming(response: Response, totalMs: number): void {
 }
 
 export const onRequest: MiddlewareHandler = async (context, next) => {
+	const evaluationAccess = hostingEvaluationAccessResponse(context.request)
+	if (evaluationAccess) return evaluationAccess
 	const evaluationResponse = hostingEvaluationResponse(context.request)
 	if (evaluationResponse) return evaluationResponse
 	const requestContext: FasttRequestContext = {
 		id: createRequestId(),
 		startedAt: performance.now(),
 		cacheEvents: [],
+	}
+	const traceWorkspace =
+		["/dashboard", "/catalog/tours"].includes(context.url.pathname) &&
+		isNetlifyHostingEvaluation(context.request)
+	const traceStage = (stage: string) => {
+		if (traceWorkspace)
+			console.info("[fastt] workspace middleware", {
+				path: context.url.pathname,
+				stage,
+				elapsedMs: Math.round(performance.now() - requestContext.startedAt),
+			})
 	}
 	let workspaceContextPromise: ReturnType<typeof buildWorkspaceRequestContext> | null = null
 	context.locals.getWorkspaceContext = () => {
@@ -88,7 +106,9 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 
 	return runWithRequestContext(requestContext, async () => {
 		try {
+			traceStage("refresh:start")
 			const refreshedAuthCookies = await ensureAuthSessionForRequest(context.request)
+			traceStage("refresh:end")
 			const optionContext = optionWizardContext(context.url)
 			if (optionContext && !context.url.pathname.startsWith("/api/")) {
 				try {
@@ -124,7 +144,19 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 					throw error
 				}
 			}
-			const response = appendSetCookieHeaders(await next(), refreshedAuthCookies ?? [])
+			traceStage("render:start")
+			let response = appendSetCookieHeaders(await next(), refreshedAuthCookies ?? [])
+			traceStage("render:headers")
+			if (traceWorkspace && response.body && response.headers.get("Content-Type")?.includes("text/html")) {
+				// Astro may still be running async layout reads after returning the headers.
+				// Finish these small HTML responses inside the request context on Netlify.
+				response = new Response(await response.arrayBuffer(), {
+					status: response.status,
+					statusText: response.statusText,
+					headers: response.headers,
+				})
+			}
+			traceStage("render:end")
 			const totalMs = performance.now() - requestContext.startedAt
 			const cache = summarizeCacheEvents(requestContext.cacheEvents)
 			const observedResponse = withObservabilityHeaders(response, {
@@ -134,6 +166,8 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 				"X-Fastt-Cache-Detail": cache.detail,
 			})
 			appendServerTiming(observedResponse, totalMs)
+			if (isPrivateHostingEvaluation())
+				observedResponse.headers.set("Cache-Control", "private, no-store")
 			return observedResponse
 		} catch (error) {
 			if (!isTransientDatabaseConnectivityError(error)) throw error

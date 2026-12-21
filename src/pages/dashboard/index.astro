@@ -9,6 +9,7 @@ import PlaybookLayout from "@/layouts/PlaybookLayout.astro"
 import WorkspaceLayout from "@/layouts/WorkspaceLayout.astro"
 import { getProviderIdFromRequest } from "@/lib/auth/getProviderIdFromRequest"
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
+import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import { buildAddRoomHref, resolveAddRoomPlaybookFromUrl } from "@/lib/playbook/add-room"
 import {
 	type ProductPreparationSummary,
@@ -47,10 +48,22 @@ import {
 } from "@/lib/workspace/verticalContext"
 
 const dashboardStartedAt = performance.now()
+const traceEvaluation = isNetlifyHostingEvaluation(Astro.request)
+const stage = (name: string) => {
+	if (traceEvaluation)
+		console.info("[fastt] dashboard evaluation", {
+			stage: name,
+			elapsedMs: Math.round(performance.now() - dashboardStartedAt),
+		})
+}
+stage("session:start")
 const user = await getUserFromRequest(Astro.request)
+stage("session:end")
 if (!user) return Astro.redirect("/SignInPage")
 
+stage("provider:start")
 const providerId = (await getProviderIdFromRequest(Astro.request, user)) ?? ""
+stage("provider:end")
 if (!providerId) {
 	const rollout = resolveProviderOnboardingRollout({ userId: user.id, host: Astro.url.host })
 	return Astro.redirect(
@@ -58,6 +71,7 @@ if (!providerId) {
 	)
 }
 
+stage("inventory:start")
 const [declaredLines, productTypes] = await Promise.all([
 	listProviderCommercialLines(providerId),
 	db
@@ -144,6 +158,7 @@ const preparationByProduct = await listProductOperationalPreparation(
 	{ lastPathByProductId, request: Astro.request }
 )
 const addRoomPlaybook = resolveAddRoomPlaybookFromUrl(Astro.url)
+stage("inventory:end")
 const flow = Astro.url.searchParams.get("flow")
 if (!isTourWorkspace && !addRoomPlaybook.active && flow === "add-room") {
 	return Astro.redirect(buildAddRoomHref(routes.catalogAccommodations(), "choose-accommodation"))
@@ -179,6 +194,7 @@ const opsVocabulary = resolveVerticalVocabulary(
 			: availableVerticals
 ).ops
 const todayIso = new Date().toISOString().slice(0, 10)
+stage("operations:start")
 const todayBookings =
 	!isTourWorkspace && !isSetupHome && !isChoosingForAddRoom
 		? await bookingOperationsQueryRepository
@@ -196,6 +212,7 @@ const todayBookings =
 				)
 				.catch(() => [])
 		: []
+stage("operations:end")
 const todaySummary = summarizeDashboardToday(todayBookings, todayIso)
 const showTodayBoard = !isSetupHome && !isChoosingForAddRoom && todaySummary.hasAnyBookings
 const homeCopy = resolveDashboardHomeCopy({
@@ -208,15 +225,19 @@ const homeCopy = resolveDashboardHomeCopy({
 	productCount: products.length,
 	hasTodayOperations: showTodayBoard,
 })
-const providerGovernance =
-	(await readProviderGovernanceFromConfigurationState(providerId, {
+stage("governance:snapshot:start")
+const governanceSnapshot = await readProviderGovernanceFromConfigurationState(providerId, {
 		currentUserId: user.id,
 		allowStale: true,
-	}).catch(() => null)) ??
+	}).catch(() => null)
+stage("governance:snapshot:end")
+if (!governanceSnapshot) stage("governance:fallback:start")
+const providerGovernance = governanceSnapshot ??
 	(await evaluateProviderGovernance(providerId, {
 		currentUserId: user.id,
 		persist: true,
 	}).catch(() => null))
+stage("governance:end")
 const providerNotice = providerGovernance?.blockers[0]
 	? {
 			label: providerGovernance.blockers[0].label,

@@ -19,6 +19,7 @@ import {
 } from "@/lib/dashboard/providerOperationalNavigation"
 import type { ProviderSidebarReadiness } from "@/lib/dashboard/providerSidebarReadiness"
 import type { WorkspaceShellContext } from "@/lib/dashboard/workspaceRequestContext"
+import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import {
 	resolveProviderWorkspaceContext,
 	withWorkspaceNavigationScope,
@@ -182,7 +183,7 @@ function shouldShowNavGroupHeading(
 								summary={summary}
 								summaryTone={summaryTone(summary)}
 								active={isItemActive(item)}
-								prefetch={true}
+								prefetch={!isNetlifyHostingEvaluation(Astro.request)}
 							/>
 						</>
 					)

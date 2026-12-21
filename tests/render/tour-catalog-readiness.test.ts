@@ -46,6 +46,25 @@ vi.mock("@/lib/playbook/summarize-product-preparation", () => ({
 }))
 import ToursCatalog from "@/pages/catalog/tours.astro"
 
+it("lists tours without running publication diagnostics in isolated Netlify", async () => {
+	vi.stubEnv("NETLIFY", undefined)
+	vi.stubEnv("FASTT_DATA_ENV", "staging")
+	vi.stubEnv("FASTT_HOSTING_EVALUATION_READ_ONLY", "true")
+	mocks.preparation.mockClear()
+	try {
+		const container = await AstroContainer.create()
+		const html = await container.renderToString(ToursCatalog, {
+			request: new Request("https://branch--fastt-netlify-evaluation.netlify.app/catalog/tours"),
+		})
+		expect(html).toContain("Tour fixture")
+		expect(html).toContain("Revisar publicación")
+		expect(html).not.toContain("Reintentar evaluación")
+		expect(mocks.preparation).not.toHaveBeenCalled()
+	} finally {
+		vi.unstubAllEnvs()
+	}
+})
+
 it.each([false, true])(
 	"renders current readiness instead of stored ready (conditions ready: %s)",
 	async (conditionsReady) => {

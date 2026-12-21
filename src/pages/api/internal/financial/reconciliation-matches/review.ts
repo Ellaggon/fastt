@@ -102,6 +102,17 @@ export const POST: APIRoute = async ({ request }) => {
 			match.bookingId,
 			auth.providerId
 		)
+		if (
+			previous?.reviewStatus === "reviewed" &&
+			previous.reviewState === "fresh" &&
+			previous.comparisonFingerprint === match.comparisonFingerprint &&
+			previous.reviewFingerprint === match.comparisonFingerprint &&
+			(previous.reviewNote ?? null) === reviewNote &&
+			previous.reviewedBy === auth.user.email
+		) {
+			// Preserve the timestamp and audit identity on an identical retry.
+			return json({ item: previous, reviewOnly: true })
+		}
 		const previousState =
 			previous?.reviewStatus === "reviewed"
 				? previous.reviewFingerprint === match.comparisonFingerprint

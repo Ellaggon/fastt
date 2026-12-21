@@ -74,6 +74,31 @@ desde esos campos por inferencia ni considerarse activados por este documento.
 
 ## Propuesta económica inicial
 
+### Primera cohorte de la beta privada
+
+Estas condiciones son la propuesta aprobada internamente para un proveedor de tours en
+Bolivia, por invitación y con cupo dedicado. No aplican a alojamiento ni acreditan
+aceptación del proveedor. Para esta cohorte prevalecen sobre las opciones generales de
+la tabla siguiente; la apertura y la versión aceptada se registran por separado.
+
+- El viajero paga al proveedor en BOB antes del tour, sin anticipo ni cobro por Fastt.
+  Se muestran solo los medios que el proveedor confirme: efectivo o transferencia/QR.
+- Fastt cobra al proveedor un 1 % sobre el servicio prestado y acreditado, efectivamente
+  cobrado y no devuelto, excluidos impuestos y cargos de terceros identificables.
+  Sin desglose fiable o acuerdo aplicable, no se genera deuda. Conciliación mensual en
+  BOB y pago dentro de los 15 días calendario posteriores al documento correspondiente.
+- La tasa se propone por 30 días desde la apertura expresamente autorizada, sin
+  renovación automática. La fecha efectiva se completa al autorizar la cohorte.
+- La política aplicable se aprueba para cada oferta y queda registrada en la reserva.
+  La cancelación gratuita antes del inicio y la ausencia sin cargo fueron condiciones
+  de ensayo, no reglas generales del piloto. Cualquier importe retenido por cancelación
+  o ausencia se revisa por separado y no genera comisión automática.
+
+Antes de presentar la versión para aceptación: identificar titular y representante,
+confirmar medios, cupo y condiciones de cada oferta, y revisar con asesoría local el
+tratamiento fiscal, el documento de comisión y quién lo emite. El checklist de
+[apertura de beta](../../runbooks/private-beta-release.md) conserva las demás condiciones.
+
 | Decisión | Regla propuesta |
 | --- | --- |
 | Modelo | Comisión variable por reserva; no suscripción mensual ni cargo fijo por alta. |

@@ -7,12 +7,14 @@ import path from "path"
 import react from "@astrojs/react"
 import tailwindcss from "@tailwindcss/vite"
 import { assertVercelPreviewIsolation } from "./scripts/vercel-preview-isolation.mjs"
+import { assertNetlifyEvaluationIsolation } from "./scripts/netlify-evaluation-isolation.mjs"
 
 // Astro's defineConfig is identity: it does not invoke a ({ mode }) factory the
 // way Vite does. Exporting a function hid `adapter`/`output` and broke `astro
 // build` (NoAdapterInstalled) in CI and Vercel. Keep a static config object.
 dotenv.config()
 assertVercelPreviewIsolation(process.env)
+assertNetlifyEvaluationIsolation(process.env)
 
 const isVercel = process.env.VERCEL === "1"
 const isNetlify = process.env.NETLIFY === "true"

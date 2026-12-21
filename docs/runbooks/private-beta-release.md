@@ -3,7 +3,7 @@
 Status: active
 Document type: runbook
 Owner: Titular del proyecto (operacion unipersonal)
-Last verified: 2026-12-11
+Last verified: 2026-12-17
 Scope: alcance seleccionado de piloto comercial privado y criterios pendientes de apertura
 Source of truth: eleccion del titular del proyecto del 2026-11-05 y contratos enlazados
 Related code/tests: src/lib/provider-documents.ts, src/lib/payout-rail/index.ts, tests/integration/document-gateway-live.test.ts, vercel.json
@@ -11,16 +11,15 @@ Review trigger: cambio de alcance, participantes, hosting o apertura
 
 ## Decision de alcance
 
-El 2026-12-07 el titular autorizo preparar Produccion como destino tecnico de la beta
-sin clientes, con datos ficticios y sin cobros ni documentos reales. Por decision posterior,
-la beta se concentra en Produccion; Preview queda bloqueado y sin cron de precios.
-No se copian sus conexiones de base, Auth ni archivos a Produccion.
-Esto permite preparar candidata, reversión y una automatizacion de precios separada;
-no declara apertura comercial ni sustituye las puertas de salida de este runbook.
-Antes de publicar, comprobar version, esquema y configuracion del destino. Las pruebas
-de fallos destructivas siguen en destinos desechables; en Produccion usar solo fixtures
-identificados y no modificar historicos ajenos. Correo de beta restringido a un buzon del titular
-con `EMAIL_DELIVERY_MODE=restricted` y `EMAIL_ALLOWED_TO`; documentos alojados pendientes.
+Producción autorizada el 2026-12-07 solo como beta técnica: datos ficticios, sin clientes,
+cobros ni documentos reales. Antes de publicar verificar versión, esquema y destino.
+No modificar históricos ajenos. Correo solo al titular: `EMAIL_DELIVERY_MODE=restricted`
+y `EMAIL_ALLOWED_TO`. Fallos destructivos solo en entornos desechables.
+
+Preview único: https://fastt-certification-ellaggons-projects.vercel.app (Auth protegido).
+Reutilizar alias; no abrir paralelos ni reactivar históricos. Sin cron de precios.
+Al sustituir versión, validar DB/Auth aislados, firewall y retornos; bloquear anteriores.
+No copiar conexiones ni archivos a Producción. Sin autorización para activar servicios.
 
 El titular del proyecto eligio el 2026-11-05 el piloto comercial: la primera cohorte
 debe poder recibir reservas reales cuando cumpla los controles de publicacion,
@@ -199,21 +198,17 @@ Usar el [mapa de procesos y evidencia](../domains/tours/marketplace-process-map.
 para recorrer actores y paginas, reutilizar certificaciones con sus limites y localizar
 la puerta pendiente. El recorrido local de publicacion/reserva no cierra este registro.
 
-1. Verificar recursos por entorno, aislamiento y restauracion. Preview no debe escribir
-   en produccion. No reutilizar fastt backup sin decision expresa y preservacion.
-2. Aprobar cohorte, contratos, medios/momento de pago, cupo dedicado y soporte.
-3. Certificar documentos hospedados y elegibilidad real; no usar originales en laptops.
-4. Probar reserva, precio/politicas congelados, concurrencia, expiracion, idempotencia,
-   cancelacion, pago externo y conciliacion en entorno aislado; nunca produccion.
-5. Ensayar incidente y rollback conservando reservas existentes y evidencia.
-6. Revisar todas las puertas siguientes y autorizar apertura acotada; medir antes de ampliar.
+Seguir el [orden del checklist](#1-cierre-interno-proveedor-ficticio-sin-ventas).
+Preview no debe escribir en Producción. No reutilizar fastt backup sin decisión y preservación.
+En entorno aislado verificar precios y políticas congelados, concurrencia, expiración e
+idempotencia; ensayar reversión preservando reservas y evidencia.
 
 El destino runtime puede consultarse con `GET /api/internal/observability/destination-fingerprints`,
 usando `FASTT_INFRA_HEALTH_TOKEN` o una sesión con permiso interno de cumplimiento. Devuelve
 huellas de DB/Auth, nunca URLs ni credenciales; es de solo lectura y no certifica aislamiento
 ni restauración.
 
-Todos estos pasos siguen pendientes de certificacion. Las autorizaciones limitadas de
+Los ensayos parciales no certifican apertura. Las autorizaciones limitadas de
 los ADR 0007/0008 no se amplian: no autorizan migracion o activacion productiva por el
 hecho de elegir el piloto. Tampoco se autoriza contratar Render u otro servicio pago.
 
@@ -264,25 +259,15 @@ Devolucion total permite ajustar a cero, no crear un devengo nuevo sin cobro pre
 Tras un ajuste, documento/cobro adicional quedan bloqueados para revision manual.
 No sustituye fiscalidad, banco, arbitraje ni una interfaz operativa alojada.
 
-Integrado exige 94 casos en una DB nueva: nueve reservas, seis operaciones de tours,
-50 financieros, 27 de devoluciones y dos recorridos completos. No suma corridas
-anteriores ni cuenta el caso de preparacion del navegador filtrado. Las dos pruebas
-suplementarias del modo operaciones (incluida alojamiento) no se atribuyen a tours.
-Ver `integratedTests.passed`, sus cinco `groups` y
-`integratedVerdict.localIntegrationPassed` tras la limpieza verificada por etiqueta.
-Los recorridos enlazan servicio/conciliacion/comision/disputa/ajuste y
-cancelacion/cupo/voucher/devolucion sin devengo. Correo sigue en log; Auth simulado
-en integracion, real en preflight separado. No abre navegador ni servidor persistente.
-El dictamen no certifica hosting, dinero real ni apertura comercial; tipos, lint,
-documentacion e integridad requieren evidencia de calidad separada sobre esas fuentes.
-
-Revisar `result`, `resourcesRemoved`, `tourRehearsal.stepTwoPassed` y
-`reservationTests.passed`, `operationTests.passed`, `financeTests.passed` o
-`refundTests.passed` o `integratedTests.passed` en `report.json` bajo
-`artifacts/beta-environments/auth-access-<id>/`. Alli quedan copia de fuentes,
-indice SHA-256, JSON y log de Vitest. Se reutilizan dependencias locales; `.env`
-solo se lee en el padre para excluir huellas operativas, nunca se copia al hijo.
-La contencion es por loopback y ausencia de secretos externos, no bloqueo de egreso.
+Integrado: DB nueva, 94 casos (9 reservas, 6 operaciones de tours, 50 financieros,
+27 devoluciones y 2 recorridos: prestación hasta ajuste y cancelación sin devengo).
+No sumar corridas previas, preparación de navegador ni casos suplementarios.
+Correo log y Auth simulado (preflight real separado); sin navegador ni servidor persistente.
+En `artifacts/beta-environments/auth-access-<id>/report.json` revisar `result`,
+`resourcesRemoved`, bloque ejecutado y para integrado los cinco grupos,
+`integratedTests.passed` e `integratedVerdict.localIntegrationPassed`.
+Conservar fuentes, SHA-256 y log. Dependencias locales; no copiar .env al hijo.
+Loopback sin secretos externos no bloquea egreso. No acredita hosting ni dinero real.
 Ver [evidencia y limites](../certifications/platform/tour-operational-baseline-2026-12-09.md).
 
 En cada apertura/ampliacion, enlazar certificacion fechada sin secretos desde el indice.
@@ -290,22 +275,67 @@ Cada puerta necesita entorno, commit probado, responsable, resultado
 y referencia a evidencia. En operacion unipersonal, identificar al titular y la funcion
 asumida; no registrar equipos inexistentes ni presentar auto-revision como independiente.
 
-- [ ] Product: cohorte nominal, ofertas admitidas, limites y modelo de pago aceptados.
-- [ ] Finance y asesor local: entidad, contratos, base/tasa/moneda, impuestos, vencimiento,
-  devoluciones y mecanismo separado de comision aprobados por linea y proveedor.
-- [ ] Engineering: destinos efectivos de Preview/Production verificados, staging aislado
-  y restauracion probada. El nombre de un proyecto backup no satisface esta puerta.
-- [ ] Security/Operations: documentos obligatorios y procesamiento hospedado certificados;
-  permisos negativos, inspeccion, revision humana y recuperacion probados.
-- [ ] Engineering/Operations: catalogo, disponibilidad, hold/confirm/cancel, pago externo,
-  conciliacion y excepciones probados; emails reales entregados a cuentas controladas.
-- [ ] Operations: responsables nominales y canal/horario de soporte; incidente ensayado.
-- [ ] Engineering: observabilidad, rollback, limites de admision y alertas comprobados.
-- [ ] Titular: planes elegibles para uso comercial, presupuesto y cuotas aprobados.
-- [ ] Product y responsables anteriores: decision go explicita sobre evidencia vigente.
+### 1. Cierre interno: proveedor ficticio, sin ventas
 
-Avance: 94 casos locales, soporte alojado y pausa/reapertura local (2 tarifas, 1 fecha).
-No cierran las puertas anteriores. Ver [pendientes](../domains/platform/project-backlog.md).
+Seguir el primer punto abierto. Tachar solo con evidencia; si se bloquea, anotar la causa.
+- [x] 1.1 FIN-01 UI: Preview verificó Cobros, términos de tours, navegación con teclado,
+  retorno y consulta de personal sin controles de escritura. Las tres rutas normales
+  rechazan escritura de personal en regresión local con rol simulado. No acredita
+  escritura ni rechazo alojados; el formulario privado tampoco los sustituye.
+- [x] 1.2 [Candidata](beta-release-evidence.md) `40fa8ae8`: pruebas, tipos e integridad aprobados;
+  lint sin errores. En Docker pasaron migración y soporte; se retiraron los recursos.
+  En Preview: Cobros, cancelación de cero horas y Soporte por rol; la candidata recompilada
+  mostró Incidencias de cupo vacía. Se revocó el permiso temporal y se comprobó el bloqueo.
+- [x] 1.3 Dictamen de Engineering, 2026-12-18: **go interno, solo en Preview aislado**.
+  `189d6b61` corrige el no-go del login interno: vuelve a Soporte, carga Incidencias con
+  permiso y rechaza a personal. PR fusionado en `cdb7c2ee`; diez controles aprobados.
+  Rama temporal eliminada; despliegue en Producción no certificado.
+  Permiso revocado y firewall restaurado. Sin ventas, cobros ni cambios en Producción.
+  Apertura real bloqueada; ver [pendientes](../domains/platform/project-backlog.md).
+
+### 2. Apertura real: bloqueada hasta aprobar la fase 1
+
+- [ ] 2.1 Titular: planes elegibles para uso comercial, presupuesto y cuotas aprobados.
+- [ ] 2.2 Engineering: destinos efectivos de Preview/Production verificados, staging aislado
+  y [restauración con claves recuperadas fuera del equipo](beta-recovery.md) probada.
+- [ ] 2.3 Security/Operations: documentos obligatorios y procesamiento hospedado certificados;
+  permisos negativos, inspeccion, revision humana y recuperacion probados.
+- [ ] 2.4 MAIL-01: autenticar dominio, activar y observar cola real; probar soporte y bloqueo a terceros.
+- [ ] 2.5 Finance y asesor local: entidad, contratos, base/tasa/moneda, impuestos, vencimiento,
+  devoluciones y mecanismo separado de comision aprobados por linea y proveedor.
+- [ ] 2.6 Product: proveedor acreditado, cohorte, oferta, cupo, políticas y pago aceptados por versión.
+- [ ] 2.7 Operations: acordar cobertura, canal y lista offline con el proveedor; ensayar incidente.
+- [ ] 2.8 Engineering: observabilidad, rollback, limites de admision y alertas comprobados.
+- [ ] 2.9 Engineering/Operations: catalogo, disponibilidad, hold/confirm/cancel, pago externo,
+  conciliacion y excepciones probados; emails reales entregados a cuentas controladas.
+- [ ] 2.10 Product y responsables anteriores: decision go explicita sobre evidencia vigente.
+
+### Evidencia previa y decisiones de alcance
+
+- [x] Borrador comercial de tours actualizado para la primera cohorte.
+- [x] Integración local histórica: 94 casos y limpieza verificada; no certifica otra versión.
+- [x] Preview único protegido: limpieza, acceso y recuperación verificados.
+
+- [x] Cierre/reapertura local: dos tarifas, fecha vecina y reserva confirmada intactas.
+- [x] Corrección de cierre desplegada en la beta principal.
+- [x] Bandeja de incidencias de cupo accesible en la beta con sesión administrativa.
+- [x] En Preview, ambas tarifas del 21 dic bloquearon retenciones al cerrar y las
+  admitieron al reabrir; el 22 y la reserva confirmada no cambiaron.
+- [x] Cancelación sintética del viajero en Preview con avisos desactivados.
+  La reserva quedó cancelada, el voucher dejó de ser válido y se liberó una
+  plaza (ocho a siete; el bloqueo vinculado pasó de uno a cero).
+- [x] Preview restringido: un aviso de confirmación y otro de cancelación para la
+  misma reserva en el buzón autorizado. Sin avisos al proveedor ni duplicados al
+  reintentar la misma retención, rechazada tras la cancelación.
+- [x] Recuperación en Docker y Preview: fallo previo a envío, un aviso recibido y sin reenvío.
+- [x] Soporte y continuidad interna (SUP-01).
+- [x] Conciliación y ajustes sintéticos alojados (FIN-02): ambos roles no autorizados
+  recibieron rechazo del servidor y el Preview volvió a quedar bloqueado.
+- [x] Aviso de soporte en Preview: un envío en Brevo, recibido en Tutamail.
+- [x] MAIL-02: Schedule, agotamiento y limpieza en Preview.
+- [x] La Paz: ficha y reglas de ensayo en Preview.
+- [x] La Paz: reserva de ensayo vinculada al acuerdo v2; 0,80 BOB, ensayo revertido.
+- [x] Dominio y remitente aplazados; no autenticados. DOC-01 alojado también queda fuera.
 
 Si una puerta falla, registrar no-go y resolverla antes de admitir viajeros. No sustituir
 hosting certificado por laptop ni suprimir documentos obligatorios para mantener costo
@@ -334,8 +364,6 @@ Pruebas existentes relevantes, no ejecutables contra produccion como certificaci
   `tests/integration/booking-operations-lifecycle.test.ts`.
 - Equipo: `tests/integration/provider-team-invitations.test.ts`.
 
-Las suites no sustituyen el recorrido hospedado ni acreditan cobertura por existir.
-
 Ante crecimiento de cola o consumo, limitar nuevas solicitudes antes del agotamiento;
 no cancelar servicios ni eliminar evidencia automaticamente.
 
@@ -347,4 +375,4 @@ no cancelar servicios ni eliminar evidencia automaticamente.
 - [Activacion de dinero real](../payments/live-money-activation.md).
 - [Observabilidad](../performance-observability.md).
 
-No acredita certificacion: piloto elegido; implementacion, pruebas y apertura pendientes.
+La aprobación interna no autoriza ventas.

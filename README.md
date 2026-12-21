@@ -52,12 +52,15 @@ los cron ni secretos de Vercel. Una compilacion correcta no certifica sesiones,
 Netlify Blobs, conexiones de datos, permisos, reservas o rendimiento hospedado.
 No ejecutar `netlify deploy` ni copiar credenciales de produccion para esta prueba.
 
-Una evaluacion posterior puede compartir la base beta solo con autorizacion expresa.
-Configurar `FASTT_DATA_ENV=production` si ese es el plano compartido y
-`FASTT_HOSTING_EVALUATION_READ_ONLY=true` en el runtime de Netlify. Este control
-bloquea comandos HTTP y cron, salvo inicio/cierre de sesion; no es un rol SQL de
-solo lectura y no impide las materializaciones internas que ocurran durante GET.
-No usar esa modalidad para pruebas destructivas ni asumir aislamiento entre hosts.
+La candidata alojada de evaluacion debe usar `FASTT_DATA_ENV=staging`,
+`FASTT_HOSTING_EVALUATION_READ_ONLY=true`, `FASTT_POSTGRES_POOL_MAX=1` y
+`FASTT_HOSTING_EVALUATION_PASSWORD`
+(secreto aleatorio independiente de al menos 32 caracteres). La compilacion
+rechaza destinos distintos de Preview, pooler de sesiones y envios activos. Las rutas SSR exigen
+autenticacion HTTP Basic con usuario `fastt-evaluation` antes del login de Fastt;
+los assets publicos no quedan protegidos. Verificar el rechazo sin credencial,
+el login y las rutas directas alojadas antes de certificar. El bloqueo HTTP de
+escritura y cron no es un rol SQL de solo lectura ni impide materializaciones GET.
 El escaner de Netlify excluye solo `FASTT_DATA_ENV`: su valor es una etiqueta
 publica, no una credencial, y produce falsos positivos si se importa como secreto.
 El escaneo de las conexiones, claves y demas variables permanece habilitado.
