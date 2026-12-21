@@ -35,6 +35,20 @@ function fixture(): Input {
 }
 
 describe("one percent tour commission, synthetic decision coverage", () => {
+	it("assesses 0.80 BOB for the 80 BOB La Paz fixture under its accepted agreement", () => {
+		const input = fixture()
+		input.currency = "BOB"
+		input.agreement!.currency = "BOB"
+		input.lines[0].amountMinor = 8000
+		input.collections[0].currency = "BOB"
+		input.collections[0].allocations[0].amountMinor = 8000
+		expect(assessTourCommission(input)).toMatchObject({
+			eligible: true,
+			baseMinor: 8000,
+			commissionMinor: 80,
+		})
+	})
+
 	it.each(["2026-12-31T23:59:59.999Z", "2027-01-01T00:00:00.000Z"])(
 		"F5-05 date-only validity boundary %s",
 		(bookedAt) => {

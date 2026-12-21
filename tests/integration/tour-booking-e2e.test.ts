@@ -979,6 +979,10 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 			expect(result.status).toBe(200)
 			const saved = (await readJson(result)).state.adjustments[0]
 			expect(saved).toMatchObject({ deltaMinor: 0, creditDueMinor: 0 })
+			await review()
+			const replay = await call(command)
+			expect(replay.status).toBe(200)
+			expect((await readJson(replay)).state.adjustments).toEqual([saved])
 			const pending = await record(40, "SYNTHETIC-PENDING-REFUND", "visible")
 			await review()
 			const blocked = await call({
