@@ -26,44 +26,58 @@ const {
 	embedded = false,
 } = Astro.props
 const createHref = getProductVerticalEntry("tour").routes.workspaceCreateHref
-const [countsResult, sessionsResult, dayResult, requestsResult] = await Promise.allSettled([
-	countProviderTours(providerId),
-	listActivePreparationSessions(providerId, userId, { vertical: "tour", limit: 1 }),
-	loadProviderOperationalDay(providerId),
-	countPendingTourPrivateRequests(providerId),
+const countsPromise = countProviderTours(providerId).catch(() => null)
+const requestsPromise = countPendingTourPrivateRequests(providerId).catch(() => null)
+const dayPromise = loadProviderOperationalDay(providerId).catch(() => null)
+let sessionsUnavailable = false
+const sessionPromise = listActivePreparationSessions(providerId, userId, {
+	vertical: "tour",
+	limit: 1,
+}).then(
+	([session]) => session ?? null,
+	() => {
+		sessionsUnavailable = true
+		return null
+	}
+)
+// Each detail lookup only depends on its own prerequisite.
+const bookingsPromise = dayPromise.then((day) =>
+	day
+		? bookingOperationsQueryRepository
+				.listByProvider({
+					providerId,
+					vertical: "tour",
+					status: "confirmed",
+					departureDate: day.date,
+					limit: 4,
+				})
+				.catch((error) => {
+					console.error("Tour overview bookings unavailable", error)
+					return null
+				})
+		: null
+)
+const preparationPromise = sessionPromise.then((session) =>
+	session
+		? summarizeProductPreparation({
+				providerId,
+				productId: session.productId,
+				request: Astro.request,
+				lastPath: session.href,
+			}).catch((error) => {
+				console.error("Tour overview preparation unavailable", error)
+				return null
+			})
+		: null
+)
+const [counts, session, day, pendingRequests, bookings, preparation] = await Promise.all([
+	countsPromise,
+	sessionPromise,
+	dayPromise,
+	requestsPromise,
+	bookingsPromise,
+	preparationPromise,
 ])
-const counts = countsResult.status === "fulfilled" ? countsResult.value : null
-const session = sessionsResult.status === "fulfilled" ? sessionsResult.value[0] : null
-const day = dayResult.status === "fulfilled" ? dayResult.value : null
-const pendingRequests = requestsResult.status === "fulfilled" ? requestsResult.value : null
-let bookings: Awaited<ReturnType<typeof bookingOperationsQueryRepository.listByProvider>> | null =
-	null
-if (day) {
-	try {
-		bookings = await bookingOperationsQueryRepository.listByProvider({
-			providerId,
-			vertical: "tour",
-			status: "confirmed",
-			departureDate: day.date,
-			limit: 4,
-		})
-	} catch (error) {
-		console.error("Tour overview bookings unavailable", error)
-	}
-}
-let preparation = null
-if (session) {
-	try {
-		preparation = await summarizeProductPreparation({
-			providerId,
-			productId: session.productId,
-			request: Astro.request,
-			lastPath: session.href,
-		})
-	} catch (error) {
-		console.error("Tour overview preparation unavailable", error)
-	}
-}
 const resume = session ? presentTourCatalogItem(session.productId, preparation) : null
 const showPublicationVerification =
 	publicationVerificationHref &&
@@ -246,7 +260,7 @@ const darkMetricCardClass =
 						</Button>
 					</Card>
 				)}
-				{sessionsResult.status === "rejected" && (
+				{sessionsUnavailable && (
 					<p role="status" class="text-sm text-slate-400">
 						No pudimos recuperar tu última preparación. Puedes retomarla desde Mis experiencias.
 					</p>
