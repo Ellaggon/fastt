@@ -80,7 +80,7 @@ function appendServerTiming(response: Response, totalMs: number): void {
 	response.headers.set("Server-Timing", [existing, ...metrics].filter(Boolean).join(", "))
 }
 
-const appRequest: MiddlewareHandler = async (context, next) => {
+const appRequest = async (...[context, next]: Parameters<MiddlewareHandler>): Promise<Response> => {
 	const evaluationAccess = hostingEvaluationAccessResponse(context.request)
 	if (evaluationAccess) return evaluationAccess
 	const evaluationResponse = hostingEvaluationResponse(context.request)
