@@ -182,6 +182,12 @@ async function getPrimaryAccommodationLinks(providerId: string): Promise<{
 		.leftJoin(Variant, eq(Variant.productId, Product.id))
 		.where(eq(Product.providerId, providerId))
 
+	return primaryAccommodationLinksFromRows(rows)
+}
+
+function primaryAccommodationLinksFromRows(
+	rows: Array<{ productId: unknown; productType: unknown; variantId: unknown }>
+) {
 	const products = new Map<string, { id: string; roomCount: number }>()
 	for (const row of rows) {
 		const productType = String(row.productType ?? "")
@@ -429,13 +435,16 @@ export async function getProviderSidebarFallbackData(
 		}
 	}
 
-	const [productRows, primaryAccommodationLinks] = await Promise.all([
-		db
-			.select({ productType: Product.productType })
-			.from(Product)
-			.where(eq(Product.providerId, normalizedProviderId)),
-		getPrimaryAccommodationLinks(normalizedProviderId),
-	])
+	const productRows = await db
+		.select({
+			productId: Product.id,
+			productType: Product.productType,
+			variantId: Variant.id,
+		})
+		.from(Product)
+		.leftJoin(Variant, eq(Variant.productId, Product.id))
+		.where(eq(Product.providerId, normalizedProviderId))
+	const primaryAccommodationLinks = primaryAccommodationLinksFromRows(productRows)
 	const productTypes = canonicalProductTypes(productRows)
 	const experience = resolveWorkspaceExperience({
 		preference: context.workspaceExperience ?? "essential",

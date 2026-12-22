@@ -28,6 +28,33 @@ let localQaSurfaceCache: {
 	expiresAt: number
 } | null = null
 
+const evaluationMemberships = new WeakMap<
+	Request,
+	Map<string, Promise<ProviderSessionSurface | null>>
+>()
+
+async function readEvaluationMembership(user: AuthUser): Promise<ProviderSessionSurface | null> {
+	const membership = await db
+		.select({
+			providerId: ProviderUser.providerId,
+			role: ProviderUser.role,
+			permissionsJson: ProviderUser.permissionsJson,
+		})
+		.from(ProviderUser)
+		.innerJoin(Provider, eq(Provider.id, ProviderUser.providerId))
+		.where(eq(ProviderUser.userId, user.id))
+		.limit(1)
+		.then(first)
+	if (!membership?.providerId) return null
+	const role = normalizeProviderRole(membership.role)
+	return {
+		userId: user.id,
+		providerId: String(membership.providerId),
+		role,
+		permissions: resolveProviderPermissions({ role, permissionsJson: membership.permissionsJson }),
+	}
+}
+
 async function readProviderSessionSurfaceByProviderId(params: {
 	userId: string
 	providerId: string
@@ -153,25 +180,17 @@ export async function getProviderSessionSurfaceFromRequest(
 	const user = preloadedUser ?? (await getUserFromRequest(request))
 	if (!user?.id) return null
 	if (isNetlifyHostingEvaluation(request)) {
-		const membership = await db
-			.select({
-				providerId: ProviderUser.providerId,
-				role: ProviderUser.role,
-				permissionsJson: ProviderUser.permissionsJson,
-			})
-			.from(ProviderUser)
-			.innerJoin(Provider, eq(Provider.id, ProviderUser.providerId))
-			.where(eq(ProviderUser.userId, user.id))
-			.limit(1)
-			.then(first)
-		if (!membership?.providerId) return null
-		const role = normalizeProviderRole(membership.role)
-		return {
-			userId: user.id,
-			providerId: String(membership.providerId),
-			role,
-			permissions: resolveProviderPermissions({ role, permissionsJson: membership.permissionsJson }),
+		let memberships = evaluationMemberships.get(request)
+		if (!memberships) {
+			memberships = new Map()
+			evaluationMemberships.set(request, memberships)
 		}
+		let membership = memberships.get(user.id)
+		if (!membership) {
+			membership = readEvaluationMembership(user)
+			memberships.set(user.id, membership)
+		}
+		return membership
 	}
 	const sessionId = getSessionIdFromRequest(request)
 	const cached = await getCachedProviderSessionSurface({ sessionId, userId: user.id })
