@@ -34,7 +34,7 @@ ni planes pagos; una cuota gratuita no es ilimitada.
 | --- | --- | --- | --- |
 | GitHub | Repositorio, PR, Actions y artefactos | Uso de repositorio/CI confirmado; plan, minutos facturables y retencion pendientes de conciliar | Mantener; no sumar suscripcion supuesta |
 | Vercel | Astro SSR, API, previews y cron | Hosting existente; Hobby observado en panel. Destinos efectivos por despliegue no quedan certificados por este mapa | Mantener durante evaluacion; no abrir piloto comercial en Hobby |
-| Netlify | Hosting alternativo de Astro SSR | Sitio de evaluacion publicado desde rama separada; Free Legacy observado, no el plan nuevo por creditos | Evaluar, no migrar aun |
+| Netlify | Hosting alternativo de Astro SSR | Preview protegido; Free Legacy; funciones en Ohio | Descartado para el piloto en Bolivia; conservar evidencia |
 | Supabase PostgreSQL | Datos operativos, read models, jobs y auditoria | Netlify de ensayo usa fastt-preview, separado de Produccion; backup no aprobado como staging | Mantener PostgreSQL/Drizzle; no crear otra DB solo para cambiar hosting |
 | Supabase Auth | Login, sesiones y recuperacion | Lectura autenticada comprobada en Netlify; entrega de correo y recorridos completos pendientes | Mantener; DB/Auth pueden compartir factura |
 | Cloudflare R2: imagenes | Imagenes y URLs firmadas | Adaptador S3 existente; servicio usado por la aplicacion. Vinculos efectivos por entorno pendientes | Mantener; separar credenciales del bucket documental |
@@ -122,7 +122,7 @@ solo ofertas autorizadas. **Hoy no hay evidencia suficiente para declarar apertu
 
 | Necesidad de beta | Disponible hoy | Brecha y decision recomendada |
 | --- | --- | --- |
-| Un hosting comercial SSR/API | Vercel Hobby y Netlify de evaluacion | Preferir certificar Netlify existente antes de pagar otro hosting; aun no es sustituto operativo aprobado |
+| Un hosting comercial SSR/API | Vercel Hobby y Netlify de evaluacion | Netlify descartado para el piloto; evaluar Workers cerca de Sao Paulo |
 | DB y autenticacion | Supabase y login probado en Netlify | Reutilizar; certificar permisos, recuperacion, reservas y capacidad. No exige otro proveedor |
 | Imagenes | R2 + adaptador S3 | Reutilizar; comprobar lectura/carga y permisos desde el hosting final |
 | Documentos privados seguros | R2 privado + gateway/dispatcher en codigo | Falta ejecucion hospedada certificada. Es bloqueante donde haya documentos obligatorios; ningun hosting gratuito ha quedado aprobado |
@@ -136,7 +136,8 @@ solo ofertas autorizadas. **Hoy no hay evidencia suficiente para declarar apertu
 ### Seleccion concreta y limites
 
 Conservar **Supabase + R2 + Upstash + GitHub** y completar **Resend/SMTP**.
-**Netlify es el candidato de hosting comercial a certificar**, no una migracion autorizada.
+**Netlify queda descartado como hosting comercial del piloto en Bolivia** por decision del
+titular del 22 dic 2026. El Preview protegido queda como referencia temporal.
 Vercel permanece intacto durante la evaluación; no mantener dos hostings productivos
 ni copiar secretos por este documento.
 
@@ -150,14 +151,21 @@ Sitio público del 7 nov, compartido. Candidata `40fa8ae8`: build local SSR corr
 Rama de ensayo `a4231681`, 21 dic: acceso protegido, login y navegación aprobados.
 Menú ligero solo en Netlify de evaluación. Cinco recargas y cinco navegaciones por ruta,
 sin timeout: medianas 3,0/4,1 s catálogo y 6,2/6,0 s Resumen (recarga/navegación).
-Pendientes comparación equivalente, uploads, cron, cuotas y reversión. No migrar ni cambiar DNS.
+Comparacion en Brave: Vercel 0,94/0,97 s (Resumen/catalogo), Netlify 5,60/3,08 s.
+Ultima optimizacion Netlify: 5,18/2,70 s con cinco recargas por ruta; revision distinta.
+Ohio fijo en Free Legacy frente a Supabase Preview en Sao Paulo. Reconsiderar solo
+si cambia la region o se demuestra rendimiento equivalente con evidencia nueva.
+No migrar ni cambiar DNS. Retirar rama de evaluacion solo tras integrar o archivar
+sus tres commits pendientes y retirar dependencias del Preview protegido.
 
 Cloudflare Workers Free observado: USD 0, 100K solicitudes/día y 10 ms CPU por solicitud;
 Paid USD 5/mes más uso. [Límites](https://developers.cloudflare.com/workers/platform/limits/).
 Fastt requiere [adaptador Astro](https://developers.cloudflare.com/workers/framework-guides/web-apps/astro/)
 y pruebas Node, PostgreSQL, sesiones, CPU y términos comerciales. R2 y cron no certifican SSR.
-Decisión del titular: Netlify primero para beta. Mediano plazo: medir cuota, latencia,
-errores y gasto antes de migrar. Conservar Legacy: pasar a créditos es irreversible
+Decision vigente: evaluar Workers con Placement Hints hacia Sao Paulo y Hyperdrive
+sin cache de consultas para permisos y reservas. Primero compilacion aislada, despues
+CPU, latencia, sesiones y cuotas; Oracle Cloud o Fly.io como alternativas si no encaja.
+Conservar Legacy mientras exista el Preview: pasar a créditos es irreversible
 ([planes](https://docs.netlify.com/manage/billing/billing-for-legacy-plans/legacy-pricing-plans/)).
 Al crecer, comparar Netlify Personal/Pro (USD 9/20), Vercel Pro (USD 20) y Workers Paid
 (USD 5 base), incluyendo excedentes y coste de adaptación; alertar al 70% de cuota.
@@ -230,7 +238,7 @@ Paneles 2026-12-19, solo lectura:
 - GitHub Free: diciembre, USD 3,83 bruto de Actions (Fastt 3,69), íntegramente descontado;
   USD 0 facturable. Reinicio de cuota a fin de mes; minutos y almacenamiento por confirmar.
 
-2.1 sigue abierto: mantener presupuesto de gasto adicional cero; evaluar Netlify sin migrar,
+2.1 sigue abierto: mantener presupuesto de gasto adicional cero; evaluar Workers sin migrar,
 confirmar límites y alertas de CI, vínculos efectivos, dominio y ejecutor documental.
 No extrapolar consumos parciales ni sumar cuotas compartidas.
 

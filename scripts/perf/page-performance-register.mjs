@@ -21,7 +21,7 @@ export function summarize(routes, samples) {
 			!Number.isFinite(sample.durationMs) || sample.durationMs < 0 ||
 			!["local-dev", "local-build", "preview", "production"].includes(sample.environment) ||
 			!["hit", "miss", "stale", "none", "unknown"].includes(sample.cache) ||
-			(sample.hosting !== undefined && !["local", "vercel", "netlify"].includes(sample.hosting)) ||
+			(sample.hosting !== undefined && !["local", "vercel", "netlify", "cloudflare"].includes(sample.hosting)) ||
 			(sample.revision !== undefined && (typeof sample.revision !== "string" || !/^[a-f0-9]{7,40}$/.test(sample.revision))) ||
 			(sample.scenario !== undefined && !["first-load", "repeat-load", "navigation"].includes(sample.scenario)) ||
 			(sample.scenario !== undefined && sample.phase !== "load") ||
@@ -47,6 +47,53 @@ export function summarize(routes, samples) {
 	}))
 }
 
+export function humanRegister(rows, comparison) {
+	const measured = rows.filter((row) => row[2] === "measured")
+	const pending = rows.filter((row) => row[2] === "pending")
+	const seconds = (ms) => (Number(ms) / 1000).toFixed(2) + " s"
+	return [
+		"# Registro de rendimiento de Fastt",
+		"",
+		"Medianas observadas. Las revisiones, escenarios y estados de cache se mantienen separados.",
+		"Una muestra no constituye una certificacion. Los fallos y tiempos del servidor se registran aparte.",
+		"",
+		...(comparison ? hostingComparisonRows(comparison) : []),
+		"| Pagina | Accion | Hosting | Entorno | Revision | Escenario | Cache | Muestras | Mediana | Fecha UTC |",
+		"| --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- |",
+		...measured.map(([route, phase, , environment, cache, count, median, , , date, hosting, revision, scenario]) =>
+			`| \`${route}\` | ${phase} | ${hosting || "Sin clasificar"} | ${environment} | ${revision || "—"} | ${scenario || "—"} | ${cache} | ${count} | ${seconds(median)} | ${date.slice(0, 10)} |`
+		),
+		"",
+		"## Mediciones pendientes",
+		"",
+		...pending.map(([route, phase]) => `- \`${route}\`: ${phase} (sin muestra; comprobar si aplica).`),
+		"",
+	].join("\n")
+}
+
+function hostingComparisonRows(comparison) {
+	const med = (values) => Array.isArray(values) && values.length && values.every(v => Number.isFinite(v) && v >= 0)
+		? `${(percentile(values, .5) / 1000).toFixed(2)} s (n=${values.length})` : "Pendiente"
+	const entries = Object.entries(comparison.results).map(([host, data]) => [host, comparison.sourceRevision, data])
+	for (const followup of comparison.netlifyFollowups ?? []) entries.push(["netlify-branch", followup.revision, followup])
+	return [
+		"## Comparativa de hosting: panel del proveedor",
+		"",
+		"Recargas en Brave; dos borradores. Local usa datos sinteticos y servidor de desarrollo.",
+		"Las revisiones distintas son referencias historicas, no una comparacion estricta del mismo build.",
+		"",
+		"| Hosting | Revision | Resumen | Mis experiencias |",
+		"| --- | --- | ---: | ---: |",
+		...entries.map(([host, rev, data]) => `| ${host} | ${rev.slice(0, 8)} | ${med(data.summary)} | ${med(data.catalog)} |`),
+		"| Cloudflare Workers | Pendiente | Pendiente | Pendiente |",
+		"",
+		"Incidencias: consultar el archivo provider-hosting-comparison.json; no se contabilizan como recargas exitosas.",
+		"",
+		"## Todas las paginas",
+		"",
+	]
+}
+
 async function pages(root, dir = root) {
 	const files = []
 	for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -70,6 +117,9 @@ async function main() {
 	].map((row) => row.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n") + "\n"
 	await mkdir(dirname(output), { recursive: true })
 	await writeFile(output, csv, { mode: 0o600 })
+	const comparison = await readFile(resolve("artifacts/performance/provider-hosting-comparison.json"), "utf8")
+		.then(JSON.parse, (error) => { if (error.code === "ENOENT") return null; throw error })
+	await writeFile(resolve("artifacts/performance/page-performance.md"), humanRegister(rows, comparison), { mode: 0o600 })
 	console.log(`Registered ${routes.length} Astro routes; ${samples.length} measured samples. ${output}`)
 }
 
