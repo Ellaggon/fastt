@@ -296,6 +296,8 @@ Seguir el primer punto abierto. Tachar solo con evidencia; si se bloquea, anotar
 ### 2. Apertura real: bloqueada hasta aprobar la fase 1
 
 - [ ] 2.1 Titular: planes elegibles para uso comercial, presupuesto y cuotas aprobados.
+  Netlify descartado para el piloto por latencia y region fija; evaluar Cloudflare
+  Workers cerca de Sao Paulo. Sin autorizacion de migracion o gasto adicional.
 - [ ] 2.2 Engineering: destinos efectivos de Preview/Production verificados, staging aislado
   y [restauración con claves recuperadas fuera del equipo](beta-recovery.md) probada.
 - [ ] 2.3 Security/Operations: documentos obligatorios y procesamiento hospedado certificados;

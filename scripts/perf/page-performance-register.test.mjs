@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { routeForFile, summarize } from "./page-performance-register.mjs"
+import { routeForFile, summarize, humanRegister } from "./page-performance-register.mjs"
 
 test("normalizes index and parameterized routes without concrete IDs", () => {
 	assert.equal(routeForFile("index.astro"), "/")
@@ -38,4 +38,12 @@ test("rejects unrecognized comparison dimensions", () => {
 	for (const change of [{ hosting: "unknown" }, { revision: "branch/main" },
 		{ scenario: "unknown" }, { phase: "save", scenario: "navigation" }])
 		assert.throws(() => summarize([sample.route], [{ ...sample, ...change }]))
+})
+
+test("human register shows Cloudflare measurements and distinguishes pending samples", () => {
+	const rows = summarize([sample.route], [{ ...sample, hosting: "cloudflare" }])
+	const report = humanRegister(rows)
+	assert.match(report, /cloudflare/)
+	assert.match(report, /0\.60 s/)
+	assert.match(report, /save \(sin muestra/)
 })

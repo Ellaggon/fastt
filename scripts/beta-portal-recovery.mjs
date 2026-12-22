@@ -143,7 +143,11 @@ export async function startRestoredPortal(context) {
 	for (const file of ["package.json", "tsconfig.json", "astro.config.mjs", "tailwind.config.mjs"])
 		if (existsSync(join(root, file))) cpSync(join(root, file), join(snapshot, file))
 	mkdirSync(join(snapshot, "scripts"))
-	for (const file of ["vercel-preview-isolation.mjs", "beta-environment-audit.mjs"])
+	for (const file of [
+		"vercel-preview-isolation.mjs",
+		"netlify-evaluation-isolation.mjs",
+		"beta-environment-audit.mjs",
+	])
 		cpSync(join(root, "scripts", file), join(snapshot, "scripts", file))
 	symlinkSync(join(root, "node_modules"), join(snapshot, "node_modules"), "dir")
 	const port = await new Promise((resolve, reject) => {

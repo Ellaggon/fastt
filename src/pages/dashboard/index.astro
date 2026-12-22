@@ -49,11 +49,14 @@ import {
 
 const dashboardStartedAt = performance.now()
 const traceEvaluation = isNetlifyHostingEvaluation(Astro.request)
+const dashboardStages = new Map<string, number>()
 const stage = (name: string) => {
+	const elapsedMs = performance.now() - dashboardStartedAt
+	dashboardStages.set(name, elapsedMs)
 	if (traceEvaluation)
 		console.info("[fastt] dashboard evaluation", {
 			stage: name,
-			elapsedMs: Math.round(performance.now() - dashboardStartedAt),
+			elapsedMs: Math.round(elapsedMs),
 		})
 }
 stage("session:start")
@@ -227,12 +230,13 @@ const homeCopy = resolveDashboardHomeCopy({
 })
 stage("governance:snapshot:start")
 const governanceSnapshot = await readProviderGovernanceFromConfigurationState(providerId, {
-		currentUserId: user.id,
-		allowStale: true,
-	}).catch(() => null)
+	currentUserId: user.id,
+	allowStale: true,
+}).catch(() => null)
 stage("governance:snapshot:end")
 if (!governanceSnapshot) stage("governance:fallback:start")
-const providerGovernance = governanceSnapshot ??
+const providerGovernance =
+	governanceSnapshot ??
 	(await evaluateProviderGovernance(providerId, {
 		currentUserId: user.id,
 		persist: true,
@@ -261,10 +265,21 @@ const layoutProps = addRoomPlaybook.active
 		}
 	: { title: homeCopy.title }
 
-Astro.response.headers.set(
-	"Server-Timing",
-	`dashboard;dur=${Number((performance.now() - dashboardStartedAt).toFixed(1))}`
-)
+const dashboardTiming = [`dashboard;dur=${(performance.now() - dashboardStartedAt).toFixed(1)}`]
+for (const [metric, start, end] of [
+	["session", "session:start", "session:end"],
+	["provider", "provider:start", "provider:end"],
+	["inventory", "inventory:start", "inventory:end"],
+	["operations", "operations:start", "operations:end"],
+	["governance_snapshot", "governance:snapshot:start", "governance:snapshot:end"],
+	["governance_fallback", "governance:fallback:start", "governance:end"],
+]) {
+	const started = dashboardStages.get(start)
+	const finished = dashboardStages.get(end)
+	if (started !== undefined && finished !== undefined)
+		dashboardTiming.push(`dashboard_${metric};dur=${(finished - started).toFixed(1)}`)
+}
+Astro.response.headers.set("Server-Timing", dashboardTiming.join(", "))
 
 function preparationMessage(
 	preparation: ProductPreparationSummary | null | undefined,

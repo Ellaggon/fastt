@@ -117,7 +117,7 @@ Samples are an array with `route` (template such as `/product/[id]/presentation`
 `phase` (`load` or `save`), `durationMs`, `environment` (`local-dev`, `local-build`,
 `preview`, `production`), `cache` (`hit`, `miss`, `stale`, `none`, `unknown`) and
 `measuredAt` (ISO timestamp). Optional comparison dimensions: `hosting` (`local`, `vercel`,
-`netlify`), `revision` (Git commit hash), and, for loads, `scenario` (`first-load`,
+`netlify`, `cloudflare`), `revision` (Git commit hash), and, for loads, `scenario` (`first-load`,
 `repeat-load`, `navigation`). Legacy samples without these labels remain separate.
 Never include cookies, tokens, concrete IDs or query strings.
 Use load for navigation start to usable destination and save for submission to confirmed
@@ -128,6 +128,12 @@ Environments and cache populations remain separate. This CSV is a local working 
 not a durable certification. Route additions require regeneration.
 
 ### Hosting comparison
+
+Human-readable register: `artifacts/performance/page-performance.md` (generated alongside
+the CSV). Update the existing sample input and the provider comparison evidence
+(`artifacts/performance/provider-hosting-comparison.json`) after every comparison; rerun
+the register command. Preserve existing samples, revision labels and failures. Do not
+mark an unmeasured hosting as equivalent. Cloudflare Workers is pending evaluation.
 
 1. Start with Resumen (`/dashboard`) and Mis experiencias (`/catalog/tours`). Match the
    commit, provider role, fixture volume, browser and network. Record differences in the

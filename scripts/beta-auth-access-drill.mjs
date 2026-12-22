@@ -20,7 +20,9 @@ const jwtSecret = randomBytes(40).toString("hex")
 const dbPassword = randomBytes(32).toString("hex")
 const actionToken = randomBytes(32).toString("hex")
 const containers = []
-const portalMode = process.argv.includes("--portal")
+const catalogBenchmarkMode = process.argv.includes("--catalog-benchmark")
+const catalogBrowserMode = process.argv.includes("--catalog-browser")
+const portalMode = catalogBenchmarkMode || catalogBrowserMode || process.argv.includes("--portal")
 const reservationMode = process.argv.includes("--tour-reservations")
 const operationsMode = process.argv.includes("--tour-operations")
 const tourBrowserMode = process.argv.includes("--tour-browser")
@@ -338,6 +340,11 @@ try {
 	}
 	if (portalMode) {
 		stage = "portal-source-fixtures"
+		if (catalogBenchmarkMode || catalogBrowserMode) {
+			for (let index = 0; index < 2; index++) {
+				await pg(prefix + "-source", tourRehearsalFixture(providerId).sql)
+			}
+		}
 		await pg(
 			prefix + "-source",
 			`
@@ -691,12 +698,51 @@ try {
 					.end("El ensayo no pudo validar el acceso. No se modificaron cuentas reales.")
 			}
 		})
-		const url = await listen(server)
-		report.browserUrl = url
-		save()
-		console.log(
-			JSON.stringify({ ready: true, url, report: join(dir, "report.json"), syntheticOnly: true })
-		)
+		if (catalogBenchmarkMode) {
+			stage = "catalog-benchmark"
+			const provider = await portal.login("provider")
+			const routes = [
+				["/dashboard", "Proveedor sintetico de recuperacion"],
+				["/catalog/tours", "Tour sintetico fase cuatro"],
+			]
+			report.catalogBenchmark = {
+				metric: "local-authenticated-http-full-body-ms-not-browser",
+				draftTours: 2,
+				samples: [],
+			}
+			for (const [path, expected] of routes) {
+				for (let run = 0; run < 5; run++) {
+					const start = performance.now()
+					const response = await fetch(portal.url + path, {
+						headers: { cookie: provider.header },
+						redirect: "manual",
+						signal: AbortSignal.timeout(30_000),
+					})
+					const body = await response.text()
+					if (!response.ok || !body.includes(expected)) throw Error("Portal benchmark failed")
+					const serverTiming = response.headers.get("server-timing")
+					if (path === "/dashboard" && !serverTiming?.includes("dashboard_governance_snapshot;"))
+						throw Error("Portal benchmark missing dashboard stage timings")
+					report.catalogBenchmark.samples.push({
+						path,
+						fullBodyMs: Math.round(performance.now() - start),
+						serverTiming,
+					})
+				}
+			}
+			save()
+			await cleanup()
+			if (!report.resourcesRemoved) throw Error("Portal benchmark cleanup failed")
+			console.log(JSON.stringify({ passed: true, report: join(dir, "report.json") }))
+		}
+		const url = catalogBenchmarkMode ? null : await listen(server)
+		if (url) {
+			report.browserUrl = url
+			save()
+			console.log(
+				JSON.stringify({ ready: true, url, report: join(dir, "report.json"), syntheticOnly: true })
+			)
+		}
 		function page(content) {
 			return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ensayo de recuperación · Fastt</title><style>body{font:16px system-ui;color:#20282b;background:#f4f6f7;margin:0}main{max-width:640px;margin:64px auto;padding:32px;background:white;border:1px solid #d9e0e2;border-radius:8px}h1{font-size:26px}p{line-height:1.6}button{padding:12px 18px;margin:8px 0;background:#126952;color:white;border:0;border-radius:6px;cursor:pointer;font:inherit}a{color:#126952}@media(max-width:700px){main{margin:16px;padding:20px}}</style><main><small>Fastt · Entorno sintético restaurado</small>${content}</main></html>`
 		}
