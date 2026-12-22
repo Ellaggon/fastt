@@ -1,9 +1,12 @@
 import type { MiddlewareHandler } from "astro"
+import { getWorkersRuntime } from "@/lib/platform/workers-runtime"
+import { isWorkersEvaluationIsolated } from "@/lib/platform/workers-evaluation-isolation"
+import { withWorkerEvaluationDatabase } from "@/shared/infrastructure/db/client"
 import {
 	hostingEvaluationAccessResponse,
 	hostingEvaluationResponse,
 	isPrivateHostingEvaluation,
-	isNetlifyHostingEvaluation,
+	isLightweightHostingEvaluation,
 } from "@/lib/platform/hosting-evaluation"
 import { requireProvider } from "@/lib/auth/requireProvider"
 import { getOptionSession } from "@/lib/onboarding/tourOptionSession"
@@ -77,7 +80,7 @@ function appendServerTiming(response: Response, totalMs: number): void {
 	response.headers.set("Server-Timing", [existing, ...metrics].filter(Boolean).join(", "))
 }
 
-export const onRequest: MiddlewareHandler = async (context, next) => {
+const appRequest: MiddlewareHandler = async (context, next) => {
 	const evaluationAccess = hostingEvaluationAccessResponse(context.request)
 	if (evaluationAccess) return evaluationAccess
 	const evaluationResponse = hostingEvaluationResponse(context.request)
@@ -89,7 +92,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 	}
 	const traceWorkspace =
 		["/dashboard", "/catalog/tours"].includes(context.url.pathname) &&
-		isNetlifyHostingEvaluation(context.request)
+		isLightweightHostingEvaluation(context.request)
 	const traceStage = (stage: string) => {
 		if (traceWorkspace)
 			console.info("[fastt] workspace middleware", {
@@ -147,7 +150,11 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 			traceStage("render:start")
 			let response = appendSetCookieHeaders(await next(), refreshedAuthCookies ?? [])
 			traceStage("render:headers")
-			if (traceWorkspace && response.body && response.headers.get("Content-Type")?.includes("text/html")) {
+			if (
+				traceWorkspace &&
+				response.body &&
+				response.headers.get("Content-Type")?.includes("text/html")
+			) {
 				// Astro may still be running async layout reads after returning the headers.
 				// Finish these small HTML responses inside the request context on Netlify.
 				response = new Response(await response.arrayBuffer(), {
@@ -184,5 +191,33 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 			const nextPath = sanitizeReturnTo(`${url.pathname}${url.search}`, "/")
 			return context.redirect(`/estado-servicio?next=${encodeURIComponent(nextPath)}`)
 		}
+	})
+}
+
+export const onRequest: MiddlewareHandler = async (context, next) => {
+	const runtime = getWorkersRuntime()
+	if (!runtime) return appRequest(context, next)
+	const path = context.url.pathname
+	const unavailable = () => new Response("Evaluation unavailable", { status: 503 })
+	const connectionString = runtime.connectionString
+	if (!connectionString || !isWorkersEvaluationIsolated(process.env, connectionString))
+		return unavailable()
+	const access = hostingEvaluationAccessResponse(context.request)
+	if (access) return access
+	const denied = hostingEvaluationResponse(context.request)
+	if (denied) return denied
+	if (path === "/") return context.redirect("/dashboard")
+	if (["/SignInPage", "/api/auth/signin", "/api/auth/logout"].includes(path))
+		return appRequest(context, next)
+	if (!["/dashboard", "/catalog/tours"].includes(path))
+		return new Response("Not available in evaluation", { status: 404 })
+	return withWorkerEvaluationDatabase(connectionString, async () => {
+		const response = await appRequest(context, next)
+		// Finish SSR reads before releasing the read-only transaction.
+		return new Response(await response.arrayBuffer(), {
+			status: response.status,
+			statusText: response.statusText,
+			headers: response.headers,
+		})
 	})
 }

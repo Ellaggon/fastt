@@ -62,6 +62,30 @@ type RuntimeDb = ReturnType<typeof createPostgresDb>
 type TransactionContext = { executor: RuntimeDb; afterCommit: Array<() => Promise<void>> }
 const transactionContext = new AsyncLocalStorage<TransactionContext>()
 
+// Evaluation only: every Worker request owns its client, and the database
+// rejects writes even if an SSR read accidentally invokes a mutation.
+export async function withWorkerEvaluationDatabase<T>(
+	connectionString: string,
+	work: () => Promise<T>
+): Promise<T> {
+	const client = postgres(connectionString, { max: 1, prepare: true, connect_timeout: 10 })
+	try {
+		return await drizzle(client, { schema }).transaction(
+			(tx) =>
+				transactionContext.run(
+					{
+						executor: tx as unknown as RuntimeDb,
+						afterCommit: [],
+					},
+					work
+				),
+			{ accessMode: "read only" }
+		)
+	} finally {
+		await client.end({ timeout: 1 })
+	}
+}
+
 export function isInPostgresTransaction() {
 	return Boolean(transactionContext.getStore())
 }

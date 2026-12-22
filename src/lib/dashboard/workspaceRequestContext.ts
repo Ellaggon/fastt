@@ -6,7 +6,7 @@ import { getUserFromRequest, type AuthUser } from "@/lib/auth/getUserFromRequest
 import { getProviderUserWorkspacePreferenceRead } from "@/lib/providerUserWorkspacePreference"
 import type { ProviderWorkspaceCapabilities } from "@/lib/workspace/providerWorkspaceCapabilities"
 import { resolveProviderWorkspaceCapabilities } from "@/lib/workspace/providerWorkspaceCapabilities"
-import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
+import { isLightweightHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import {
 	getProviderSidebarFallbackData,
 	getProviderSidebarData,
@@ -50,7 +50,7 @@ export async function buildWorkspaceRequestContext(
 	const workspaceExperience = userPreference?.schemaAvailable
 		? userPreference.experience
 		: "essential"
-	const evaluation = isNetlifyHostingEvaluation(request)
+	const evaluation = isLightweightHostingEvaluation(request)
 	const startedAt = performance.now()
 	const trace = (stage: string) => {
 		if (evaluation)
@@ -68,14 +68,18 @@ export async function buildWorkspaceRequestContext(
 		? (evaluation
 				? getProviderSidebarFallbackData(provider.providerId, sidebarContext)
 				: getProviderSidebarData(provider.providerId, sidebarContext)
-			).catch(async (error) => {
-				console.error("Provider sidebar readiness failed; using navigation fallback.", error)
-				if (evaluation) return null
-				return getProviderSidebarFallbackData(provider.providerId, sidebarContext).catch((fallbackError) => {
-					console.error("Provider sidebar navigation fallback failed.", fallbackError)
-					return null
+			)
+				.catch(async (error) => {
+					console.error("Provider sidebar readiness failed; using navigation fallback.", error)
+					if (evaluation) return null
+					return getProviderSidebarFallbackData(provider.providerId, sidebarContext).catch(
+						(fallbackError) => {
+							console.error("Provider sidebar navigation fallback failed.", fallbackError)
+							return null
+						}
+					)
 				})
-			}).finally(() => trace("sidebar:done"))
+				.finally(() => trace("sidebar:done"))
 		: Promise.resolve(null)
 
 	const businessNamePromise = provider

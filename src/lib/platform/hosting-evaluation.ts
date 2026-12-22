@@ -22,9 +22,13 @@ export function hostingEvaluationAccessResponse(request: Request): Response | nu
 	})
 }
 
-export function isNetlifyHostingEvaluation(request: Request): boolean {
+export function isLightweightHostingEvaluation(request: Request): boolean {
 	const host = new URL(request.url).hostname
-	return isPrivateHostingEvaluation() && host.endsWith("--fastt-netlify-evaluation.netlify.app")
+	return (
+		isPrivateHostingEvaluation() &&
+		(host.endsWith("--fastt-netlify-evaluation.netlify.app") ||
+			host === "fastt-workers-evaluation.ellaggon.workers.dev")
+	)
 }
 
 /** HTTP write pause for a hosting evaluation, not a database read-only role. */
