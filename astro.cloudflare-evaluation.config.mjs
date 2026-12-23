@@ -10,7 +10,7 @@ export default {
 			...base.vite?.resolve,
 			alias: [
 				{
-					find: "@/lib/platform/workers-runtime",
+					find: /^\.\/lib\/platform\/workers-runtime$/,
 					replacement: fileURLToPath(new URL("./src/lib/platform/workers-runtime.cloudflare.ts", import.meta.url)),
 				},
 				...Object.entries(base.vite?.resolve?.alias ?? {}).map(([find, replacement]) => ({ find, replacement })),

@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from "astro"
-import { getWorkersRuntime } from "@/lib/platform/workers-runtime"
+import { getWorkersRuntime } from "./lib/platform/workers-runtime"
 import { isWorkersEvaluationIsolated } from "@/lib/platform/workers-evaluation-isolation"
 import { withWorkerEvaluationDatabase } from "@/shared/infrastructure/db/client"
 import {
