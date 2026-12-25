@@ -5,7 +5,10 @@ import Card from "@/components/ui/Card.astro"
 import Input from "@/components/ui/Input.astro"
 import Select from "@/components/ui/Select.astro"
 import InternalAdminLayout from "@/layouts/InternalAdminLayout.astro"
-import { requireInternalPermission } from "@/lib/auth/internal-authorization"
+import {
+	principalHasPermission,
+	requireInternalPermission,
+} from "@/lib/auth/internal-authorization"
 import { providerDocumentTypes } from "@/lib/provider-documents"
 import { ACTIVE_CASE_STATUSES, listSavedCaseViews } from "@/modules/casework/public"
 import {
@@ -25,11 +28,13 @@ import {
 } from "@/shared/infrastructure/db/compat"
 import { ChevronRight, Search } from "@lucide/astro"
 
+let canReadAlerts = false
 let authorized = false
 let ownerId = ""
 try {
 	const principal = await requireInternalPermission(Astro.request, "provider.compliance.read")
 	ownerId = principal.user.id
+	canReadAlerts = principalHasPermission(principal, "provider.document.review")
 	authorized = true
 } catch (error) {
 	if (error instanceof Response && error.status === 401) return Astro.redirect("/SignInPage")
@@ -241,6 +246,11 @@ const pageHref = (number: number) => filterHref({ ...currentFilters, page: Strin
 							</Button>
 						)}
 						<nav aria-label="Filtros rápidos" class="flex w-full flex-wrap gap-2 py-2">
+							{canReadAlerts && (
+								<Button href="/admin/providers/tour-alerts" variant="secondary" size="sm">
+									Alertas turísticas
+								</Button>
+							)}
 							<Button
 								href={filterHref({ view: "archived" })}
 								variant={archived ? "selection" : "secondary"}

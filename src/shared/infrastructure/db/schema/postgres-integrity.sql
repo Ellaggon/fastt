@@ -1118,3 +1118,23 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
+
+ALTER TABLE "TourServiceEvent" ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION fastt_preserve_tour_service_event() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+ RAISE EXCEPTION 'tour_service_event_immutable';
+END $$;
+CREATE TRIGGER "TourServiceEvent_preserve" BEFORE UPDATE OR DELETE ON "TourServiceEvent"
+FOR EACH ROW EXECUTE FUNCTION fastt_preserve_tour_service_event();
+REVOKE ALL ON "TourServiceEvent" FROM PUBLIC;
+DO $$
+DECLARE role_name text;
+BEGIN
+ FOREACH role_name IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname=role_name) THEN
+   EXECUTE format('REVOKE ALL ON "TourServiceEvent" FROM %I',role_name);
+  END IF;
+ END LOOP;
+END $$;

@@ -61,6 +61,10 @@ suite("tour operation transactional integrity", () => {
 		await sql`delete from "ProviderHolderProfile" where "providerId" = ${provider}`
 		await sql`delete from "ProviderUser" where "providerId" = ${provider}`
 		await sql`delete from "User" where "id" = ${user}`
+		await sql`delete from "CaseSlaTimer" where "caseId" in (select id from "ComplianceCase" where "providerId" = ${provider})`
+		await sql`delete from "CaseTask" where "caseId" in (select id from "ComplianceCase" where "providerId" = ${provider})`
+		await sql`delete from "CaseActivityEvent" where "caseId" in (select id from "ComplianceCase" where "providerId" = ${provider})`
+		await sql`delete from "ComplianceCase" where "providerId" = ${provider}`
 		await sql`delete from "Provider" where "id" in (${provider}, ${otherProvider})`
 		await sql.end()
 		await closePostgresClients()

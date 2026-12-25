@@ -119,6 +119,7 @@ it.each([null, "pending_review", "rejected", "expired"])(
 			},
 		})
 		expect(html).toContain("operador.pdf")
+		expect(html.includes("Falta confirmar el vencimiento")).toBe(state === null)
 		expect(html).toContain("Versiones anteriores (1)")
 		expect(html).toContain("Abrir archivo seguro")
 		expect(html).toContain("/api/provider/settings/documents/preview?documentId=operator-file")

@@ -47,7 +47,7 @@ async function seedCatalog(sql: Sql, scope = randomUUID().slice(0, 8)) {
 	`
 	await sql`
 		insert into "GeoPlace" ("id", "canonicalName", "normalizedName", "placeType", "countryCode", "slug")
-		values (${ids.geoPlaceId}, 'Phase 6 GeoPlace', 'phase 6 geoplace', 'city', 'BO', ${ids.geoPlaceId})
+		values (${ids.geoPlaceId}, 'Phase 6 GeoPlace', ${ids.geoPlaceId}, 'city', 'BO', ${ids.geoPlaceId})
 	`
 	await sql`
 		insert into "Product" ("id", "name", "productType", "providerId")
@@ -58,7 +58,7 @@ async function seedCatalog(sql: Sql, scope = randomUUID().slice(0, 8)) {
 		values (${id(`${scope}-product-place`)}, ${ids.productId}, ${ids.geoPlaceId}, 'primary_discovery', true, 'test_fixture')
 	`
 	await sql`
-		insert into "Variant" ("id", "productId", "name", "kind", "status", "isActive")
+		insert into "Variant" ("id", "productId", "name", "kind", "lifecycleState", "salesEnabled")
 		values (${ids.variantId}, ${ids.productId}, 'Phase 6 Room', 'room', 'ready', true)
 	`
 	await sql`
@@ -248,15 +248,20 @@ describePostgres("phase 6 Postgres double validation", () => {
 		expect(persistedHold.priceQuoteId).toBe(priceQuote.quoteId)
 		expect(isHoldCommercialSnapshot(persistedHold.commercialSnapshotJson)).toBe(true)
 
+		const guestId = id(`${scope}-guest`)
+		await sql`insert into "User" ("id", "email") values (${guestId}, ${guestId+"@phase6.test"})`
 		const repository = new BookingFromHoldRepository()
 		const first = await repository.createBookingFromHold({
 			holdId,
-			userId: null,
+			userId: guestId,
+			leadName: "Visitante de prueba",
 			source: "web",
 		})
+		await expect(repository.createBookingFromHold({holdId, userId:null,source:"web"})).rejects.toThrow("HOLD_OWNED_BY_ANOTHER_USER")
 		const second = await repository.createBookingFromHold({
 			holdId,
-			userId: null,
+			userId: guestId,
+			leadName: "Visitante de prueba",
 			source: "web",
 		})
 

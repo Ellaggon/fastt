@@ -61,7 +61,7 @@ describePostgres("provider integration operational maintenance", () => {
 			values (${`${ids.product}-place`}, ${ids.product}, ${ids.destination}, 'primary_discovery', true, 'test_fixture')
 		`
 		await sql`
-			insert into "Variant" ("id", "productId", "name", "kind", "status", "isActive")
+			insert into "Variant" ("id", "productId", "name", "kind", "lifecycleState", "salesEnabled")
 			values (${ids.variant}, ${ids.product}, 'Maintenance Room', 'room', 'ready', true)
 		`
 		await sql`

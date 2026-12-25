@@ -6,6 +6,7 @@ import {
 	GeoPlaceClosure,
 	GeoPlaceContent,
 	GeoPlaceExternalId,
+	eq,
 	inArray,
 } from "@/shared/infrastructure/db/compat"
 import {
@@ -205,6 +206,46 @@ async function seed() {
 			target: [GeoPlaceExternalId.source, GeoPlaceExternalId.externalId],
 			set: { placeId: "geo:bo", updatedAt: now },
 		})
+
+	// Same historical identifiers as 2026-10-29_operating_geography.sql. Never overwrite a conflicting mapping.
+	const legacy: Record<string, string> = {
+		"BO": "geo:bo",
+		"BO-BN": "geo:bo:beni",
+		"BO-CH": "geo:bo:chuquisaca",
+		"BO-CB": "geo:bo:cochabamba",
+		"BO-LP": "geo:bo:la-paz-department",
+		"BO-OR": "geo:bo:oruro",
+		"BO-PN": "geo:bo:pando",
+		"BO-PT": "geo:bo:potosi",
+		"BO-SC": "geo:bo:santa-cruz",
+		"BO-TJ": "geo:bo:tarija",
+	}
+	const source = "fastt_legacy_jurisdiction"
+	await db.transaction(async (tx) => {
+		await tx
+			.insert(GeoPlaceExternalId)
+			.values(
+				Object.entries(legacy).map(([externalId, placeId]) => ({
+					id: "legacy-jurisdiction:" + externalId,
+					placeId,
+					source,
+					externalId,
+					createdAt: now,
+					updatedAt: now,
+				}))
+			)
+			.onConflictDoNothing()
+		const stored = await tx
+			.select()
+			.from(GeoPlaceExternalId)
+			.where(eq(GeoPlaceExternalId.source, source))
+		if (
+			Object.entries(legacy).some(
+				([code, id]) => !stored.some((row) => row.externalId === code && row.placeId === id)
+			)
+		)
+			throw Error("Conflicting historical territory correspondence")
+	})
 
 	return {
 		catalogVersion: BOLIVIA_MARKETPLACE_CATALOG_VERSION,
