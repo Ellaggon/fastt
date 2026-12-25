@@ -7,6 +7,8 @@ import WorkspaceMetricStat from "@/components/ui/WorkspaceMetricStat.astro"
 import WorkspaceMetricStats from "@/components/ui/WorkspaceMetricStats.astro"
 import PlaybookLayout from "@/layouts/PlaybookLayout.astro"
 import WorkspaceLayout from "@/layouts/WorkspaceLayout.astro"
+import { dashboardEntry } from "@/lib/auth/dashboard-entry"
+import { loadInternalPrincipal, principalHasPermission } from "@/lib/auth/internal-authorization"
 import { getProviderIdFromRequest } from "@/lib/auth/getProviderIdFromRequest"
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
 import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
@@ -67,12 +69,20 @@ if (!user) return Astro.redirect("/SignInPage")
 stage("provider:start")
 const providerId = (await getProviderIdFromRequest(Astro.request, user)) ?? ""
 stage("provider:end")
-if (!providerId) {
-	const rollout = resolveProviderOnboardingRollout({ userId: user.id, host: Astro.url.host })
-	return Astro.redirect(
-		rollout.enabled ? routes.providerOnboarding() : providerOnboardingLegacyHref()
-	)
-}
+const providerIntent = Astro.url.searchParams.get("intent") === "provider"
+const destination = dashboardEntry({
+	providerId,
+	providerIntent,
+	canReadAdmin:
+		!providerId &&
+		!providerIntent &&
+		principalHasPermission(await loadInternalPrincipal(user), "provider.compliance.read"),
+	onboarding: () => {
+		const rollout = resolveProviderOnboardingRollout({ userId: user.id, host: Astro.url.host })
+		return rollout.enabled ? routes.providerOnboardingStart() : providerOnboardingLegacyHref()
+	},
+})
+if (destination) return Astro.redirect(destination)
 
 stage("inventory:start")
 const [declaredLines, productTypes] = await Promise.all([
