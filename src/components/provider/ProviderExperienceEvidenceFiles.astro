@@ -4,10 +4,17 @@ import {
 	documentVersionGroups,
 	presentEvidenceReview,
 } from "@/lib/documents/evidence-classification"
-import { documentRenewalNotice } from "@/lib/provider-document-validity"
+import { documentRenewalNotice, needsTourExpiryReview } from "@/lib/provider-document-validity"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 import { presentEvidenceContext } from "@/lib/verification/document-list-presentation"
-const { documents, canManage, products, resources } = Astro.props as {
+const {
+	documents,
+	canManage,
+	products,
+	resources,
+	definitions = [],
+} = Astro.props as {
+	definitions?: { id: string; key?: string }[]
 	documents: ProviderDocumentRecord[]
 	canManage: boolean
 	products: { id: string; name: string | null }[]
@@ -69,6 +76,11 @@ const renewHref = (id: string) => {
 							</>
 						</div>
 					</dl>
+					{needsTourExpiryReview(doc, definitions) && (
+						<p class="text-sm font-semibold text-amber-900">
+							Falta confirmar el vencimiento. Revisa la fecha con el emisor antes de renovar.
+						</p>
+					)}
 					{doc.reviewNotes && (
 						<p class="text-sm whitespace-pre-wrap text-slate-700">
 							<strong>

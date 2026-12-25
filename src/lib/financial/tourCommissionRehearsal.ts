@@ -1,3 +1,4 @@
+import { tourPerformance } from "@/shared/domain/tour-performance"
 import { createHash } from "node:crypto"
 import { z } from "zod"
 import {
@@ -374,19 +375,7 @@ export async function runTourFinanceRehearsal(
 									validTo: String((agreement.termsJson as any)?.effectiveTo ?? ""),
 								}
 							: null,
-					performance: {
-						status:
-							booking.status === "cancelled"
-								? "cancelled"
-								: booking.noShowAt
-									? "no_show"
-									: booking.checkedOutAt && state.performance
-										? "completed"
-										: booking.checkedInAt
-											? "checked_in"
-											: "pending",
-						evidenceId: state.performance?.reference ?? null,
-					},
+					performance: tourPerformance(booking, state.performance),
 					collections: moneyEvidence("capture"),
 					refunds: moneyEvidence("refund"),
 				}

@@ -25,3 +25,19 @@ export function documentRenewalNotice(
 	if (daysRemaining < 0) return { kind: "expired", daysRemaining }
 	return daysRemaining <= 30 ? { kind: "due_soon", daysRemaining } : null
 }
+
+// Advisory for existing v1 evidence. Only the signed policy decides admission.
+export function needsTourExpiryReview(
+	document: { status: string; definitionVersionId?: string | null; expiresAt?: Date | null },
+	definitions: readonly { id: string; key?: string }[]
+) {
+	return (
+		document.status === "verified" &&
+		!Number.isFinite(document.expiresAt?.getTime()) &&
+		definitions.some(
+			({ id, key }) =>
+				id === document.definitionVersionId &&
+				(key === "bo.tour.guide_credential" || key === "bo.tour.operator_authorization")
+		)
+	)
+}

@@ -8,8 +8,10 @@ import ProviderSettingsOpsReadonly from "@/components/provider/ProviderSettingsO
 import Button from "@/components/ui/Button.astro"
 import Notice from "@/components/ui/Notice.astro"
 import ProviderSettingsLayout from "@/layouts/ProviderSettingsLayout.astro"
+import { needsProviderSetup } from "@/lib/auth/dashboard-entry"
 import { getProviderIdFromRequest } from "@/lib/auth/getProviderIdFromRequest"
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
+import { resolveProviderOnboardingRollout } from "@/lib/onboarding/providerOnboardingRollout"
 import { PROVIDER_FORM_FLASH_COOKIE, readProviderFormFlash } from "@/lib/provider-form-flash"
 import { isHolderStorageAvailable, readProviderHolderProfile } from "@/lib/provider-holder-profile"
 import { readExperienceBusinessKinds } from "@/lib/provider/experience-business-kinds"
@@ -23,13 +25,22 @@ if (Astro.url.searchParams.get("error") === "invalid_method")
 	return Astro.redirect(routes.providerOnboardingStart())
 
 const providerId = await getProviderIdFromRequest(Astro.request, user)
-if (!providerId) return Astro.redirect(routes.providerOnboardingStart())
+if (
+	needsProviderSetup(
+		providerId,
+		resolveProviderOnboardingRollout({
+			userId: user.id,
+			host: Astro.url.host,
+		}).enabled
+	)
+)
+	return Astro.redirect(routes.providerOnboardingStart())
 const aggregate = providerId ? await getProviderFullAggregate(providerId, user.id) : null
 const provider = aggregate?.provider ?? null
 const holderProfile = providerId ? await readProviderHolderProfile(providerId) : null
 const holderStorageReady = await isHolderStorageAvailable()
 const profile = aggregate?.profile ?? null
-const businessKinds = await readExperienceBusinessKinds(providerId)
+const businessKinds = providerId ? await readExperienceBusinessKinds(providerId) : null
 
 const hasProvider = Boolean(provider?.id)
 

@@ -116,7 +116,7 @@ describe("tour verification readiness", () => {
 	})
 	it.each([
 		["collection_model_undecided", "Configurar cobro"],
-		["agreement_proposal_required", "Solicitar propuesta"],
+		["agreement_proposal_required", "Revisar condiciones"],
 		["agreement_acceptance_required", "Revisar propuesta"],
 	])("presents the commercial task %s outside verification evidence", (id, label) => {
 		const result = buildTourVerificationReadiness({
@@ -133,6 +133,10 @@ describe("tour verification readiness", () => {
 			}),
 		})
 		expect(result.action?.label).toBe(label)
+		const url = new URL(result.action!.href!, "https://fastt.test")
+		expect(url.pathname).toBe("/provider/settings/commercial-agreement")
+		expect(url.searchParams.get("productId")).toBe(product.id)
+		expect(url.searchParams.get("scope")).toBe("tour")
 		expect(result.policyEvaluationPending).toBe(false)
 	})
 

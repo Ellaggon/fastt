@@ -1,4 +1,5 @@
 ---
+import TourServiceRecord from "@/components/booking/TourServiceRecord.astro"
 import Button from "@/components/ui/Button.astro"
 import Dialog from "@/components/ui/Dialog.astro"
 import IconButton from "@/components/ui/IconButton.astro"
@@ -248,6 +249,7 @@ const crossSell = await loadHotelTourCrossSell({
 					</p>
 				</Card>
 
+				<TourServiceRecord bookingId={bookingId} user={user} />
 				{
 					trip.review.eligible ? (
 						<Card
