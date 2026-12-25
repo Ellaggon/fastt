@@ -76,6 +76,10 @@ function hostingComparisonRows(comparison) {
 		? `${(percentile(values, .5) / 1000).toFixed(2)} s (n=${values.length})` : "Pendiente"
 	const entries = Object.entries(comparison.results).map(([host, data]) => [host, comparison.sourceRevision, data])
 	for (const followup of comparison.netlifyFollowups ?? []) entries.push(["netlify-branch", followup.revision, followup])
+	const workers = comparison.cloudflareFollowups ?? []
+	for (const followup of workers) entries.push(["Cloudflare Workers", followup.revision, followup])
+	const cpu = (values) => Array.isArray(values) && values.length
+		? `${percentile(values, .5)} ms (n=${values.length})` : "Pendiente"
 	return [
 		"## Comparativa de hosting: panel del proveedor",
 		"",
@@ -85,7 +89,17 @@ function hostingComparisonRows(comparison) {
 		"| Hosting | Revision | Resumen | Mis experiencias |",
 		"| --- | --- | ---: | ---: |",
 		...entries.map(([host, rev, data]) => `| ${host} | ${rev.slice(0, 8)} | ${med(data.summary)} | ${med(data.catalog)} |`),
-		"| Cloudflare Workers | Pendiente | Pendiente | Pendiente |",
+		...(workers.length ? [] : ["| Cloudflare Workers | Pendiente | Pendiente | Pendiente |"]),
+		"",
+		...(workers.length ? [
+			"CPU de Cloudflare (mediana de las recargas; no equivale a tiempo de navegador):",
+			"",
+			"| Despliegue | CPU Resumen | CPU Mis experiencias |",
+			"| --- | ---: | ---: |",
+			...workers.map(data => `| ${data.deployment.slice(0, 8)} | ${cpu(data.summaryCpuMs)} | ${cpu(data.catalogCpuMs)} |`),
+			"",
+			"El plan Free permite 10 ms de CPU por solicitud. Aunque las recargas respondan, superar ese valor no acredita estabilidad.",
+		] : []),
 		"",
 		"Incidencias: consultar el archivo provider-hosting-comparison.json; no se contabilizan como recargas exitosas.",
 		"",

@@ -47,3 +47,21 @@ test("human register shows Cloudflare measurements and distinguishes pending sam
 	assert.match(report, /0\.60 s/)
 	assert.match(report, /save \(sin muestra/)
 })
+
+test("human register includes actual Worker comparison and CPU independently", () => {
+	const report = humanRegister([], {
+		sourceRevision: "abcdef12",
+		results: {},
+		cloudflareFollowups: [{
+			revision: "abcdef12",
+			deployment: "123456789",
+			summary: [900, 1000, 1100],
+			catalog: [1200],
+			summaryCpuMs: [200, 220, 240],
+			catalogCpuMs: [180],
+		}],
+	})
+	assert.match(report, /Cloudflare Workers \| abcdef12 \| 1\.00 s/)
+	assert.match(report, /12345678 \| 220 ms/)
+	assert.doesNotMatch(report, /Cloudflare Workers \| Pendiente/)
+})

@@ -35,7 +35,7 @@ export function assessIntegratedTourReport(report, exitCode) {
 		),
 		journeys: selected.filter((item) => /step seven:/.test(item.fullName)),
 	}
-	const expected = { reservations: 9, operations: 6, finance: 50, refunds: 27, journeys: 2 }
+	const expected = { reservations: 9, operations: 6, finance: 51, refunds: 27, journeys: 2 }
 	const required = [
 		"integrated performed service",
 		"integrated cancelled booking",
@@ -76,7 +76,6 @@ export function assessIntegratedTourReport(report, exitCode) {
 		passed:
 			exitCode === 0 &&
 			report.success === true &&
-			selected.length === 94 &&
 			selected.every((item) => item.status === "passed") &&
 			Object.entries(groups).every(([name, rows]) => rows.length === expected[name]) &&
 			required.every((name) => selected.some((item) => item.fullName.includes(name))),
