@@ -1,4 +1,8 @@
-import { expect, it } from "vitest"
+import {resolveServiceDispute} from "@/lib/tours/resolve-service-dispute"
+import { POST as submitService } from "@/pages/api/booking/tour-service"
+import { readTourRecordSummary } from "@/lib/tours/service-records"
+import { TourServiceEvent } from "@/shared/infrastructure/db/compat"
+import { expect, it, vi } from "vitest"
 import { describePostgres as describe } from "../setup/postgres-suite"
 
 import {
@@ -490,6 +494,67 @@ describe("integration/tour P2 runtime trust (review, private, cross-sell, cancel
 					.then((rows) => rows[0])
 				expect(String(persisted?.status)).toBe("published")
 				expect(Number(persisted?.rating)).toBe(5)
+				const submit = (token: string, statement: string, origin = "http://localhost:4321") => {
+					const request = makeAuthedJsonRequest({
+						path: "/api/booking/tour-service",
+						token,
+						body: { bookingId, statement },
+					})
+					request.headers.set("origin", origin)
+					return submitService({ request } as any) as Promise<Response>
+				}
+				vi.stubEnv("FASTT_TOUR_SERVICE_RECORDS_ENABLED", "true")
+				try {
+					expect((await submit(providerToken, "reported", "https://foreign.test")).status).toBe(403)
+					expect((await submit(guestToken, "reported")).status).toBe(403)
+					expect((await submit(otherToken, "confirmed")).status).toBe(404)
+					expect((await submit(guestToken, "confirmed")).status).toBe(409)
+					const reports = await Promise.all([
+						submit(providerToken, "reported"),
+						submit(providerToken, "reported"),
+					])
+					expect(reports.map((r) => r.status)).toEqual([200, 200])
+					expect(
+						(await Promise.all(reports.map((r) => r.json()))).filter((r) => r.idempotent)
+					).toHaveLength(1)
+					expect((await submit(providerToken, "confirmed")).status).toBe(404)
+					expect((await readTourRecordSummary("prov_test")).awaiting).toBe(1)
+					expect((await submit(guestToken, "confirmed")).status).toBe(200)
+					expect((await readTourRecordSummary("prov_test")).history.completed).toBe(1)
+					expect((await readTourRecordSummary("foreign")).history.completed).toBe(0)
+					expect((await submit(guestToken, "disputed")).status).toBe(200)
+					const summary = await readTourRecordSummary("prov_test")
+					expect(summary.disputed).toBe(1)
+					expect(summary.history.completionPercent).toBeNull()
+					const events = await db
+						.select()
+						.from(TourServiceEvent)
+						.where(eq(TourServiceEvent.bookingId, bookingId))
+					expect(events).toHaveLength(3)
+					const resolution={providerId:"prov_test",bookingId,disputeId:summary.openDisputes[0]!.disputeId,decision:"provider_failure" as const,evidenceRef:"synthetic:case-1",reason:"Prueba de resolución del expediente"}
+					expect(await resolveServiceDispute(resolution,guestId)).toBe("conflict_of_interest")
+					expect(await resolveServiceDispute(resolution,providerUserId)).toBe("conflict_of_interest")
+					expect(await resolveServiceDispute({...resolution,providerId:"other"},otherId)).toBe("not_found")
+					const concurrent=await Promise.all([resolveServiceDispute(resolution,otherId),resolveServiceDispute(resolution,otherId)])
+					expect(concurrent.sort()).toEqual(["replayed","resolved"])
+					expect(await resolveServiceDispute({...resolution,decision:"completed"},otherId)).toBe("conflict")
+					expect((await submit(guestToken,"confirmed")).status).toBe(409)
+					const updated=await readTourRecordSummary("prov_test")
+					expect(updated.openDisputes).toEqual([])
+					expect(updated.history).toMatchObject({failure:1,completed:0,completionPercent:0})
+					expect(updated.recent).toHaveLength(4)
+					expect(
+						(await db.select().from(Booking).where(eq(Booking.id, bookingId)))[0]?.checkedOutAt
+					).toBeNull()
+					await expect(
+						db
+							.update(TourServiceEvent)
+							.set({ kind: "confirmed" })
+							.where(eq(TourServiceEvent.id, events[0]!.id))
+					).rejects.toThrow()
+				} finally {
+					vi.unstubAllEnvs()
+				}
 			}
 		)
 	}, 60_000)

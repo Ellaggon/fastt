@@ -189,3 +189,4 @@ export async function declareExperienceFormat(input: {
 }
 
 export { productLocationSchema } from "./application/schemas/product/productLocationSchema"
+export { tourReputation, type TourOutcome } from "./domain/tour-reputation"

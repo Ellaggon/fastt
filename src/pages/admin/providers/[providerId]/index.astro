@@ -1,4 +1,7 @@
 ---
+import TourDisputes from "@/components/admin/TourDisputes.astro"
+import { tourReviewInbox } from "@/lib/verification/tour-review-inbox"
+import { readTourRecordSummary, tourRecordsEnabled } from "@/lib/tours/service-records"
 import { loadProviderVerificationWorkspace } from "@/lib/provider-verification-workspace"
 import {
 	verificationAreas,
@@ -101,6 +104,22 @@ const namedDocument = (doc: (typeof providerDocuments)[number]) => ({
 })
 const { current: currentExperienceDocuments, history: historicalExperienceDocuments } =
 	experienceDocumentGroups(providerDocuments)
+const tourInbox = tourReviewInbox(providerId, currentExperienceDocuments, new Date())
+const eventStamp = new Intl.DateTimeFormat("es-BO", {
+	timeZone: "America/La_Paz",
+	dateStyle: "medium",
+	timeStyle: "short",
+})
+const recordSummary =
+	canReadComplianceHistory &&
+	tourRecordsEnabled() &&
+	principal &&
+	principalHasPermission(principal, "provider.compliance.read", {
+		type: "provider",
+		id: providerId,
+	})
+		? await readTourRecordSummary(providerId)
+		: null
 const unclassifiedDocuments = providerDocuments.filter(
 	(doc) => classifyProviderEvidence(doc).group === "unclassified"
 )
@@ -281,6 +300,91 @@ function availabilityLabel(value: boolean | null) {
 
 					<div class="grid gap-6 xl:grid-cols-[1fr_22rem]">
 						<div class="space-y-6">
+							{tourInbox.length > 0 && (
+								<Card>
+									<h2 class="text-lg font-semibold">
+										Respaldos turísticos · alertas ({tourInbox.length})
+									</h2>
+									<p class="mt-1 text-sm text-slate-600">
+										Archivos actuales de Bolivia. Sin consulta automática al emisor. Una alerta no
+										implica suspensión.
+									</p>
+									<ul class="mt-3 divide-y divide-slate-200">
+										{tourInbox.map((item) => (
+											<li class="py-3 text-sm">
+												<a class="font-semibold underline" href={`#provider-evidence-${item.id}`}>
+													{item.label}
+												</a>
+												<p>{item.reason}</p>
+											</li>
+										))}
+									</ul>
+								</Card>
+							)}
+							{recordSummary && (
+								<Card>
+									<h2 class="text-lg font-semibold">Prestaciones de tours · uso interno</h2>
+									<p class="mt-2 text-sm">
+										Prestaciones acreditadas: {recordSummary.history.completed} · Salidas distintas:{" "}
+										{recordSummary.history.departures}
+									</p>
+									<p class="text-sm">
+										Pendientes: {recordSummary.awaiting} · En discrepancia: {recordSummary.disputed}
+									</p>
+									<p class="mt-2 text-sm text-slate-600">
+										Últimos 90 días: {recordSummary.last90Days.completed} acreditadas. Solo
+										declaraciones registradas. Sin puntuación pública.
+									</p>
+									<p class="text-sm">
+										Incumplimientos acreditados: {recordSummary.history.failure} · Excluidas:{" "}
+										{recordSummary.history.excluded}
+									</p>
+									{canPreviewDocuments &&
+										principal &&
+										principalHasPermission(principal, "case.decision.approve_high_risk", {
+											type: "provider",
+											id: providerId,
+										}) && (
+											<TourDisputes providerId={providerId} disputes={recordSummary.openDisputes} />
+										)}
+									{recordSummary.recent.length > 0 && canPreviewDocuments && (
+										<details class="mt-3 text-sm">
+											<summary class="cursor-pointer font-semibold">
+												Últimos eventos (hasta 20) · hora de Bolivia
+											</summary>
+											<ol class="divide-y divide-slate-200">
+												{recordSummary.recent.map((event) => (
+													<li class="py-2 break-words">
+														<strong>
+															{event.kind === "reported"
+																? "Declaración del proveedor"
+																: event.kind === "confirmed"
+																	? "Confirmación del viajero"
+																	: event.kind === "resolved"
+																		? "Resolución"
+																		: "Discrepancia"}
+														</strong>
+														{event.kind === "resolved" && (
+															<p>
+																{event.decision === "completed"
+																	? "Prestación acreditada"
+																	: event.decision === "excluded"
+																		? "Excluida"
+																		: "Incumplimiento del proveedor"}{" "}
+																· {event.evidenceRef} · {event.reason}
+															</p>
+														)}
+														<p>
+															{eventStamp.format(event.at)} · Reserva {event.bookingId}
+														</p>
+														<p class="text-xs text-slate-600">Evento {event.ref}</p>
+													</li>
+												))}
+											</ol>
+										</details>
+									)}
+								</Card>
+							)}
 							<Card>
 								<div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
 									<>

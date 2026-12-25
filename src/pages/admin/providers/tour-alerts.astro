@@ -1,0 +1,119 @@
+---
+import Button from "@/components/ui/Button.astro"
+import Card from "@/components/ui/Card.astro"
+import InternalAdminLayout from "@/layouts/InternalAdminLayout.astro"
+import {
+	principalHasPermission,
+	requireInternalPermission,
+} from "@/lib/auth/internal-authorization"
+import { tourReviewInbox } from "@/lib/verification/tour-review-inbox"
+import {
+	and,
+	asc,
+	db,
+	DocumentDefinition as Definition,
+	eq,
+	ProviderDocument as File,
+	inArray,
+	ne,
+	Provider,
+	sql,
+	DocumentDefinitionVersion as Version,
+} from "@/shared/infrastructure/db/compat"
+
+const principal = await requireInternalPermission(Astro.request, "provider.compliance.read").catch(
+	(error) => {
+		if (error instanceof Response) return error
+		throw error
+	}
+)
+if (principal instanceof Response) return principal
+if (!principalHasPermission(principal, "provider.document.review"))
+	return new Response(null, { status: 403 })
+Astro.response.headers.set("Cache-Control", "private, no-store")
+const page = Math.min(
+	10000,
+	Math.max(1, Number.parseInt(Astro.url.searchParams.get("page") ?? "1", 10) || 1)
+)
+const size = 25
+const files = await db
+	.select({
+		id: File.id,
+		providerId: File.providerId,
+		status: File.status,
+		subjectType: File.subjectType,
+		subjectReference: File.subjectReference,
+		expiresAt: File.expiresAt,
+		definition: { key: Definition.key, label: Version.label },
+		name: sql<string>`coalesce(nullif(trim(${Provider.displayName}),''),nullif(trim(${Provider.legalName}),''),'Proveedor sin nombre')`,
+	})
+	.from(File)
+	.innerJoin(Provider, eq(Provider.id, File.providerId))
+	.innerJoin(Version, eq(Version.id, File.definitionVersionId))
+	.innerJoin(Definition, eq(Definition.id, Version.definitionId))
+	.where(
+		and(
+			ne(File.status, "superseded"),
+			sql`${Provider.status} is distinct from 'archived'`,
+			inArray(Definition.key, ["bo.tour.guide_credential", "bo.tour.operator_authorization"])
+		)
+	)
+	.orderBy(
+		sql`case when ${File.status} <> 'verified' or ${File.expiresAt} is null then 0 else 1 end`,
+		asc(File.expiresAt),
+		asc(File.id)
+	)
+	.offset((page - 1) * size)
+	.limit(size + 1)
+const now = new Date()
+---
+
+<InternalAdminLayout title="Alertas turísticas · Proveedores">
+	<section class="space-y-5">
+		<a href="/admin/providers/directory" class="text-sm text-white underline"
+			>Volver a proveedores</a
+		>
+		<h1 class="text-3xl font-semibold text-white">Alertas turísticas</h1>
+		<Card>
+			<h2 class="text-lg font-semibold">Credenciales y autorizaciones de Bolivia</h2>
+			<p class="mt-1 text-sm text-slate-600">
+				Solo archivos actuales recibidos. Sin conexión al emisor, la habilitación queda por
+				comprobar. Esta bandeja no determina suspensiones.
+			</p>
+			{files.length === 0 && <p class="py-4">No hay archivos para revisar en esta página.</p>}
+			<ul class="mt-3 divide-y divide-slate-200">
+				{
+					files.slice(0, size).map((file) => (
+						<li class="py-4">
+							<a
+								class="font-semibold text-slate-950 underline"
+								href={`/admin/providers/${encodeURIComponent(file.providerId)}#provider-evidence-${encodeURIComponent(file.id)}`}
+							>
+								{file.name} · {file.definition.label}
+							</a>
+							{tourReviewInbox(file.providerId, [file], now).map((task) => (
+								<p class="mt-1 text-sm text-slate-700">{task.reason}</p>
+							))}
+						</li>
+					))
+				}
+			</ul>
+			<nav aria-label="Páginas de alertas" class="flex gap-3">
+				{
+					page > 1 && (
+						<Button href={`?page=${page - 1}`} variant="secondary">
+							Anterior
+						</Button>
+					)
+				}
+				{
+					files.length > size && (
+						<Button href={`?page=${page + 1}`} variant="secondary">
+							Siguiente
+						</Button>
+					)
+				}
+			</nav>
+		</Card>
+	</section>
+</InternalAdminLayout>
