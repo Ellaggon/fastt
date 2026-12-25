@@ -679,7 +679,18 @@ if (isTour) subtypeHeading = journey.logisticsLabel
 				const fd = new FormData(form)
 				const intent = readPlaybookNavIntent(fd, e.submitter)
 				const id = String(fd.get("productId") || "")
-				if (!validateTourForm()) return
+				if (!validateTourForm()) {
+					if (isTour && playbookGuided && intent === "exit") {
+						window.location.href = resolvePlaybookRedirectAfterSave(fd, {
+							productId: id,
+							currentStep: "subtype",
+							launchPath: `/product/${encodeURIComponent(id)}/location`,
+							launchStep: "location",
+							intent,
+						})
+					}
+					return
+				}
 				setState("loading")
 				setPlaybookSubmitBusy(form, true)
 
