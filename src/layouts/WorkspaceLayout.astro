@@ -4,7 +4,7 @@ import DashboardTopBar from "@/components/dashboard/DashboardTopBar.astro"
 import WorkspaceNavigationPending from "@/components/dashboard/WorkspaceNavigationPending.astro"
 import Layout from "@/layouts/Layout.astro"
 import { resolveWorkspaceShellContext } from "@/lib/dashboard/workspaceRequestContext"
-import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
+import { isLightweightHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import {
 	resolveWorkspaceNavigationScope,
 	resolveWorkspaceOperationalContext,
@@ -18,7 +18,7 @@ interface Props {
 const { title = "Workspace", productType = null } = Astro.props
 const pathname = Astro.url.pathname
 const currentPath = `${Astro.url.pathname}${Astro.url.search}`
-const traceEvaluation = isNetlifyHostingEvaluation(Astro.request)
+const traceEvaluation = isLightweightHostingEvaluation(Astro.request)
 const startedAt = performance.now()
 const trace = (stage: string) => {
 	if (traceEvaluation)

@@ -11,7 +11,7 @@ import { dashboardEntry } from "@/lib/auth/dashboard-entry"
 import { loadInternalPrincipal, principalHasPermission } from "@/lib/auth/internal-authorization"
 import { getProviderIdFromRequest } from "@/lib/auth/getProviderIdFromRequest"
 import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
-import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
+import { isLightweightHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import { buildAddRoomHref, resolveAddRoomPlaybookFromUrl } from "@/lib/playbook/add-room"
 import {
 	type ProductPreparationSummary,
@@ -50,7 +50,7 @@ import {
 } from "@/lib/workspace/verticalContext"
 
 const dashboardStartedAt = performance.now()
-const traceEvaluation = isNetlifyHostingEvaluation(Astro.request)
+const traceEvaluation = isLightweightHostingEvaluation(Astro.request)
 const dashboardStages = new Map<string, number>()
 const stage = (name: string) => {
 	const elapsedMs = performance.now() - dashboardStartedAt
