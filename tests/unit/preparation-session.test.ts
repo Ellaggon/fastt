@@ -54,7 +54,7 @@ describe("persistent preparation session contract", () => {
 		expect(hotelPrevious?.buildHref(hotelContext)).toContain("rate-1")
 
 		const tourContext = { productId: "tour-1", variantId: "slot-1", ratePlanId: "tour-rate-1" }
-		const tourPrevious = getPreviousTourLaunchStep("calendar")
+		const tourPrevious = getPreviousTourLaunchStep("tickets")
 		expect(tourPrevious?.buildHref(tourContext)).toContain("variantId=slot-1")
 		expect(tourPrevious?.buildHref(tourContext)).toContain("tour-rate-1")
 	})

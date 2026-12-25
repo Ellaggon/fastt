@@ -1,6 +1,7 @@
 ---
 import ProviderProfileForm from "@/components/provider/ProviderProfileForm.astro"
 import ProviderRegisterForm from "@/components/provider/ProviderRegisterForm.astro"
+import Card from "@/components/ui/Card.astro"
 import Notice from "@/components/ui/Notice.astro"
 import ProviderOnboardingLayout from "@/layouts/ProviderOnboardingLayout.astro"
 import { getProviderIdFromRequest } from "@/lib/auth/getProviderIdFromRequest"
@@ -75,20 +76,17 @@ const productNext = providerOnboardingProductCreateHref(vertical)
 <ProviderOnboardingLayout title={`Preparar ${serviceLabel} · Datos del negocio`}>
 	<div class="space-y-6">
 		<header class="space-y-3">
+			<p class="text-sm font-medium text-slate-400">
+				{needsIdentity ? "Paso 1 de 2 · Tu negocio" : "Paso 2 de 2 · Contacto y preferencias"}
+			</p>
 			<h1 class="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-				{
-					needsIdentity
-						? hasProvider
-							? `Completa quién ofrecerá tu ${serviceLabel}`
-							: `Crea tu negocio para ofrecer un ${serviceLabel}`
-						: `Prepara cómo operará tu ${serviceLabel}`
-				}
+				{needsIdentity ? "¿Cómo se llama tu negocio?" : "¿Cómo te contactamos?"}
 			</h1>
 			<p class="max-w-2xl text-sm leading-6 text-slate-300">
 				{
 					needsIdentity
-						? `Paso 1 de 2. Identifica quién ofrecerá el ${serviceLabel}; después definirás sus datos operativos.`
-						: `Paso 2 de 2. Define los datos operativos y después crearás el borrador de tu ${serviceLabel}.`
+						? `Este negocio ofrecerá tu ${serviceLabel} en Fastt.`
+						: `Añade un contacto y elige la moneda y el horario para tu ${serviceLabel}.`
 				}
 			</p>
 		</header>
@@ -96,7 +94,7 @@ const productNext = providerOnboardingProductCreateHref(vertical)
 		{
 			success === "identity_saved" && !needsIdentity ? (
 				<Notice variant="success" title="Datos del negocio guardados">
-					Ahora completa los datos operativos para crear el borrador de tu {serviceLabel}.
+					Continúa con el contacto y las preferencias de tu negocio.
 				</Notice>
 			) : null
 		}
@@ -109,11 +107,6 @@ const productNext = providerOnboardingProductCreateHref(vertical)
 				</Notice>
 			) : null
 		}
-		<Notice variant="info" title="Podrás guardar un borrador">
-			Guardar estos datos o crear la oferta no publica el servicio ni habilita reservas. Antes de
-			publicar, Fastt mostrará los requisitos pendientes del negocio y de la oferta, con la acción
-			para resolverlos.
-		</Notice>
 
 		{
 			needsIdentity && !holderStorageReady ? (
@@ -126,19 +119,21 @@ const productNext = providerOnboardingProductCreateHref(vertical)
 
 		{
 			!needsIdentity ? (
-				<ProviderProfileForm
-					isProviderAvailable={true}
-					profile={profile}
-					supportEmailRequired={true}
-					showRelatedDomains={false}
-					redirectTo={productNext}
-					cancelHref="/provider/onboarding?intent=provider&change=1"
-					draft={profileFlash}
-					fieldErrors={profileFlash?.errors}
-					onboarding={true}
-					serviceLabel={serviceLabel}
-					submitLabel={`Guardar y crear mi ${serviceLabel}`}
-				/>
+				<Card>
+					<ProviderProfileForm
+						isProviderAvailable={true}
+						profile={profile}
+						supportEmailRequired={true}
+						showRelatedDomains={false}
+						redirectTo={productNext}
+						cancelHref="/provider/onboarding?intent=provider&change=1"
+						draft={profileFlash}
+						fieldErrors={profileFlash?.errors}
+						onboarding={true}
+						serviceLabel={serviceLabel}
+						submitLabel={`Guardar y crear mi ${serviceLabel}`}
+					/>
+				</Card>
 			) : holderStorageReady ? (
 				<ProviderRegisterForm
 					provider={provider}
@@ -155,5 +150,12 @@ const productNext = providerOnboardingProductCreateHref(vertical)
 				/>
 			) : null
 		}
+		<p class="text-center text-xs leading-5 text-slate-400">
+			{
+				vertical === "tour"
+					? "Tu experiencia empieza como borrador. Tú decides cuándo publicarla."
+					: "Tu alojamiento empieza como borrador. Tú decides cuándo publicarlo."
+			}
+		</p>
 	</div>
 </ProviderOnboardingLayout>
