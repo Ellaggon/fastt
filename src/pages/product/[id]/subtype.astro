@@ -681,6 +681,7 @@ if (isTour) subtypeHeading = journey.logisticsLabel
 				const id = String(fd.get("productId") || "")
 				if (!validateTourForm()) {
 					if (isTour && playbookGuided && intent === "exit") {
+						draft.pause()
 						window.location.href = resolvePlaybookRedirectAfterSave(fd, {
 							productId: id,
 							currentStep: "subtype",
