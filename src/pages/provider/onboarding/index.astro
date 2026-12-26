@@ -32,7 +32,7 @@ const providerId = await getProviderIdFromRequest(Astro.request, user)
 const entry = await resolveProviderOnboardingEntryFromStorage({
 	providerId,
 	userId: user.id,
-	explicitProviderIntent: isProviderIntent && !isChangingService,
+	explicitProviderIntent: isProviderIntent,
 	selectedVertical: providerId ? null : isChangingService ? null : rememberedVertical,
 	choosingAdditionalLine: Boolean(providerId && isChangingService),
 })
@@ -50,8 +50,7 @@ const showContinue = entry.kind === "render-continue"
 						¿Qué quieres ofrecer en Fastt?
 					</h1>
 					<p class="max-w-2xl text-sm leading-6 text-slate-300">
-						Prepararás tu primer servicio paso a paso. Puedes guardar y volver después; solo se
-						publicará cuando completes sus requisitos.
+						Elige el servicio con el que quieres empezar.
 					</p>
 				</header>
 				<div class="grid gap-4 sm:grid-cols-2">
@@ -59,19 +58,23 @@ const showContinue = entry.kind === "render-continue"
 						<div class="space-y-2">
 							<h2 class="text-xl font-semibold text-slate-950">Alojamiento</h2>
 							<p class="text-sm leading-6 text-slate-600">
-								Para hoteles, hostales y establecimientos que venden habitaciones completas.
+								Hoteles, hostales y otros alojamientos por habitación.
 							</p>
 						</div>
-						<Button href={providerOnboardingBusinessHref("hotel")}>Preparar alojamiento</Button>
+						<Button href={providerOnboardingBusinessHref("hotel")}>
+							Empezar con un alojamiento
+						</Button>
 					</Card>
 					<Card className="flex min-h-52 flex-col justify-between gap-5 border-slate-700 bg-white p-6">
 						<div class="space-y-2">
 							<h2 class="text-xl font-semibold text-slate-950">Experiencias</h2>
 							<p class="text-sm leading-6 text-slate-600">
-								Para experiencias con participantes, horarios y cupos.
+								Tours, visitas y actividades con horarios y cupos.
 							</p>
 						</div>
-						<Button href={providerOnboardingBusinessHref("tour")}>Preparar experiencia</Button>
+						<Button href={providerOnboardingBusinessHref("tour")}>
+							Empezar con una experiencia
+						</Button>
 					</Card>
 				</div>
 				<p class="text-sm leading-6 text-slate-400">Podrás añadir otros servicios después.</p>
@@ -100,7 +103,7 @@ const showContinue = entry.kind === "render-continue"
 						Bienvenido a Fastt
 					</h1>
 					<p class="max-w-2xl text-sm leading-6 text-slate-300">
-						Elige cómo quieres continuar. Crear una cuenta no crea un negocio automáticamente.
+						¿Quieres ofrecer un servicio o buscar tu próximo viaje?
 					</p>
 				</header>
 				<div class="grid gap-4 sm:grid-cols-2">

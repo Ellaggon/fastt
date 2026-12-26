@@ -83,6 +83,7 @@ function restoreEntries(form: HTMLFormElement, entries: DraftEntry[], excludeNam
 export function bindPlaybookFormDraft(form: HTMLFormElement | null, options: DraftOptions) {
 	if (!form || options.enabled === false || typeof window === "undefined" || !storageAvailable()) {
 		return {
+			pause: () => false,
 			clear: () => {
 				if (typeof document !== "undefined")
 					document.dispatchEvent(new CustomEvent("fastt:playbook-saved", { detail: { form } }))
@@ -126,5 +127,16 @@ export function bindPlaybookFormDraft(form: HTMLFormElement | null, options: Dra
 	})
 	window.addEventListener("pagehide", save)
 
-	return { clear }
+	return {
+		clear,
+		pause: () => {
+			try {
+				save()
+			} catch {
+				return false
+			}
+			document.dispatchEvent(new CustomEvent("fastt:playbook-saved", { detail: { form } }))
+			return true
+		},
+	}
 }
