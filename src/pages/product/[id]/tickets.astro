@@ -406,6 +406,7 @@ const initialTickets = tickets.map((t) => ({
 				if (status) status.textContent = "Guardando participantes..."
 				try {
 					if (rows.length) await saveTickets()
+					document.getElementById("ticket-editor-list")?.setAttribute("data-playbook-busy", "false")
 					document.dispatchEvent(new Event("fastt:playbook-saved"))
 					window.location.href = exitAfterSave
 						? `/product/${encodeURIComponent(productId)}`
