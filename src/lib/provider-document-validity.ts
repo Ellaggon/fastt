@@ -20,13 +20,31 @@ export function isProviderDocumentExpired(expiresAt: Date | null | undefined, at
 	return expiresAt.getTime() < startOfToday
 }
 
+const bolivianTourExpiryKeys = new Set([
+	"bo.tour.guide_credential",
+	"bo.tour.operator_authorization",
+])
+
+type RenewalDocument = {
+	status: string
+	expiresAt?: Date | null
+	definition?: { key?: string } | null
+}
+
+export function usesBolivianTourExpiry(key?: string) {
+	return key !== undefined && bolivianTourExpiryKeys.has(key)
+}
+
 /** Operational reminder window, not a statutory validity period. */
 export function documentRenewalNotice(
-	document: { status: string; expiresAt?: Date | null },
+	document: RenewalDocument,
 	at = new Date()
 ): { kind: "expired" | "due_soon"; daysRemaining: number } | null {
 	if (document.status !== "verified") return null
-	return declaredExpiryNotice(document.expiresAt, at)
+	return declaredExpiryNotice(
+		document.expiresAt,
+		usesBolivianTourExpiry(document.definition?.key) ? documentCivilDay(at, "America/La_Paz") : at
+	)
 }
 
 function declaredExpiryNotice(
@@ -49,25 +67,15 @@ export function needsTourExpiryReview(
 		document.status === "verified" &&
 		!Number.isFinite(document.expiresAt?.getTime()) &&
 		definitions.some(
-			({ id, key }) =>
-				id === document.definitionVersionId &&
-				(key === "bo.tour.guide_credential" || key === "bo.tour.operator_authorization")
+			({ id, key }) => id === document.definitionVersionId && usesBolivianTourExpiry(key)
 		)
 	)
 }
 
-export function tourExpiryMessage(
-	doc: { status: string; expiresAt?: Date | null; definition?: { key?: string } | null },
-	today: Date
-) {
-	if (
-		!["bo.tour.guide_credential", "bo.tour.operator_authorization"].includes(
-			doc.definition?.key ?? ""
-		)
-	)
-		return null
+export function tourExpiryMessage(doc: RenewalDocument, at: Date) {
+	if (!usesBolivianTourExpiry(doc.definition?.key)) return null
 	if (doc.status !== "pending" && doc.status !== "verified") return null
-	const notice = declaredExpiryNotice(doc.expiresAt, today)
+	const notice = declaredExpiryNotice(doc.expiresAt, documentCivilDay(at, "America/La_Paz"))
 	if (!notice) return null
 	const prefix =
 		doc.status === "pending" ? "Vencimiento declarado, pendiente de revisión" : "Vencimiento"

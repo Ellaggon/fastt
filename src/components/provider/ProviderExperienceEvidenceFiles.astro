@@ -5,9 +5,9 @@ import {
 	presentEvidenceReview,
 } from "@/lib/documents/evidence-classification"
 import {
-	documentCivilDay,
 	documentRenewalNotice,
 	needsTourExpiryReview,
+	usesBolivianTourExpiry,
 } from "@/lib/provider-document-validity"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 import { presentEvidenceContext } from "@/lib/verification/document-list-presentation"
@@ -25,7 +25,7 @@ const {
 	resources: { id: string; name: string }[]
 }
 const { current, history } = documentVersionGroups(documents)
-const today = documentCivilDay(new Date(), "America/La_Paz")
+const now = new Date()
 const expiryFormat = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "UTC" })
 const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "America/La_Paz" })
 const renewHref = (id: string) => {
@@ -47,7 +47,10 @@ const renewHref = (id: string) => {
 	{
 		current.map((doc) => {
 			const review = presentEvidenceReview(doc)
-			const renewal = documentRenewalNotice(doc, today)
+			const definition =
+				doc.definition ?? definitions.find(({ id }) => id === doc.definitionVersionId)
+			const renewal = documentRenewalNotice({ ...doc, definition }, now)
+			const bolivianTour = usesBolivianTourExpiry(definition?.key)
 			const context = presentEvidenceContext({ document: doc, products, resources })
 			return (
 				<article class="space-y-3 border-t border-slate-200 py-4" data-evidence-file={doc.id}>
@@ -74,7 +77,9 @@ const renewHref = (id: string) => {
 							<>
 								<dt class="text-xs text-slate-500">Vencimiento</dt>
 								<dd class="mt-1">
-									{doc.expiresAt ? expiryFormat.format(doc.expiresAt) : "No informado"}
+									{doc.expiresAt
+										? (bolivianTour ? expiryFormat : fmt).format(doc.expiresAt)
+										: "No informado"}
 								</dd>
 							</>
 						</div>
@@ -85,7 +90,7 @@ const renewHref = (id: string) => {
 							</>
 						</div>
 					</dl>
-					{renewal && (
+					{bolivianTour && renewal && (
 						<p role="status" class="text-sm font-semibold text-amber-900">
 							{renewal.kind === "expired"
 								? "El documento venció. Carga su reemplazo."

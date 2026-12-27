@@ -4,7 +4,7 @@ import Button from "@/components/ui/Button.astro"
 import ProviderSettingsLayout from "@/layouts/ProviderSettingsLayout.astro"
 import { requireProviderSessionSurface } from "@/lib/auth/requireProvider"
 import { safeExperienceRequirementsReturn, safeVerificationReturn } from "@/lib/auth/returnTo"
-import { documentCivilDay, tourExpiryMessage } from "@/lib/provider-document-validity"
+import { tourExpiryMessage } from "@/lib/provider-document-validity"
 import { providerDocumentTypes, requiredKycDocumentTypes } from "@/lib/provider-documents"
 import { informationRequestPresentation } from "@/lib/provider-information-request-presentation"
 import { formatProviderRoleLabel } from "@/lib/provider-permissions"
@@ -70,11 +70,11 @@ const [model, reviewRequests] = await Promise.all([
 			})
 		: Promise.resolve(null),
 ])
-const today = documentCivilDay(new Date(), "America/La_Paz")
+const now = new Date()
 const notices =
 	model.canManageDocuments && model.navigation?.line !== "lodging"
 		? model.documents.flatMap((doc) => {
-				const message = tourExpiryMessage(doc, today)
+				const message = tourExpiryMessage(doc, now)
 				return message ? [`${doc.typeLabel} · ${message}`] : []
 			})
 		: []
