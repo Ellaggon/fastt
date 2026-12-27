@@ -76,7 +76,10 @@ Astro.response.headers.set("Cache-Control", "private, no-store")
 				if (!held) return
 				confirm.disabled = true
 				try {
-					const { response } = await submit("/api/booking/confirm", held)
+					const { response } = await submit("/api/booking/confirm", {
+						...held,
+						leadName: "Viajero de ensayo FAST",
+					})
 					if (response.ok) held = null
 				} catch {
 					result.textContent = "FAST no pudo obtener la respuesta de confirmación."
