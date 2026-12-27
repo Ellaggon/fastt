@@ -172,7 +172,9 @@ it.each([
 	try {
 		const sample = model(null)
 		sample.documents[0]!.expiresAt = new Date("2026-12-31")
-		sample.documentDefinitions[0]!.key = key
+		sample.documentDefinitions = [
+			{ id: "operator-v1", key, family: "tourism", label: "Habilitación turística del operador" },
+		]
 		const container = await AstroContainer.create()
 		for (const [instant, label] of [
 			["2027-01-01T03:59Z", beforeMidnight],
