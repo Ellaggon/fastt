@@ -58,6 +58,8 @@ describe("Workers rehearsal isolation", () => {
 	})
 
 	it("allows MFA verification and starts closed to writes unrelated to authentication", () => {
+		expect(isWorkersRehearsalRoute("GET", "/admin")).toBe(true)
+		expect(isWorkersRehearsalRoute("POST", "/admin")).toBe(false)
 		expect(isWorkersRehearsalRoute("POST", "/api/auth/mfa/verify")).toBe(true)
 		expect(isWorkersRehearsalRoute("POST", "/api/booking/confirm")).toBe(false)
 		expect(isWorkersRehearsalRoute("GET", "/api/cron/compliance-case-reconciliation")).toBe(false)

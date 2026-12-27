@@ -220,6 +220,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 		if (!isWorkersRehearsalRoute(context.request.method, path))
 			return new Response("Not available in rehearsal", { status: 404 })
 		if (path === "/") return context.redirect("/dashboard")
+		if (path === "/admin") return context.redirect("/admin/providers/tour-alerts")
 		return withWorkerRequestDatabase(connectionString, async () => {
 			const response = await appRequest(context, next)
 			return new Response(await response.arrayBuffer(), {

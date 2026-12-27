@@ -41,6 +41,7 @@ export function isWorkersRehearsalRoute(method: string, path: string) {
 			"/SignInPage",
 			"/auth/mfa",
 			"/api/auth/mfa/factors",
+			"/admin",
 			"/admin/providers/tour-alerts",
 		].includes(path)
 	}
