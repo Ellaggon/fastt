@@ -122,7 +122,7 @@ test("integrated evidence requires each block, both journeys and no selected ski
 		"step four: booking notifications persist retries",
 		...Array.from({ length: 5 }, (_, i) => `step four: operation ${i}`),
 		"step five: connected local commission workflow",
-		...Array.from({ length: 4 }, (_, i) => `step five: finance ${i}`),
+		...Array.from({ length: 5 }, (_, i) => `step five: finance ${i}`),
 		...Array.from({ length: 45 }, (_, i) => `one percent tour commission F5-0${(i % 8) + 1} ${i}`),
 		"step six: connected refund",
 		"step six: dispute blocks",

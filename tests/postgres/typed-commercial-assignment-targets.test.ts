@@ -86,10 +86,10 @@ describePostgres("typed commercial assignment targets", () => {
 	it("rejects a mismatched scope and an unknown typed target", async () => {
 		await expect(
 			sql`insert into "TaxFeeAssignment" ("id", "taxFeeDefinitionId", "scope", "providerTargetId") values (${`${prefix}-bad-shape`}, ${ids.taxDefinition}, 'product', ${ids.provider})`
-		).rejects.toThrow(/TaxFeeAssignment_typed_target_check/)
+		).rejects.toThrow(/TAX_FEE_ASSIGNMENT_PROVIDER_MISMATCH/)
 
 		await expect(
 			sql`insert into "PolicyAssignment" ("id", "policyGroupId", "category", "scope", "productTargetId") values (${`${prefix}-missing-target`}, ${ids.policyGroup}, 'Cancellation', 'product', 'missing-product')`
-		).rejects.toThrow(/PolicyAssignment_productTargetId_fk/)
+		).rejects.toThrow(/POLICY_ASSIGNMENT_PROVIDER_MISMATCH/)
 	})
 })

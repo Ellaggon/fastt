@@ -170,6 +170,7 @@ export {
 	TourOperationalResource,
 	TourPrivateRequest,
 	TourResourceAssignment,
+	TourServiceEvent,
 	TourSlotProfile,
 	TourTicketType,
 	User,

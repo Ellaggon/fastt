@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { prepareLaPazReviewPackage } from "@/lib/commercial-policy/la-paz-review-package"
+import { validateDocumentCapture } from "@/shared/domain/document-definition"
 
 describe("La Paz administrative review preparation", () => {
 	it("prepares validated specific definitions without activation or synthetic references", () => {
@@ -18,6 +19,28 @@ describe("La Paz administrative review preparation", () => {
 		expect(result.definitions[0]?.capture.expiresAt).toBe("required")
 		expect(result.ruleDefinitions.regulated_place).toEqual(["bo.tour.route_applicability_review"])
 		expect(result.ruleDefinitions.platform_standards).toEqual(["bo.tour.operational_safety", "bo.tour.liability_insurance"])
+	})
+	it("requires the documented expiration of a guide credential or operator authorization", () => {
+		const { definitions } = prepareLaPazReviewPackage()
+		for (const key of ["bo.tour.guide_credential", "bo.tour.operator_authorization"]) {
+			const definition = definitions.find((item) => item.key === key)!
+			const input = {
+				issuer: "Autoridad turística",
+				issuedAt: new Date("2026-11-08"),
+				subjectType: definition.capture.allowedSubjectTypes[0],
+				subjectReference: "synthetic-subject",
+				scopeTypes: ["territory", "activity"],
+			}
+			expect(() => validateDocumentCapture(definition.capture, input)).toThrow(
+				"document_expiresAt_required"
+			)
+			expect(() =>
+				validateDocumentCapture(definition.capture, {
+					...input,
+					expiresAt: new Date("2029-11-08"),
+				})
+			).not.toThrow()
+		}
 	})
 	it("keeps unresolved applicability and sufficiency in human review", () => {
 		const { humanReview, limitations } = prepareLaPazReviewPackage()

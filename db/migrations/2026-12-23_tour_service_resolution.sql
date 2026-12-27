@@ -1,0 +1,3 @@
+ALTER TABLE "TourServiceEvent" ADD COLUMN "disputeId" text, ADD COLUMN "decision" text, ADD COLUMN "evidenceRef" text, ADD COLUMN "reason" text;
+ALTER TABLE "TourServiceEvent" DROP CONSTRAINT "TourServiceEvent_kind_check";
+ALTER TABLE "TourServiceEvent" ADD CONSTRAINT "TourServiceEvent_kind_check" CHECK ((("kind" IN ('reported', 'confirmed', 'disputed') AND "decision" IS NULL AND "disputeId" IS NULL AND "reason" IS NULL AND "evidenceRef" IS NULL) OR ("kind" = 'resolved' AND "decision" IS NOT NULL AND "decision" IN ('completed','excluded','provider_failure') AND "disputeId" IS NOT NULL AND "reason" IS NOT NULL AND length(trim("reason")) BETWEEN 12 AND 800 AND "evidenceRef" IS NOT NULL AND length(trim("evidenceRef")) BETWEEN 3 AND 160)));

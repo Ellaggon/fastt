@@ -603,7 +603,7 @@ if (isTour) subtypeHeading = journey.logisticsLabel
 						.join(" ")
 			}
 			form.querySelector("[data-experience-duration]")?.addEventListener("input", syncDuration)
-			function validateTourForm() {
+			function validateTourForm({ quiet = false } = {}) {
 				syncDuration()
 				if (!isTour) return true
 				const values = {
@@ -627,6 +627,7 @@ if (isTour) subtypeHeading = journey.logisticsLabel
 							: `Agrega al menos ${programMinimum} ${programMinimum === 1 ? "momento" : "momentos"}, uno por línea.`,
 					includes: values.includes.length ? "" : "Agrega al menos una inclusión.",
 				}
+				if (quiet) return Object.values(errors).every((message) => !message)
 				setFieldError("duration", "durationError", errors.duration)
 				setFieldError("durationHours", "durationMinutesError", errors.durationMinutes)
 				setFieldError("tourItinerary", "tourItineraryError", errors.itinerary)
@@ -679,7 +680,21 @@ if (isTour) subtypeHeading = journey.logisticsLabel
 				const fd = new FormData(form)
 				const intent = readPlaybookNavIntent(fd, e.submitter)
 				const id = String(fd.get("productId") || "")
-				if (!validateTourForm()) return
+				const pausing = isTour && playbookGuided && intent === "exit"
+				if (!validateTourForm({ quiet: pausing })) {
+					if (pausing && draft.pause()) {
+						window.location.href = resolvePlaybookRedirectAfterSave(fd, {
+							productId: id,
+							currentStep: "subtype",
+							launchPath: `/product/${encodeURIComponent(id)}/location`,
+							launchStep: "location",
+							intent,
+						})
+					} else if (pausing) {
+						setState("error", "No pudimos guardar el borrador en este navegador.")
+					}
+					return
+				}
 				setState("loading")
 				setPlaybookSubmitBusy(form, true)
 

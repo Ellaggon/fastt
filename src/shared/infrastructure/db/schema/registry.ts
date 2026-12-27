@@ -160,7 +160,13 @@ export const databaseTablesByDomain = {
 		"FiscalChannelPublication",
 		"BookingTaxFee",
 	],
-	booking: ["Booking", "BookingVoucher", "BookingLineItem", "BookingPolicySnapshot"],
+	booking: [
+		"Booking",
+		"BookingVoucher",
+		"BookingLineItem",
+		"BookingPolicySnapshot",
+		"TourServiceEvent",
+	],
 	financial: [
 		"CommercialAgreementTemplate",
 		"CommercialAgreementTemplateApproval",

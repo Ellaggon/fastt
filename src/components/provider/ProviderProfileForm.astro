@@ -26,7 +26,6 @@ const Wrapper = embedded ? "div" : "form"
 const value = (field: string, fallback = "") => String(draft?.values?.[field] ?? fallback)
 const fieldError = (field: string) =>
 	fieldErrors?.[field] ? providerFormErrorMessage(field, String(fieldErrors[field])) : ""
-const onboardingIntro = `Estos datos te permiten preparar el calendario y los precios de tu ${serviceLabel}. Guardarlos te lleva a crear su borrador; todavía no lo publica ni habilita reservas.`
 const settingsProfile = embedded && !onboarding
 ---
 
@@ -42,21 +41,18 @@ const settingsProfile = embedded && !onboarding
 			{redirectTo && !embedded ? (
 				<Input type="hidden" name="onboardingNext" value={redirectTo} />
 			) : null}
-			{settingsProfile ? null : (
+			{settingsProfile || onboarding ? null : (
 				<p class="text-sm leading-6 text-slate-600">
-					{onboarding
-						? onboardingIntro
-						: "Estos campos alinean reservas, calendario y comunicaciones. La identidad fiscal, payouts e integraciones viven en sus propias secciones."}
+					Estos campos alinean reservas, calendario y comunicaciones. La identidad fiscal, payouts e
+					integraciones viven en sus propias secciones.
 				</p>
 			)}
-			<div class={settingsProfile ? "grid gap-5 md:grid-cols-2" : "space-y-6"}>
+			<div class={settingsProfile || onboarding ? "grid gap-5 sm:grid-cols-2" : "space-y-6"}>
 				<FormField
 					label="Zona horaria"
 					htmlFor="timezone"
 					required
-					description={
-						onboarding ? "Define las horas de las salidas o la disponibilidad." : undefined
-					}
+					description={onboarding ? "Se usará para tus horarios y disponibilidad." : undefined}
 					error={fieldError("timezone")}
 				>
 					<Select id="timezone" name="timezone" required hasError={Boolean(fieldError("timezone"))}>
@@ -66,24 +62,24 @@ const settingsProfile = embedded && !onboarding
 								value("timezone", profile?.timezone ?? "America/La_Paz") === "America/La_Paz"
 							}
 						>
-							America/La_Paz
+							Bolivia · La Paz
 						</option>
 						<option
 							value="America/New_York"
 							selected={value("timezone", profile?.timezone ?? "") === "America/New_York"}
 						>
-							America/New_York
+							Estados Unidos · Nueva York
 						</option>
 						<option
 							value="Europe/Madrid"
 							selected={value("timezone", profile?.timezone ?? "") === "Europe/Madrid"}
 						>
-							Europe/Madrid
+							España · Madrid
 						</option>
 					</Select>
 				</FormField>
 				<FormField
-					label="Moneda por defecto"
+					label="Moneda de los precios"
 					htmlFor="defaultCurrency"
 					required
 					description={
@@ -101,29 +97,29 @@ const settingsProfile = embedded && !onboarding
 							value="BOB"
 							selected={value("defaultCurrency", profile?.defaultCurrency ?? "BOB") === "BOB"}
 						>
-							BOB
+							Bolivianos (BOB)
 						</option>
 						<option
 							value="USD"
 							selected={value("defaultCurrency", profile?.defaultCurrency ?? "") === "USD"}
 						>
-							USD
+							Dólares (USD)
 						</option>
 						<option
 							value="EUR"
 							selected={value("defaultCurrency", profile?.defaultCurrency ?? "") === "EUR"}
 						>
-							EUR
+							Euros (EUR)
 						</option>
 					</Select>
 				</FormField>
 				<FormField
-					label="Correo de soporte"
+					label="Correo de contacto"
 					htmlFor="supportEmail"
 					required={supportEmailRequired}
 					description={
 						onboarding
-							? "Fastt y los viajeros lo usarán para asuntos de reserva. Te lo pedimos ahora para dejarlo listo antes de publicar y aceptar reservas."
+							? "Aquí recibirás los mensajes sobre tus reservas."
 							: "Lo usaremos para comunicaciones operativas y reservas."
 					}
 					error={fieldError("supportEmail")}
@@ -138,13 +134,14 @@ const settingsProfile = embedded && !onboarding
 					/>
 				</FormField>
 				<FormField
-					label="Teléfono de soporte"
+					label="Teléfono de contacto (opcional)"
 					htmlFor="supportPhone"
 					description={onboarding ? "Opcional; puede ayudar a coordinar la operación." : undefined}
 					error={fieldError("supportPhone")}
 				>
 					<Input
 						id="supportPhone"
+						type="tel"
 						name="supportPhone"
 						value={value("supportPhone", profile?.supportPhone ?? "")}
 						hasError={Boolean(fieldError("supportPhone"))}

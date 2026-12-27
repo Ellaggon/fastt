@@ -4,16 +4,29 @@ import {
 	documentVersionGroups,
 	presentEvidenceReview,
 } from "@/lib/documents/evidence-classification"
-import { documentRenewalNotice } from "@/lib/provider-document-validity"
+import {
+	documentRenewalNotice,
+	needsTourExpiryReview,
+	usesBolivianTourExpiry,
+} from "@/lib/provider-document-validity"
 import type { ProviderDocumentRecord } from "@/lib/provider-documents"
 import { presentEvidenceContext } from "@/lib/verification/document-list-presentation"
-const { documents, canManage, products, resources } = Astro.props as {
+const {
+	documents,
+	canManage,
+	products,
+	resources,
+	definitions = [],
+} = Astro.props as {
+	definitions?: { id: string; key?: string }[]
 	documents: ProviderDocumentRecord[]
 	canManage: boolean
 	products: { id: string; name: string | null }[]
 	resources: { id: string; name: string }[]
 }
 const { current, history } = documentVersionGroups(documents)
+const now = new Date()
+const expiryFormat = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "UTC" })
 const fmt = new Intl.DateTimeFormat("es-BO", { dateStyle: "medium", timeZone: "America/La_Paz" })
 const renewHref = (id: string) => {
 	const target = new URL(Astro.url)
@@ -34,6 +47,10 @@ const renewHref = (id: string) => {
 	{
 		current.map((doc) => {
 			const review = presentEvidenceReview(doc)
+			const definition =
+				doc.definition ?? definitions.find(({ id }) => id === doc.definitionVersionId)
+			const renewal = documentRenewalNotice({ ...doc, definition }, now)
+			const bolivianTour = usesBolivianTourExpiry(definition?.key)
 			const context = presentEvidenceContext({ document: doc, products, resources })
 			return (
 				<article class="space-y-3 border-t border-slate-200 py-4" data-evidence-file={doc.id}>
@@ -59,7 +76,11 @@ const renewHref = (id: string) => {
 						<div>
 							<>
 								<dt class="text-xs text-slate-500">Vencimiento</dt>
-								<dd class="mt-1">{doc.expiresAt ? fmt.format(doc.expiresAt) : "No informado"}</dd>
+								<dd class="mt-1">
+									{doc.expiresAt
+										? (bolivianTour ? expiryFormat : fmt).format(doc.expiresAt)
+										: "No informado"}
+								</dd>
 							</>
 						</div>
 						<div>
@@ -69,6 +90,20 @@ const renewHref = (id: string) => {
 							</>
 						</div>
 					</dl>
+					{bolivianTour && renewal && (
+						<p role="status" class="text-sm font-semibold text-amber-900">
+							{renewal.kind === "expired"
+								? "El documento venció. Carga su reemplazo."
+								: renewal.daysRemaining === 0
+									? "El documento vence hoy."
+									: `El documento vence en ${renewal.daysRemaining} días.`}
+						</p>
+					)}
+					{needsTourExpiryReview(doc, definitions) && (
+						<p class="text-sm font-semibold text-amber-900">
+							Falta confirmar el vencimiento. Revisa la fecha con el emisor antes de renovar.
+						</p>
+					)}
 					{doc.reviewNotes && (
 						<p class="text-sm whitespace-pre-wrap text-slate-700">
 							<strong>
@@ -89,7 +124,7 @@ const renewHref = (id: string) => {
 								Abrir archivo seguro
 							</Button>
 						)}
-						{canManage && (doc.status === "rejected" || documentRenewalNotice(doc)) && (
+						{canManage && (doc.status === "rejected" || renewal) && (
 							<Button href={renewHref(doc.id)} variant="secondary" size="sm">
 								{doc.status === "rejected" ? "Reemplazar documento" : "Renovar documento"}
 							</Button>

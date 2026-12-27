@@ -64,31 +64,27 @@ const listboxId = id ? `${id}-listbox` : undefined
 </div>
 
 <script>
+	type DismissReason = "outside" | "escape" | "other"
+	function dismissOpenSelects(reason: DismissReason, target: EventTarget | null = null) {
+		document.querySelectorAll('[data-fastt-select][data-open="true"]').forEach((rootEl) => {
+			rootEl.dispatchEvent(new CustomEvent("fastt:select-dismiss", { detail: { reason, target } }))
+		})
+	}
+
 	function bindFasttSelectDismissals() {
 		if (document.documentElement.dataset.fasttSelectDismissals === "1") return
 		document.documentElement.dataset.fasttSelectDismissals = "1"
 
 		document.addEventListener("click", (event) => {
-			document.querySelectorAll('[data-fastt-select][data-open="true"]').forEach((rootEl) => {
-				if (!(rootEl instanceof HTMLElement)) return
-				if (event.target instanceof Node && rootEl.contains(event.target)) return
-				rootEl.dataset.open = "false"
-				rootEl.querySelector("[data-fastt-select-menu]")?.classList.add("hidden")
-				rootEl.querySelector("[data-fastt-select-trigger]")?.setAttribute("aria-expanded", "false")
-			})
+			dismissOpenSelects("outside", event.target)
 		})
+		document.addEventListener("focusin", (event) => dismissOpenSelects("outside", event.target))
 
 		document.addEventListener("keydown", (event) => {
 			if (event.key !== "Escape") return
-			document.querySelectorAll('[data-fastt-select][data-open="true"]').forEach((rootEl) => {
-				if (!(rootEl instanceof HTMLElement)) return
-				rootEl.dataset.open = "false"
-				rootEl.querySelector("[data-fastt-select-menu]")?.classList.add("hidden")
-				const trigger = rootEl.querySelector("[data-fastt-select-trigger]")
-				trigger?.setAttribute("aria-expanded", "false")
-				if (trigger instanceof HTMLElement) trigger.focus()
-			})
+			dismissOpenSelects("escape")
 		})
+		document.addEventListener("astro:before-swap", () => dismissOpenSelects("other"))
 	}
 
 	function initFasttSelects(root: ParentNode = document) {
@@ -122,10 +118,19 @@ const listboxId = id ? `${id}-listbox` : undefined
 
 			const positionMenu = () => {
 				const rect = trigger.getBoundingClientRect()
+				const gap = 4
+				const padding = 8
+				const below = Math.max(0, window.innerHeight - rect.bottom - gap - padding)
+				const above = Math.max(0, rect.top - gap - padding)
+				const openAbove = below < Math.min(menu.scrollHeight, 256) && above > below
+				const maxHeight = Math.min(openAbove ? above : below, window.innerHeight / 2, 256)
+				const width = Math.min(rect.width, window.innerWidth - padding * 2)
 				menu.style.position = "fixed"
-				menu.style.top = `${Math.round(rect.bottom + 4)}px`
-				menu.style.left = `${Math.round(rect.left)}px`
-				menu.style.width = `${Math.round(rect.width)}px`
+				menu.style.boxSizing = "border-box"
+				menu.style.maxHeight = `${Math.round(maxHeight)}px`
+				menu.style.left = `${Math.round(Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding)))}px`
+				menu.style.width = `${Math.round(width)}px`
+				menu.style.top = `${Math.round(openAbove ? rect.top - gap - menu.getBoundingClientRect().height : rect.bottom + gap)}px`
 				menu.style.zIndex = "300"
 			}
 
@@ -139,9 +144,11 @@ const listboxId = id ? `${id}-listbox` : undefined
 
 			const unmountMenuPortal = () => {
 				menu.style.position = ""
+				menu.style.boxSizing = ""
 				menu.style.top = ""
 				menu.style.left = ""
 				menu.style.width = ""
+				menu.style.maxHeight = ""
 				menu.style.zIndex = ""
 				if (menu.parentElement === document.body && menuAnchor) {
 					menuAnchor.parentElement?.insertBefore(menu, menuAnchor.nextSibling)
@@ -150,8 +157,18 @@ const listboxId = id ? `${id}-listbox` : undefined
 
 			const onViewportChange = (event: Event) => {
 				if (rootEl.dataset.open !== "true") return
-				if (rootEl.dataset.closeOnScroll === "true" && event.type === "scroll") {
-					if (event.target instanceof Node && menu.contains(event.target)) return
+				if (event.type === "scroll" && event.target instanceof Node && menu.contains(event.target))
+					return
+				const rect = trigger.getBoundingClientRect()
+				const outsideViewport =
+					rect.width === 0 ||
+					rect.height === 0 ||
+					rect.bottom <= 0 ||
+					rect.top >= window.innerHeight
+				if (
+					outsideViewport ||
+					(rootEl.dataset.closeOnScroll === "true" && event.type === "scroll")
+				) {
 					const restoreFocus = menu.contains(document.activeElement)
 					setOpen(false)
 					if (restoreFocus) trigger.focus({ preventScroll: true })
@@ -209,6 +226,7 @@ const listboxId = id ? `${id}-listbox` : undefined
 			}
 
 			const setOpen = (open: boolean) => {
+				if (open) dismissOpenSelects("other", rootEl)
 				rootEl.dataset.open = open ? "true" : "false"
 				menu.classList.toggle("hidden", !open)
 				trigger.setAttribute("aria-expanded", open ? "true" : "false")
@@ -228,8 +246,25 @@ const listboxId = id ? `${id}-listbox` : undefined
 				}
 				const currentIndex = select.selectedIndex
 				const activeButton = menu.querySelector<HTMLButtonElement>(`[data-index="${currentIndex}"]`)
-				activeButton?.scrollIntoView({ block: "nearest" })
+				if (activeButton) scrollMenuOptionIntoView(activeButton)
 			}
+
+			const scrollMenuOptionIntoView = (option: HTMLElement) => {
+				const optionRect = option.getBoundingClientRect()
+				const menuRect = menu.getBoundingClientRect()
+				if (optionRect.top < menuRect.top) menu.scrollTop -= menuRect.top - optionRect.top
+				else if (optionRect.bottom > menuRect.bottom)
+					menu.scrollTop += optionRect.bottom - menuRect.bottom
+			}
+
+			rootEl.addEventListener("fastt:select-dismiss", (event) => {
+				const { reason, target } = (
+					event as CustomEvent<{ reason: DismissReason; target: EventTarget | null }>
+				).detail
+				if (target instanceof Node && (rootEl.contains(target) || menu.contains(target))) return
+				setOpen(false)
+				if (reason === "escape") trigger.focus({ preventScroll: true })
+			})
 
 			const chooseIndex = (index: number) => {
 				const option = options()[index]
@@ -239,7 +274,7 @@ const listboxId = id ? `${id}-listbox` : undefined
 				syncLabel()
 				renderMenu()
 				setOpen(false)
-				trigger.focus()
+				trigger.focus({ preventScroll: true })
 			}
 			rootEl.addEventListener("fastt:dispose", () => setOpen(false))
 
@@ -256,8 +291,8 @@ const listboxId = id ? `${id}-listbox` : undefined
 				})
 				const activeButton = menu.querySelector<HTMLButtonElement>(`[data-index="${activeIndex}"]`)
 				activeButton?.setAttribute("data-active", "true")
-				activeButton?.focus()
-				activeButton?.scrollIntoView({ block: "nearest" })
+				activeButton?.focus({ preventScroll: true })
+				if (activeButton) scrollMenuOptionIntoView(activeButton)
 			}
 
 			renderMenu()
@@ -294,7 +329,7 @@ const listboxId = id ? `${id}-listbox` : undefined
 				if (event.key === "Escape") {
 					event.preventDefault()
 					setOpen(false)
-					trigger.focus()
+					trigger.focus({ preventScroll: true })
 					return
 				}
 				if (event.key === "ArrowDown") {

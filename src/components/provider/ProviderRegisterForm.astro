@@ -63,19 +63,21 @@ const bodyProps = {
 		</ProviderSettingsHubCard>
 	) : (
 		<section class="space-y-4">
-			<header class="space-y-1">
-				<p class="text-xs font-semibold tracking-[0.18em] text-slate-500 uppercase">
-					{onboarding ? "Paso 1 de 2" : "Configuración del proveedor"}
-				</p>
-				<h2 class="text-lg font-semibold text-slate-100">
-					{onboarding ? `Datos de tu ${serviceLabel}` : "Identidad comercial"}
-				</h2>
-				<p class="text-sm text-slate-300">
-					{onboarding
-						? `Primero identifica quién ofrecerá el ${serviceLabel}. Después definirás cómo se preparará.`
-						: "Define cómo se reconoce el negocio dentro de Fastt y en los controles internos."}
-				</p>
-			</header>
+			{!onboarding && (
+				<header class="space-y-1">
+					<p class="text-xs font-semibold tracking-[0.18em] text-slate-500 uppercase">
+						{onboarding ? "Paso 1 de 2" : "Configuración del proveedor"}
+					</p>
+					<h2 class="text-lg font-semibold text-slate-100">
+						{onboarding ? `Datos de tu ${serviceLabel}` : "Identidad comercial"}
+					</h2>
+					<p class="text-sm text-slate-300">
+						{onboarding
+							? `Primero identifica quién ofrecerá el ${serviceLabel}. Después definirás cómo se preparará.`
+							: "Define cómo se reconoce el negocio dentro de Fastt y en los controles internos."}
+					</p>
+				</header>
+			)}
 			<Card>
 				<Wrapper
 					method={embedded ? undefined : "POST"}

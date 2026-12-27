@@ -1,3 +1,5 @@
+import { resolveProviderOnboardingEntryFromStorage } from "@/lib/onboarding/providerOnboardingEntry"
+import { tourPreparationNextHref } from "@/lib/playbook/launch-tour"
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest"
 import {
 	db,
@@ -138,6 +140,51 @@ describe("B4 PostgreSQL sessions", () => {
 		expect(saved.ratePlanId).toBe(ra)
 		expect(saved.lastPath).toContain(`variantId=${va}`)
 	})
+
+	it("resumes the persisted draft through onboarding and continues without creating another product", async () => {
+		await savePreparationSession(input())
+		const resume = () =>
+			resolveProviderOnboardingEntryFromStorage({
+				providerId: auth.providerId,
+				userId: auth.userId,
+				explicitProviderIntent: true,
+				selectedVertical: null,
+			})
+		const entry = await resume()
+		expect(entry).toMatchObject({ kind: "redirect", reason: "active_preparation_session" })
+		if (entry.kind !== "redirect") throw new Error("Expected a saved preparation session")
+		const destination = new URL(entry.href, "https://fastt.test")
+		expect(destination.pathname).toBe(`/product/${a}/presentation`)
+		expect(destination.searchParams.get("variantId")).toBe(va)
+		expect(destination.searchParams.get("ratePlanId")).toBe(ra)
+		const nextHref = tourPreparationNextHref(
+			destination.searchParams,
+			{ productId: a, variantId: va, ratePlanId: ra },
+			"create"
+		)
+		const next = new URL(nextHref, "https://fastt.test")
+		expect(next.pathname).toBe(`/product/${a}/subtype`)
+		await savePreparationSession({
+			...input(),
+			stepId: "subtype",
+			lastPath: nextHref,
+		})
+		const continued = await resume()
+		expect(continued).toMatchObject({ kind: "redirect", reason: "active_preparation_session" })
+		if (continued.kind !== "redirect") throw new Error("Expected the continued session")
+		const returned = new URL(continued.href, "https://fastt.test")
+		expect(returned.pathname).toBe(next.pathname)
+		expect(returned.searchParams.get("variantId")).toBe(va)
+		expect(returned.searchParams.get("ratePlanId")).toBe(ra)
+		expect(await rows()).toHaveLength(1)
+		expect(
+			await db
+				.select({ id: Product.id })
+				.from(Product)
+				.where(eq(Product.providerId, auth.providerId))
+		).toHaveLength(2)
+	})
+
 	it("ignores a delayed pagehide without losing the newest step", async () => {
 		const older = new Date(Date.now() - 1000)
 		await savePreparationSession({ ...input(), stepId: "images", lastPath: `/product/${a}/images` })

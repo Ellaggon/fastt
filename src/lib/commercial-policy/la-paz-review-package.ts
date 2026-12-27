@@ -73,7 +73,8 @@ export function prepareLaPazReviewPackage() {
 					version: 1,
 					issuer: "required",
 					issuedAt: "required",
-					expiresAt: "optional",
+					expiresAt:
+						family === "tourism" || family === "operational_resources" ? "required" : "optional",
 					allowedSubjectTypes: personal ? ["person"] : ["provider", "legal_entity", "person"],
 					issuerCountries: [],
 					requiredScopes: scoped ? ["territory", "activity"] : [],

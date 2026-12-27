@@ -42,6 +42,14 @@ function evidence(overrides: Partial<ProviderDocumentRecord> = {}): ProviderDocu
 }
 
 describe("provider document evidence scope", () => {
+	it("rejects overflowing civil dates without changing leap days", () => {
+		expect(() => parseProviderDocumentEvidence({ expiresAt: "2027-02-29" })).toThrow(
+			"invalid_document_expires_at"
+		)
+		expect(
+			parseProviderDocumentEvidence({ expiresAt: "2028-02-29" }).expiresAt?.toISOString()
+		).toBe("2028-02-29T23:59:59.999Z")
+	})
 	it("rejects a licence or insurance that names no product, person, territory or activity", () => {
 		expect(() =>
 			parseProviderDocumentEvidence({

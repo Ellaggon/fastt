@@ -5,11 +5,20 @@ import FormField from "@/components/ui/FormField.astro"
 import Input from "@/components/ui/Input.astro"
 import Select from "@/components/ui/Select.astro"
 import Textarea from "@/components/ui/Textarea.astro"
-import { db, desc, DocumentDefinitionVersion } from "@/shared/infrastructure/db/compat"
+import { policyFamilies, policyFamilyLabels } from "@/lib/commercial-policy/composition"
+import { documentCaptureSchema } from "@/shared/domain/document-definition"
+import {
+	db,
+	desc,
+	DocumentDefinition,
+	DocumentDefinitionVersion,
+	eq,
+} from "@/shared/infrastructure/db/compat"
 const { canEdit = false, canPublish = false } = Astro.props
 const versions = await db
-	.select()
+	.select({ definition: DocumentDefinitionVersion, key: DocumentDefinition.key })
 	.from(DocumentDefinitionVersion)
+	.innerJoin(DocumentDefinition, eq(DocumentDefinition.id, DocumentDefinitionVersion.definitionId))
 	.orderBy(desc(DocumentDefinitionVersion.createdAt))
 	.limit(100)
 const fieldRules = [
@@ -26,13 +35,16 @@ const subjects = [
 ]
 ---
 
-<section class="space-y-4 border-t border-slate-200 pt-6" aria-labelledby="document-catalog-title">
-	<h2 id="document-catalog-title" class="text-lg font-semibold text-slate-900">
+<section
+	class="space-y-4 border-t border-slate-800 pt-6 text-slate-100"
+	aria-labelledby="document-catalog-title"
+>
+	<h2 id="document-catalog-title" class="text-lg font-semibold text-slate-100">
 		Catálogo documental
 	</h2>
 	{
 		canEdit && (
-			<details class="fastt-soft-box border border-slate-200 bg-white p-4">
+			<details class="fastt-soft-box border border-slate-200 bg-white p-4 text-slate-950">
 				<summary class="cursor-pointer text-sm font-semibold">Nueva definición o versión</summary>
 				<form
 					action="/api/admin/document-definitions"
@@ -59,6 +71,9 @@ const subjects = [
 									<option value="insurance">Seguro</option>
 									<option value="ownership_proof">Titularidad del inmueble</option>
 									<option value="address_proof">Domicilio</option>
+									{policyFamilies.map((family) => (
+										<option value={family}>{policyFamilyLabels[family]}</option>
+									))}
 								</>
 							</Select>
 						</FormField>
@@ -130,20 +145,40 @@ const subjects = [
 	}
 	{
 		!versions.length && (
-			<p class="text-sm text-slate-500">No hay definiciones documentales configuradas.</p>
+			<p class="text-sm text-slate-300">No hay definiciones documentales configuradas.</p>
 		)
 	}
-	<ul class="divide-y divide-slate-200">
+	<ul class="divide-y divide-slate-800">
 		{
-			versions.map((version) => (
+			versions.map(({ definition: version, key }) => (
 				<li class="flex flex-wrap items-center justify-between gap-3 py-4">
 					<div>
 						<>
-							<p class="font-medium text-slate-900">
-								{version.label} <span class="text-xs text-slate-500">v{version.version}</span>
+							<p class="font-medium text-slate-100">
+								{version.label} <span class="text-xs text-slate-400">v{version.version}</span>
 							</p>
-							<p class="text-sm text-slate-600">{version.description}</p>
-							<span class="text-xs text-slate-500">
+							<p class="text-sm text-slate-300">{version.description}</p>
+							<dl class="mt-1 space-y-1 text-xs text-slate-300">
+								<div class="flex flex-wrap gap-2">
+									<dt class="font-medium">Clave estable</dt>
+									<dd>{key}</dd>
+								</div>
+								<div class="flex flex-wrap gap-2">
+									<dt class="font-medium">Familia</dt>
+									<dd>{version.family}</dd>
+								</div>
+								<div class="flex flex-wrap gap-2">
+									<dt class="font-medium">Vencimiento</dt>
+									<dd>
+										{fieldRules.find(
+											(rule) =>
+												rule.value ===
+												documentCaptureSchema.safeParse(version.captureJson).data?.expiresAt
+										)?.label ?? "Configuración pendiente"}
+									</dd>
+								</div>
+							</dl>
+							<span class="text-xs text-slate-400">
 								{version.status === "draft"
 									? "Borrador"
 									: version.status === "published"
@@ -168,7 +203,7 @@ const subjects = [
 							<Button type="submit" variant="secondary">
 								{version.status === "draft" ? "Publicar definición" : "Retirar"}
 							</Button>
-							<p role="status" data-agreement-feedback class="text-sm text-slate-600" />
+							<p role="status" data-agreement-feedback class="text-sm text-slate-300" />
 						</form>
 					)}
 				</li>

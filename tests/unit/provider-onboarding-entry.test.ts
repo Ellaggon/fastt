@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
 
+import { tourPreparationNextHref } from "@/lib/playbook/launch-tour"
+import { resolveTourPlaybookContext } from "@/lib/playbook/tour-playbook-context"
+
 import { resolveProviderOnboardingEntry } from "@/lib/onboarding/providerOnboardingEntry"
 
 const base = {
@@ -41,17 +44,25 @@ describe("provider onboarding entry", () => {
 		})
 	})
 
-	it("returns an existing first draft to its guided preparation instead of the dashboard", () => {
-		expect(
-			resolveProviderOnboardingEntry({
-				...base,
-				hasProvider: true,
-				firstProduct: { id: "tour-1", productType: "Tour", publicationState: "draft" },
-			})
-		).toMatchObject({
-			kind: "redirect",
-			href: "/product/tour-1/content?playbook=launch-tour&step=content&flow=create",
+	it("resumes a first draft in presentation and continues preparing the same experience", () => {
+		const entry = resolveProviderOnboardingEntry({
+			...base,
+			hasProvider: true,
+			firstProduct: { id: "tour-1", productType: "Tour", publicationState: "draft" },
 		})
+		expect(entry).toMatchObject({
+			kind: "redirect",
+			href: "/product/tour-1/presentation?playbook=launch-tour&step=create&flow=create&tourFlowVersion=2",
+		})
+		if (entry.kind !== "redirect") throw new Error("Expected a draft resume destination")
+		const resumed = new URL(entry.href, "https://fastt.test")
+		expect(resolveTourPlaybookContext(resumed, "tour-1")).toMatchObject({
+			part: "prepare",
+			playbookId: "launch-tour",
+		})
+		expect(tourPreparationNextHref(resumed.searchParams, { productId: "tour-1" }, "create")).toBe(
+			"/product/tour-1/subtype?playbook=launch-tour&step=subtype&flow=create&tourFlowVersion=2"
+		)
 	})
 
 	it("sends a ready first offer to preview and an already published offer to operations", () => {

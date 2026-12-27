@@ -4788,3 +4788,31 @@ export const ProviderStatement = pgTable(
 		index("ProviderStatement_statementReference_idx").on(table.statementReference),
 	]
 )
+
+/** Server-stamped statements. One event of each kind per booking, never edit a prior statement. */
+export const TourServiceEvent = pgTable(
+	"TourServiceEvent",
+	{
+		id: pk(),
+		bookingId: txt("bookingId").references(() => Booking.id),
+		providerId: txt("providerId").references(() => Provider.id),
+		actorUserId: txt("actorUserId").references(() => User.id),
+		kind: txt("kind"),
+		departureId: txt("departureId"),
+		serviceAt: timestamp("serviceAt", { withTimezone: true }).notNull(),
+		assignedGuideIds: jsonb("assignedGuideIds").notNull(),
+		disputeId: txtOpt("disputeId"),
+		decision: txtOpt("decision"),
+		evidenceRef: txtOpt("evidenceRef"),
+		reason: txtOpt("reason"),
+		createdAt: now("createdAt"),
+	},
+	(table) => [
+		uniqueIndex("TourServiceEvent_booking_kind_unique").on(table.bookingId, table.kind),
+		index("TourServiceEvent_provider_service_idx").on(table.providerId, table.serviceAt),
+		check(
+			"TourServiceEvent_kind_check",
+			sql`((${table.kind} IN ('reported', 'confirmed', 'disputed') AND ${table.decision} IS NULL AND ${table.disputeId} IS NULL AND ${table.reason} IS NULL AND ${table.evidenceRef} IS NULL) OR (${table.kind} = 'resolved' AND ${table.decision} IS NOT NULL AND ${table.decision} IN ('completed','excluded','provider_failure') AND ${table.disputeId} IS NOT NULL AND ${table.reason} IS NOT NULL AND length(trim(${table.reason})) BETWEEN 12 AND 800 AND ${table.evidenceRef} IS NOT NULL AND length(trim(${table.evidenceRef})) BETWEEN 3 AND 160))`
+		),
+	]
+)

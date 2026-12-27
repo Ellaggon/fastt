@@ -119,6 +119,7 @@ it.each([null, "pending_review", "rejected", "expired"])(
 			},
 		})
 		expect(html).toContain("operador.pdf")
+		expect(html.includes("Falta confirmar el vencimiento")).toBe(state === null)
 		expect(html).toContain("Versiones anteriores (1)")
 		expect(html).toContain("Abrir archivo seguro")
 		expect(html).toContain("/api/provider/settings/documents/preview?documentId=operator-file")
@@ -162,4 +163,36 @@ it("does not include a different experience's file in this detail", async () => 
 		},
 	})
 	expect(html).not.toContain("otra-experiencia.pdf")
+})
+it.each([
+	["bo.tour.operator_authorization", "El documento vence hoy."],
+	["cl.tour.operator_authorization", null],
+])("uses the appropriate civil day for %s", async (key, beforeMidnight) => {
+	vi.useFakeTimers({ toFake: ["Date"] })
+	try {
+		const sample = model(null)
+		sample.documents[0]!.expiresAt = new Date("2026-12-31")
+		sample.documentDefinitions = [
+			{ id: "operator-v1", key, family: "tourism", label: "Habilitación turística del operador" },
+		]
+		const container = await AstroContainer.create()
+		for (const [instant, label] of [
+			["2027-01-01T03:59Z", beforeMidnight],
+			["2027-01-01T04:00Z", beforeMidnight ? "El documento venció." : null],
+		] as const) {
+			vi.setSystemTime(new Date(instant))
+			const html = await container.renderToString(Evidence, {
+				request,
+				props: {
+					model: sample,
+					productId: "tour",
+					selection: { key: "operator", policyVersionId: "policy" },
+				},
+			})
+			if (label) expect(html).toContain(label)
+			else expect(html).not.toMatch(/El documento (vence|venció)/)
+		}
+	} finally {
+		vi.useRealTimers()
+	}
 })

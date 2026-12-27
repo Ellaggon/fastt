@@ -45,3 +45,20 @@ Review trigger: cambio del contrato o de las superficies públicas y del proveed
 - [Certificación financiera transversal](../../certifications/financial/booking-payment-commission-cancellation-2026-09-28.md): evidencia parcial de reserva, conciliación y cancelación; no certifica cobro real ni comisión aceptada.
 
 Las certificaciones describen qué se probó en una fecha. Los documentos de este directorio definen el comportamiento vigente.
+
+## Registro de realización de paseos
+
+El proveedor registra la asistencia y declara la realización del paseo. La declaración queda
+pendiente hasta que el viajero confirme o informe una discrepancia. La confirmación suma una
+prestación acreditada. Las discrepancias abiertas quedan fuera del cálculo hasta su resolución.
+
+El Centro de Mando permite resolver la discrepancia con permisos para el proveedor y MFA reciente.
+Puede acreditar la prestación, registrar el incumplimiento o excluir la reserva sin atribuir culpa.
+La decisión conserva el motivo y la referencia de evidencia. Los indicadores internos muestran
+el historial y los últimos 90 días. El flujo conserva los cobros, reembolsos y reseñas originales.
+
+Para validar el flujo en Preview, usa reservas sintéticas y cuentas distintas para proveedor,
+viajero y administración. Comprueba que declarar el paseo deja el contador en cero y que
+confirmarlo lo lleva a uno. En una segunda reserva, comprueba la exclusión de una discrepancia
+abierta y su resolución con MFA. Las pruebas automatizadas están en
+[tour-p2-runtime-trust.test.ts](../../../tests/integration/tour-p2-runtime-trust.test.ts).

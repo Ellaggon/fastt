@@ -1995,6 +1995,22 @@ CREATE TABLE "BookingPolicySnapshot" (
 	"createdAt" timestamp with time zone
 );
 
+CREATE TABLE "TourServiceEvent" (
+	"id" text PRIMARY KEY,
+	"bookingId" text NOT NULL,
+	"providerId" text NOT NULL,
+	"actorUserId" text NOT NULL,
+	"kind" text NOT NULL,
+	"departureId" text NOT NULL,
+	"serviceAt" timestamp with time zone NOT NULL,
+	"assignedGuideIds" jsonb NOT NULL,
+	"disputeId" text,
+	"decision" text,
+	"evidenceRef" text,
+	"reason" text,
+	"createdAt" timestamp with time zone NOT NULL DEFAULT now()
+);
+
 CREATE TABLE "CommercialAgreementTemplate" (
 	"id" text PRIMARY KEY,
 	"key" text NOT NULL,
@@ -4165,6 +4181,24 @@ ALTER TABLE "BookingPolicySnapshot"
 	REFERENCES "Policy" ("id")
 ;
 
+ALTER TABLE "TourServiceEvent"
+	ADD CONSTRAINT "TourServiceEvent_bookingId_fk"
+	FOREIGN KEY ("bookingId")
+	REFERENCES "Booking" ("id")
+;
+
+ALTER TABLE "TourServiceEvent"
+	ADD CONSTRAINT "TourServiceEvent_providerId_fk"
+	FOREIGN KEY ("providerId")
+	REFERENCES "Provider" ("id")
+;
+
+ALTER TABLE "TourServiceEvent"
+	ADD CONSTRAINT "TourServiceEvent_actorUserId_fk"
+	FOREIGN KEY ("actorUserId")
+	REFERENCES "User" ("id")
+;
+
 ALTER TABLE "CommercialAgreementTemplate"
 	ADD CONSTRAINT "CommercialAgreementTemplate_createdByUserId_fk"
 	FOREIGN KEY ("createdByUserId")
@@ -5120,6 +5154,10 @@ CREATE INDEX "BookingLineItem_ratePlanId_idx" ON "BookingLineItem" ("ratePlanId"
 
 CREATE UNIQUE INDEX "BookingPolicySnapshot_bookingId_category_unique" ON "BookingPolicySnapshot" ("bookingId", "category");
 
+CREATE UNIQUE INDEX "TourServiceEvent_booking_kind_unique" ON "TourServiceEvent" ("bookingId", "kind");
+
+CREATE INDEX "TourServiceEvent_provider_service_idx" ON "TourServiceEvent" ("providerId", "serviceAt");
+
 CREATE UNIQUE INDEX "CommercialAgreementTemplate_version_unique" ON "CommercialAgreementTemplate" ("key", "version");
 
 CREATE INDEX "CommercialAgreementTemplate_status_idx" ON "CommercialAgreementTemplate" ("status");
@@ -5602,6 +5640,8 @@ ALTER TABLE "TaxFeeAssignment" ADD CONSTRAINT "TaxFeeAssignment_typed_target_che
 			));
 
 ALTER TABLE "BookingVoucher" ADD CONSTRAINT "BookingVoucher_status_check" CHECK ("status" in ('issued', 'redeemed', 'void'));
+
+ALTER TABLE "TourServiceEvent" ADD CONSTRAINT "TourServiceEvent_kind_check" CHECK ((("kind" IN ('reported', 'confirmed', 'disputed') AND "decision" IS NULL AND "disputeId" IS NULL AND "reason" IS NULL AND "evidenceRef" IS NULL) OR ("kind" = 'resolved' AND "decision" IS NOT NULL AND "decision" IN ('completed','excluded','provider_failure') AND "disputeId" IS NOT NULL AND "reason" IS NOT NULL AND length(trim("reason")) BETWEEN 12 AND 800 AND "evidenceRef" IS NOT NULL AND length(trim("evidenceRef")) BETWEEN 3 AND 160)));
 
 ALTER TABLE "CommercialAgreementTemplate" ADD CONSTRAINT "CommercialAgreementTemplate_version_check" CHECK ("version" > 0 AND "revision" > 0);
 
@@ -6773,6 +6813,26 @@ BEGIN
  RETURN NEW;
 END $$;
 
+ALTER TABLE "TourServiceEvent" ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION fastt_preserve_tour_service_event() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+ RAISE EXCEPTION 'tour_service_event_immutable';
+END $$;
+CREATE TRIGGER "TourServiceEvent_preserve" BEFORE UPDATE OR DELETE ON "TourServiceEvent"
+FOR EACH ROW EXECUTE FUNCTION fastt_preserve_tour_service_event();
+REVOKE ALL ON "TourServiceEvent" FROM PUBLIC;
+DO $$
+DECLARE role_name text;
+BEGIN
+ FOREACH role_name IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname=role_name) THEN
+   EXECUTE format('REVOKE ALL ON "TourServiceEvent" FROM %I',role_name);
+  END IF;
+ END LOOP;
+END $$;
+
 CREATE OR REPLACE FUNCTION fastt_guard_policy_composition() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE c jsonb; target_id text; target_context jsonb; source_set "CompliancePolicySet"%ROWTYPE; target_set "CompliancePolicySet"%ROWTYPE;
 BEGIN
@@ -7204,11 +7264,13 @@ BEGIN
 		IF NEW."providerId" IS DISTINCT FROM OLD."providerId" THEN
 			RAISE EXCEPTION 'PRODUCT_PROVIDER_IDENTITY_IMMUTABLE';
 		END IF;
-	ELSIF TG_TABLE_NAME = 'Variant' AND NEW."productId" IS DISTINCT FROM OLD."productId" THEN
+	ELSIF TG_TABLE_NAME = 'Variant' THEN
+		IF NEW."productId" IS NOT DISTINCT FROM OLD."productId" THEN RETURN NEW; END IF;
 		SELECT p."providerId" INTO old_provider_id FROM "Product" p WHERE p."id" = OLD."productId";
 		SELECT p."providerId" INTO new_provider_id FROM "Product" p WHERE p."id" = NEW."productId";
 		IF old_provider_id IS DISTINCT FROM new_provider_id THEN RAISE EXCEPTION 'VARIANT_CROSS_PROVIDER_MOVE_BLOCKED'; END IF;
-	ELSIF TG_TABLE_NAME = 'RatePlan' AND NEW."variantId" IS DISTINCT FROM OLD."variantId" THEN
+	ELSIF TG_TABLE_NAME = 'RatePlan' THEN
+		IF NEW."variantId" IS NOT DISTINCT FROM OLD."variantId" THEN RETURN NEW; END IF;
 		SELECT p."providerId" INTO old_provider_id FROM "Variant" v JOIN "Product" p ON p."id" = v."productId" WHERE v."id" = OLD."variantId";
 		SELECT p."providerId" INTO new_provider_id FROM "Variant" v JOIN "Product" p ON p."id" = v."productId" WHERE v."id" = NEW."variantId";
 		IF old_provider_id IS DISTINCT FROM new_provider_id THEN RAISE EXCEPTION 'RATE_PLAN_CROSS_PROVIDER_MOVE_BLOCKED'; END IF;

@@ -1,0 +1,109 @@
+---
+const { providerId, disputes } = Astro.props as {
+	providerId: string
+	disputes: { bookingId: string; disputeId: string; openedAt: Date }[]
+}
+const fmt = new Intl.DateTimeFormat("es-BO", {
+	timeZone: "America/La_Paz",
+	dateStyle: "medium",
+	timeStyle: "short",
+})
+---
+
+{
+	disputes.map((item) => (
+		<details class="fastt-row-card mt-4 rounded-xl border border-slate-300 bg-white p-4 text-sm text-slate-950">
+			<summary class="cursor-pointer font-semibold">
+				Revisar discrepancia · {fmt.format(item.openedAt)}
+			</summary>
+			<p class="mt-2 break-all">Reserva {item.bookingId}</p>
+			<form class="mt-4 grid gap-4" data-resolve-tour>
+				<input type="hidden" name="providerId" value={providerId} />
+				<input type="hidden" name="bookingId" value={item.bookingId} />
+				<input type="hidden" name="disputeId" value={item.disputeId} />
+				<label class="grid gap-1">
+					Resultado de la revisión
+					<select
+						required
+						name="decision"
+						class="fastt-field w-full rounded-md border border-slate-400 px-3 py-2 text-slate-950"
+					>
+						<option value="">Selecciona el resultado</option>
+						<option value="completed">Prestación acreditada</option>
+						<option value="excluded">Excluir sin atribuir culpa</option>
+						<option value="provider_failure">Incumplimiento del proveedor</option>
+					</select>
+				</label>
+				<label class="grid gap-1">
+					Referencia de evidencia revisada
+					<input
+						required
+						minlength="3"
+						maxlength="160"
+						name="evidenceRef"
+						placeholder="ID interno sin datos personales"
+						class="fastt-field rounded-md border border-slate-400 px-3 py-2 text-slate-950"
+					/>
+				</label>
+				<label class="grid gap-1">
+					Motivo de la decisión
+					<textarea
+						required
+						name="reason"
+						minlength="12"
+						maxlength="800"
+						rows="3"
+						class="fastt-field rounded-md border border-slate-400 px-3 py-2 text-slate-950"
+					/>
+				</label>
+				<p>
+					Esta resolución es definitiva para el cálculo interno. No modifica cobros, devoluciones ni
+					reseñas.
+				</p>
+				<label class="flex items-center gap-2">
+					<input required type="checkbox" /> Revisé la evidencia y confirmo el resultado.
+				</label>
+				<button
+					class="fastt-button rounded-lg bg-slate-950 px-4 py-2 font-semibold text-white disabled:opacity-60"
+					type="submit"
+				>
+					Registrar resolución
+				</button>
+				<p role="status" />
+			</form>
+		</details>
+	))
+}
+<script>
+	document.addEventListener("submit", async (event) => {
+		const form = event.target
+		if (!(form instanceof HTMLFormElement) || !form.matches("[data-resolve-tour]")) return
+		event.preventDefault()
+		const button = form.querySelector("button")!
+		if (button.disabled) return
+		button.disabled = true
+		const message = form.querySelector<HTMLElement>('[role="status"]')!
+		message.textContent = "Registrando resolución…"
+		try {
+			const response = await fetch("/api/admin/providers/resolve-tour-dispute", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(Object.fromEntries(new FormData(form))),
+			})
+			if (response.ok && ["resolved", "replayed"].includes((await response.json()).result))
+				return window.location.reload()
+			message.textContent =
+				response.status === 401
+					? "Confirma tu sesión con MFA antes de continuar."
+					: response.status === 403
+						? "Sin permisos o con conflicto de interés."
+						: response.status === 409
+							? "El estado cambió. Actualiza la ficha."
+							: "Revisa los datos y la referencia de evidencia."
+		} catch {
+			message.textContent =
+				"No se pudo confirmar el resultado. Actualiza la ficha antes de reintentar."
+		}
+		button.disabled = false
+	})
+</script>

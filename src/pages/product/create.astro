@@ -165,7 +165,7 @@ const compatibleGeoPlaces = destinations.filter((place) =>
 						icon="create"
 						eyebrow={vertical.labels.workspacePlural}
 						title={createCopy.heading}
-						lead={`${createCopy.description}${isTourLaunch ? " Antes de publicarla revisaremos los requisitos y la verificación aplicable." : ""}`}
+						lead={createCopy.description}
 					/>
 
 					<Card class="rounded-lg border-slate-200 bg-slate-100 shadow-none">
@@ -224,17 +224,14 @@ const compatibleGeoPlaces = destinations.filter((place) =>
 										))}
 									</Select>
 									<p class="mt-1 text-sm text-slate-600">
-										Selecciona una ubicación de discovery compatible; podrás precisar el punto en el
-										mapa después.
+										Elige el destino. Después podrás indicar el punto exacto en el mapa.
 									</p>
 									<p id="destinationError" class="hidden text-sm text-red-600" />
 								</FormField>
 							</div>
 
-							<div class="space-y-1">
-								<p id="stateLabel" class="text-sm text-slate-600">
-									Vacío: completa el formulario para crear.
-								</p>
+							<div class="space-y-1" role="status" aria-live="polite">
+								<p id="stateLabel" class="text-sm text-slate-600" />
 								<p id="stateDetail" class="text-sm whitespace-pre-wrap text-slate-600" />
 							</div>
 
@@ -291,11 +288,11 @@ const compatibleGeoPlaces = destinations.filter((place) =>
 
 			function setState(state, detail = "") {
 				const labels = {
-					empty: "Vacío: completa el formulario para crear.",
-					loading: "Cargando: creando oferta...",
-					success: "Éxito: oferta creada correctamente.",
-					error: "Error: no se pudo crear la oferta.",
-					disabled: "Deshabilitado: esperando respuesta del servidor.",
+					empty: "",
+					loading: "Guardando tu servicio…",
+					success: "Tu servicio se guardó correctamente.",
+					error: "No pudimos guardar. Revisa los datos e inténtalo de nuevo.",
+					disabled: "Guardando tu servicio…",
 				}
 				if (stateLabel) stateLabel.textContent = labels[state] || labels.empty
 				if (stateDetail) stateDetail.textContent = detail
@@ -331,7 +328,10 @@ const compatibleGeoPlaces = destinations.filter((place) =>
 							destinationError.classList.remove("hidden")
 							destinationInput?.focus()
 						}
-						setState("error", destinationMessage || `status=${res.status}\n${txt}`)
+						setState(
+							"error",
+							destinationMessage || "Inténtalo de nuevo. Los datos del formulario siguen aquí."
+						)
 						return
 					}
 
@@ -341,14 +341,20 @@ const compatibleGeoPlaces = destinations.filter((place) =>
 					} catch {
 						setPlaybookSubmitBusy(form, false)
 						if (btn instanceof HTMLButtonElement) btn.textContent = btnText
-						setState("error", `Respuesta inválida:\n${txt}`)
+						setState(
+							"error",
+							"No pudimos confirmar el guardado. Vuelve a intentarlo en unos momentos."
+						)
 						return
 					}
 
 					if (!json?.id) {
 						setPlaybookSubmitBusy(form, false)
 						if (btn instanceof HTMLButtonElement) btn.textContent = btnText
-						setState("error", `Respuesta sin ID:\n${txt}`)
+						setState(
+							"error",
+							"No pudimos confirmar el guardado. Vuelve a intentarlo en unos momentos."
+						)
 						return
 					}
 
@@ -362,7 +368,10 @@ const compatibleGeoPlaces = destinations.filter((place) =>
 				} catch (err) {
 					setPlaybookSubmitBusy(form, false)
 					if (btn instanceof HTMLButtonElement) btn.textContent = btnText
-					setState("error", `Error de red: ${String(err)}`)
+					setState(
+						"error",
+						"Revisa tu conexión e inténtalo de nuevo. Los datos del formulario siguen aquí."
+					)
 				}
 			})
 		}

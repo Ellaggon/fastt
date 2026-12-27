@@ -17,6 +17,10 @@ const {
 	onboardingIntro = "",
 } = Astro.props
 
+const OptionalFields = onboarding ? "details" : "div"
+const countryNames = new Intl.DisplayNames(["es"], { type: "region" })
+const suggestedCountries = ["AR", "BO", "BR", "CL", "CO", "EC", "ES", "MX", "PE", "PY", "US", "UY"]
+
 const value = (field: string, fallback = "") => String(draft?.values?.[field] ?? fallback)
 const fieldError = (field: string) =>
 	fieldErrors?.[field] ? providerFormErrorMessage(field, String(fieldErrors[field])) : ""
@@ -24,7 +28,7 @@ const fieldError = (field: string) =>
 
 <div class={settingsHubCard ? "space-y-5" : "space-y-4"}>
 	{
-		settingsHubCard ? null : (
+		settingsHubCard || onboarding ? null : (
 			<div class="space-y-1">
 				<h3 class="text-xl font-semibold text-slate-900">
 					{onboarding ? `Quién ofrece el ${serviceLabel}` : "Datos base"}
@@ -38,7 +42,7 @@ const fieldError = (field: string) =>
 		)
 	}
 	<FormField
-		label="Nombre comercial"
+		label={onboarding ? "Nombre de tu negocio" : "Nombre comercial"}
 		htmlFor="displayName"
 		required
 		description={onboarding ? "Es el nombre que verán los viajeros." : undefined}
@@ -56,13 +60,11 @@ const fieldError = (field: string) =>
 	{
 		holderStorageReady ? (
 			<FormField
-				label="Titular que operará el negocio"
+				label={onboarding ? "¿Quién ofrece el servicio?" : "Titular que operará el negocio"}
 				htmlFor="holderType"
 				required
 				description={
-					onboarding
-						? "Indica si ofreces el servicio como persona o empresa para identificar los requisitos aplicables."
-						: undefined
+					onboarding ? "Elige si trabajas por tu cuenta o a través de una empresa." : undefined
 				}
 				error={fieldError("holderType")}
 			>
@@ -113,14 +115,14 @@ const fieldError = (field: string) =>
 	{
 		holderStorageReady ? (
 			<FormField
-				label="País de residencia o constitución del titular (ISO 2 letras)"
+				label={
+					onboarding
+						? "País del titular"
+						: "País de residencia o constitución del titular (ISO 2 letras)"
+				}
 				htmlFor="holderCountry"
 				required
-				description={
-					onboarding
-						? "Usamos el país para mostrarte los requisitos que podrían aplicar al negocio."
-						: undefined
-				}
+				description={onboarding ? "Código de dos letras. Por ejemplo, BO para Bolivia." : undefined}
 				error={fieldError("holderCountry")}
 			>
 				<Input
@@ -130,6 +132,7 @@ const fieldError = (field: string) =>
 					pattern="[A-Za-z]{2}"
 					maxlength="2"
 					placeholder="BO"
+					list={onboarding ? "onboarding-countries" : undefined}
 					value={value("holderCountry", holderProfile?.holderCountry ?? "")}
 					hasError={Boolean(fieldError("holderCountry"))}
 				/>
@@ -138,71 +141,92 @@ const fieldError = (field: string) =>
 	}
 	{
 		holderStorageReady ? (
-			<>
-				<FormField
-					label="Forma jurídica"
-					htmlFor="legalFormCode"
-					error={fieldError("legalFormCode")}
-					description="Si no aparece tu forma jurídica, déjala por clasificar. No elijas otra por aproximación."
-				>
-					<Select
-						id="legalFormCode"
-						name="legalFormCode"
-						data-legal-form
-						hasError={Boolean(fieldError("legalFormCode"))}
+			<OptionalFields
+				open={
+					onboarding &&
+					Boolean(
+						fieldError("legalFormCode") ||
+						fieldError("taxResidenceCountry") ||
+						fieldError("payoutCountry")
+					)
+				}
+				class={onboarding ? "rounded-xl border border-slate-200 p-4" : undefined}
+			>
+				{onboarding && (
+					<summary class="cursor-pointer text-sm font-medium text-slate-700">
+						Datos legales y fiscales opcionales
+					</summary>
+				)}
+				<div class={onboarding ? "mt-4 space-y-4" : "space-y-4"}>
+					<FormField
+						label="Forma jurídica"
+						htmlFor="legalFormCode"
+						error={fieldError("legalFormCode")}
+						description="Si no aparece tu forma jurídica, déjala por clasificar. No elijas otra por aproximación."
 					>
-						<option value="">Por clasificar</option>
-						{legalForms.map((form) => (
-							<option
-								value={form.code}
-								data-country={form.country}
-								data-holder-type={form.holderType}
-								selected={value("legalFormCode", holderProfile?.legalFormCode ?? "") === form.code}
-							>
-								{form.label}
-							</option>
-						))}
-					</Select>
-				</FormField>
-				<FormField
-					label="País de residencia fiscal (ISO 2 letras)"
-					htmlFor="taxResidenceCountry"
-					description={
-						onboarding
-							? "Opcional por ahora; podrás completarlo cuando prepares la configuración fiscal."
-							: undefined
-					}
-					error={fieldError("taxResidenceCountry")}
-				>
-					<Input
-						id="taxResidenceCountry"
-						name="taxResidenceCountry"
-						pattern="[A-Za-z]{2}"
-						maxlength="2"
-						placeholder="BO"
-						value={value("taxResidenceCountry", holderProfile?.taxResidenceCountry ?? "")}
-						hasError={Boolean(fieldError("taxResidenceCountry"))}
-					/>
-				</FormField>
-				<FormField
-					label="País de la cuenta de pago (ISO 2 letras)"
-					htmlFor="payoutCountry"
-					description={
-						onboarding ? "Opcional por ahora; no configura todavía una cuenta de cobro." : undefined
-					}
-					error={fieldError("payoutCountry")}
-				>
-					<Input
-						id="payoutCountry"
-						name="payoutCountry"
-						pattern="[A-Za-z]{2}"
-						maxlength="2"
-						placeholder="BO"
-						value={value("payoutCountry", holderProfile?.payoutCountry ?? "")}
-						hasError={Boolean(fieldError("payoutCountry"))}
-					/>
-				</FormField>
-			</>
+						<Select
+							id="legalFormCode"
+							name="legalFormCode"
+							data-legal-form
+							hasError={Boolean(fieldError("legalFormCode"))}
+						>
+							<option value="">Por clasificar</option>
+							{legalForms.map((form) => (
+								<option
+									value={form.code}
+									data-country={form.country}
+									data-holder-type={form.holderType}
+									selected={
+										value("legalFormCode", holderProfile?.legalFormCode ?? "") === form.code
+									}
+								>
+									{form.label}
+								</option>
+							))}
+						</Select>
+					</FormField>
+					<FormField
+						label="País de residencia fiscal (código de dos letras)"
+						htmlFor="taxResidenceCountry"
+						description={
+							onboarding
+								? "Opcional por ahora; podrás completarlo cuando prepares la configuración fiscal."
+								: undefined
+						}
+						error={fieldError("taxResidenceCountry")}
+					>
+						<Input
+							id="taxResidenceCountry"
+							name="taxResidenceCountry"
+							pattern="[A-Za-z]{2}"
+							maxlength="2"
+							placeholder="BO"
+							value={value("taxResidenceCountry", holderProfile?.taxResidenceCountry ?? "")}
+							hasError={Boolean(fieldError("taxResidenceCountry"))}
+						/>
+					</FormField>
+					<FormField
+						label="País de la cuenta de pago (código de dos letras)"
+						htmlFor="payoutCountry"
+						description={
+							onboarding
+								? "Opcional por ahora; no configura todavía una cuenta de cobro."
+								: undefined
+						}
+						error={fieldError("payoutCountry")}
+					>
+						<Input
+							id="payoutCountry"
+							name="payoutCountry"
+							pattern="[A-Za-z]{2}"
+							maxlength="2"
+							placeholder="BO"
+							value={value("payoutCountry", holderProfile?.payoutCountry ?? "")}
+							hasError={Boolean(fieldError("payoutCountry"))}
+						/>
+					</FormField>
+				</div>
+			</OptionalFields>
 		) : null
 	}
 	{
@@ -213,6 +237,16 @@ const fieldError = (field: string) =>
 		) : null
 	}
 </div>
+
+{
+	onboarding && (
+		<datalist id="onboarding-countries">
+			{suggestedCountries.map((country) => (
+				<option value={country}>{countryNames.of(country)}</option>
+			))}
+		</datalist>
+	)
+}
 
 <script>
 	function bindLegalForms() {
@@ -235,6 +269,7 @@ const fieldError = (field: string) =>
 				select.dispatchEvent(new Event("fastt:options-updated"))
 			}
 			country.addEventListener("input", update)
+			country.addEventListener("change", update)
 			holder.addEventListener("change", update)
 			update()
 		})
