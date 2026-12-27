@@ -316,3 +316,17 @@ La ficha quedó en borrador con tarifa y ventas desactivadas. La revisión de
 publicación conservó los pendientes de cobertura, verificación y contratación.
 Evidencia local en `first-departure-result.json` bajo los artefactos alojados del
 ensayo P2P.
+
+## Hora de salida en la confirmación de Preview
+
+El ensayo del 27/12/2026 detectó que la reserva del 30/12 mostraba
+09:30 (hora base) y omitía las 10:00 configuradas para esa fecha.
+La confirmación ahora consulta la salida por variante, fecha y proveedor.
+Usa la hora base si la salida no tiene una específica.
+
+Pasaron dos pruebas de integración en PostgreSQL desechable.
+En la candidata `fastt-b4z2ip93o`, LibreWolf confirmó una reserva sintética
+y mostró las 10:00 de La Paz. PostgreSQL confirmó las 10:00 en la reserva
+y el voucher, con cero transacciones de pago. El comprobante anterior
+conserva su hora histórica. Revalidar al cambiar la lectura de la salida
+o la creación del comprobante.
