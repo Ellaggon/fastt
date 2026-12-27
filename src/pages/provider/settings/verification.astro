@@ -4,6 +4,7 @@ import Button from "@/components/ui/Button.astro"
 import ProviderSettingsLayout from "@/layouts/ProviderSettingsLayout.astro"
 import { requireProviderSessionSurface } from "@/lib/auth/requireProvider"
 import { safeExperienceRequirementsReturn, safeVerificationReturn } from "@/lib/auth/returnTo"
+import { documentCivilDay, tourExpiryMessage } from "@/lib/provider-document-validity"
 import { providerDocumentTypes, requiredKycDocumentTypes } from "@/lib/provider-documents"
 import { informationRequestPresentation } from "@/lib/provider-information-request-presentation"
 import { formatProviderRoleLabel } from "@/lib/provider-permissions"
@@ -69,6 +70,14 @@ const [model, reviewRequests] = await Promise.all([
 			})
 		: Promise.resolve(null),
 ])
+const today = documentCivilDay(new Date(), "America/La_Paz")
+const notices =
+	model.canManageDocuments && model.navigation?.line !== "lodging"
+		? model.documents.flatMap((doc) => {
+				const message = tourExpiryMessage(doc, today)
+				return message ? [`${doc.typeLabel} · ${message}`] : []
+			})
+		: []
 const pendingReviewRequests =
 	reviewRequests?.filter((item) => informationRequestPresentation(item).canRespond).length ?? null
 if (model.navigation?.line === "tour" && Astro.url.searchParams.get("tab") === "payments") {
@@ -185,6 +194,20 @@ const pageGuidance =
 		: null}
 	pendingReviewRequests={pendingReviewRequests}
 >
+	{
+		notices.length > 0 && (
+			<section role="status" class="mb-4 rounded-lg bg-amber-50 p-4 text-amber-950">
+				<>
+					<h2 class="font-semibold">Vencimientos de turismo</h2>
+					<ul>
+						{notices.map((message) => (
+							<li>{message}</li>
+						))}
+					</ul>
+				</>
+			</section>
+		)
+	}
 	<div
 		class="space-y-6 md:space-y-8"
 		data-verification-page

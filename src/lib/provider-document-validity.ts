@@ -1,3 +1,15 @@
+/** Convert an instant to the UTC representation of a date-only value. */
+export function documentCivilDay(at: Date, timeZone: string) {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		timeZone,
+	}).formatToParts(at)
+	const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+	return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day)))
+}
+
 /**
  * Documentary validity is expressed as a civil date, not an instant. A
  * document dated 26 September remains valid throughout that calendar day.
@@ -13,13 +25,15 @@ export function documentRenewalNotice(
 	document: { status: string; expiresAt?: Date | null },
 	at = new Date()
 ): { kind: "expired" | "due_soon"; daysRemaining: number } | null {
-	const expiry = document.expiresAt
-	if (
-		document.status !== "verified" ||
-		!(expiry instanceof Date) ||
-		!Number.isFinite(expiry.getTime())
-	)
-		return null
+	if (document.status !== "verified") return null
+	return declaredExpiryNotice(document.expiresAt, at)
+}
+
+function declaredExpiryNotice(
+	expiry: Date | null | undefined,
+	at: Date
+): ReturnType<typeof documentRenewalNotice> {
+	if (!(expiry instanceof Date) || !Number.isFinite(expiry.getTime())) return null
 	const day = (date: Date) => Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
 	const daysRemaining = Math.round((day(expiry) - day(at)) / 86_400_000)
 	if (daysRemaining < 0) return { kind: "expired", daysRemaining }
@@ -40,4 +54,25 @@ export function needsTourExpiryReview(
 				(key === "bo.tour.guide_credential" || key === "bo.tour.operator_authorization")
 		)
 	)
+}
+
+export function tourExpiryMessage(
+	doc: { status: string; expiresAt?: Date | null; definition?: { key?: string } | null },
+	today: Date
+) {
+	if (
+		!["bo.tour.guide_credential", "bo.tour.operator_authorization"].includes(
+			doc.definition?.key ?? ""
+		)
+	)
+		return null
+	if (doc.status !== "pending" && doc.status !== "verified") return null
+	const notice = declaredExpiryNotice(doc.expiresAt, today)
+	if (!notice) return null
+	const prefix =
+		doc.status === "pending" ? "Vencimiento declarado, pendiente de revisión" : "Vencimiento"
+	const days = notice.daysRemaining
+	const when =
+		days < 0 ? "fecha vencida" : days === 0 ? "hoy" : days === 1 ? "mañana" : `en ${days} días`
+	return `${prefix} · ${when}`
 }

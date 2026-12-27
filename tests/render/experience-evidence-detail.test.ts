@@ -164,3 +164,28 @@ it("does not include a different experience's file in this detail", async () => 
 	})
 	expect(html).not.toContain("otra-experiencia.pdf")
 })
+it("keeps the renewal date inclusive until midnight in La Paz", async () => {
+	vi.useFakeTimers({ toFake: ["Date"] })
+	try {
+		const sample = model(null)
+		sample.documents[0]!.expiresAt = new Date("2026-12-31")
+		const container = await AstroContainer.create()
+		for (const [instant, label] of [
+			["2027-01-01T03:59Z", "El documento vence hoy."],
+			["2027-01-01T04:00Z", "El documento venció."],
+		] as const) {
+			vi.setSystemTime(new Date(instant))
+			const html = await container.renderToString(Evidence, {
+				request,
+				props: {
+					model: sample,
+					productId: "tour",
+					selection: { key: "operator", policyVersionId: "policy" },
+				},
+			})
+			expect(html).toContain(label)
+		}
+	} finally {
+		vi.useRealTimers()
+	}
+})
