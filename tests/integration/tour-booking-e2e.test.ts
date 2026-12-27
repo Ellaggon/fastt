@@ -1,3 +1,4 @@
+import { TourDepartureInstance } from "@/shared/infrastructure/db/schema/tables"
 import { afterEach, expect, it, vi } from "vitest"
 import { writeFileSync } from "node:fs"
 import { describePostgres as describe } from "../setup/postgres-suite"
@@ -2476,6 +2477,14 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 			occupancy,
 		})
 
+		await db.insert(TourDepartureInstance).values({
+			id: crypto.randomUUID(),
+			providerId: "prov_test",
+			variantId: morningId,
+			date: checkIn,
+			departureTimeOverride: "10:00",
+		})
+
 		const offers = await searchOffers({
 			productId,
 			checkIn: stay.checkIn,
@@ -2577,7 +2586,7 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 
 			const contact = (booking?.guestContactSnapshotJson ?? {}) as Record<string, unknown>
 			expect(contact.meetingPoint).toMatchObject(meetingPoint)
-			expect(String(contact.departureTime ?? "")).toBe("09:00")
+			expect(String(contact.departureTime ?? "")).toBe("10:00")
 
 			const lineItems = await db
 				.select()
@@ -2605,7 +2614,7 @@ describe("integration/tour booking E2E (P0 1.1)", () => {
 			expect(String(voucher?.code ?? "")).toMatch(/^FT-/)
 			expect(voucher?.instructionsJson).toMatchObject({
 				departureDate: checkIn,
-				departureTime: "09:00",
+				departureTime: "10:00",
 				participants: occupancy,
 			})
 

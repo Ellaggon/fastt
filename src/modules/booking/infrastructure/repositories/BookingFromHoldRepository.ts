@@ -1,3 +1,4 @@
+import { TourDepartureInstance } from "@/shared/infrastructure/db/schema/tables"
 import { commercialAgreementStatus } from "@/modules/financial/commercial-agreements"
 import { revalidateTourAgreement } from "@/modules/financial/commercial-agreement-rollout"
 import { bookingNotificationRows } from "../booking-notification-outbox"
@@ -463,9 +464,18 @@ export class BookingFromHoldRepository implements BookingFromHoldRepositoryPort 
 							productMeetingPoint: Tour.meetingPointJson,
 							slotMeetingPoint: TourSlotProfile.meetingPointOverrideJson,
 							departureTime: TourSlotProfile.departureTime,
+							dateDepartureTime: TourDepartureInstance.departureTimeOverride,
 						})
 						.from(Tour)
 						.leftJoin(TourSlotProfile, eq(TourSlotProfile.variantId, variantId))
+						.leftJoin(
+							TourDepartureInstance,
+							and(
+								eq(TourDepartureInstance.variantId, variantId),
+								eq(TourDepartureInstance.date, snapshot.from),
+								eq(TourDepartureInstance.providerId, product.providerId)
+							)
+						)
 						.where(eq(Tour.productId, product.id))
 						.then(first)
 				: null
@@ -476,9 +486,9 @@ export class BookingFromHoldRepository implements BookingFromHoldRepositoryPort 
 				tourMeetingPointSnapshot?.productMeetingPoint ??
 				null
 			const departureTimeSnapshot =
-				tourMeetingPointSnapshot?.departureTime == null
-					? null
-					: String(tourMeetingPointSnapshot.departureTime).trim() || null
+				tourMeetingPointSnapshot?.dateDepartureTime?.trim() ||
+				tourMeetingPointSnapshot?.departureTime?.trim() ||
+				null
 			const lifecycleAuditSnapshot = {
 				mode: "derived_visibility",
 				createdAt: now.toISOString(),
