@@ -1,3 +1,7 @@
+import {
+	isWorkersTourRehearsal,
+	previewTourUploadAllowed,
+} from "@/lib/tours/preview-booking-rehearsal"
 import type { APIRoute } from "astro"
 import {
 	and,
@@ -49,7 +53,11 @@ export const POST: APIRoute = async ({ request }) => {
 
 		const form = await request.formData()
 		const productId = String(form.get("productId") ?? "").trim()
+		if (!(await previewTourUploadAllowed({ request, email: user.email, providerId, productId })))
+			return Response.json({ error: "preview_rehearsal_not_allowed" }, { status: 403 })
 		const target = String(form.get("target") ?? "product").trim()
+		if (isWorkersTourRehearsal(request) && target !== "product")
+			return Response.json({ error: "preview_rehearsal_not_allowed" }, { status: 403 })
 		const targetId = String(form.get("targetId") ?? "").trim()
 		const imageId = String(form.get("imageId") ?? "").trim()
 		const objectKeyRaw = String(form.get("objectKey") ?? "").trim()

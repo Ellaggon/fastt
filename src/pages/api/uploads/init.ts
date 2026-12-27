@@ -1,3 +1,4 @@
+import { previewTourUploadAllowed } from "@/lib/tours/preview-booking-rehearsal"
 import type { APIRoute } from "astro"
 import { PutObjectCommand } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
@@ -40,6 +41,8 @@ export const POST: APIRoute = async ({ request }) => {
 
 		const form = await request.formData()
 		const productId = String(form.get("productId") ?? "").trim()
+		if (!(await previewTourUploadAllowed({ request, email: user.email, providerId, productId })))
+			return Response.json({ error: "preview_rehearsal_not_allowed" }, { status: 403 })
 		const file = form.get("file") as File | null
 
 		if (!productId) {

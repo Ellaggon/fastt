@@ -38,6 +38,7 @@ export function isWorkersRehearsalRoute(method: string, path: string) {
 			"/",
 			"/dashboard",
 			"/catalog/tours",
+			"/rehearsal/tour-booking",
 			"/SignInPage",
 			"/auth/mfa",
 			"/api/auth/mfa/factors",
@@ -47,7 +48,15 @@ export function isWorkersRehearsalRoute(method: string, path: string) {
 	}
 	return (
 		method === "POST" &&
-		["/api/auth/signin", "/api/auth/logout", "/api/auth/mfa/verify"].includes(path)
+		[
+			"/api/auth/signin",
+			"/api/auth/logout",
+			"/api/auth/mfa/verify",
+			"/api/inventory/hold",
+			"/api/booking/confirm",
+			"/api/uploads/init",
+			"/api/uploads/complete",
+		].includes(path)
 	)
 }
 

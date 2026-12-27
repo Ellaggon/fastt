@@ -57,11 +57,13 @@ describe("Workers rehearsal isolation", () => {
 		).toBe(false)
 	})
 
-	it("allows MFA verification and starts closed to writes unrelated to authentication", () => {
+	it("permits only named rehearsal operations and keeps ordinary cron routes closed", () => {
 		expect(isWorkersRehearsalRoute("GET", "/admin")).toBe(true)
 		expect(isWorkersRehearsalRoute("POST", "/admin")).toBe(false)
 		expect(isWorkersRehearsalRoute("POST", "/api/auth/mfa/verify")).toBe(true)
-		expect(isWorkersRehearsalRoute("POST", "/api/booking/confirm")).toBe(false)
+		expect(isWorkersRehearsalRoute("POST", "/api/booking/confirm")).toBe(true)
+		expect(isWorkersRehearsalRoute("POST", "/api/uploads/complete")).toBe(true)
+		expect(isWorkersRehearsalRoute("GET", "/api/uploads/complete")).toBe(false)
 		expect(isWorkersRehearsalRoute("GET", "/api/cron/compliance-case-reconciliation")).toBe(false)
 	})
 })
