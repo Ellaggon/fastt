@@ -1,7 +1,15 @@
 import type { MiddlewareHandler } from "astro"
 import { getWorkersRuntime } from "./lib/platform/workers-runtime"
-import { isWorkersEvaluationIsolated } from "@/lib/platform/workers-evaluation-isolation"
-import { withWorkerEvaluationDatabase } from "@/shared/infrastructure/db/client"
+import {
+	isWorkersEvaluationIsolated,
+	isWorkersRehearsalIsolated,
+	isWorkersRehearsalRoute,
+	workersRehearsalHost,
+} from "@/lib/platform/workers-evaluation-isolation"
+import {
+	withWorkerEvaluationDatabase,
+	withWorkerRequestDatabase,
+} from "@/shared/infrastructure/db/client"
 import {
 	hostingEvaluationAccessResponse,
 	hostingEvaluationResponse,
@@ -200,6 +208,27 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
 	const path = context.url.pathname
 	const unavailable = () => new Response("Evaluation unavailable", { status: 503 })
 	const connectionString = runtime.connectionString
+	if (process.env.FASTT_WORKERS_PROFILE === "rehearsal") {
+		if (
+			!connectionString ||
+			context.url.hostname !== workersRehearsalHost ||
+			!isWorkersRehearsalIsolated(process.env, connectionString)
+		)
+			return unavailable()
+		const access = hostingEvaluationAccessResponse(context.request)
+		if (access) return access
+		if (!isWorkersRehearsalRoute(context.request.method, path))
+			return new Response("Not available in rehearsal", { status: 404 })
+		if (path === "/") return context.redirect("/dashboard")
+		return withWorkerRequestDatabase(connectionString, async () => {
+			const response = await appRequest(context, next)
+			return new Response(await response.arrayBuffer(), {
+				status: response.status,
+				statusText: response.statusText,
+				headers: response.headers,
+			})
+		})
+	}
 	if (!connectionString || !isWorkersEvaluationIsolated(process.env, connectionString))
 		return unavailable()
 	const access = hostingEvaluationAccessResponse(context.request)

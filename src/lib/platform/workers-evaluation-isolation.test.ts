@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { isWorkersEvaluationIsolated } from "./workers-evaluation-isolation"
+import {
+	isWorkersEvaluationIsolated,
+	isWorkersRehearsalIsolated,
+	isWorkersRehearsalRoute,
+} from "./workers-evaluation-isolation"
 
 const evaluation = {
 	FASTT_DATA_ENV: "staging",
@@ -28,5 +32,34 @@ describe("Workers evaluation isolation", () => {
 		["LOCAL_QA_AUTH_ENABLED", "true"],
 	])("rejects an unsafe %s setting", (key, value) => {
 		expect(isWorkersEvaluationIsolated({ ...evaluation, [key]: value }, "binding")).toBe(false)
+	})
+})
+
+describe("Workers rehearsal isolation", () => {
+	const rehearsal = {
+		...evaluation,
+		FASTT_WORKERS_PROFILE: "rehearsal",
+		FASTT_HOSTING_EVALUATION_READ_ONLY: "false",
+		R2_BUCKET_NAME: "fastt-preview-images",
+	}
+
+	it("requires the rehearsal environment and the preview image bucket", () => {
+		expect(isWorkersRehearsalIsolated(rehearsal, "binding")).toBe(true)
+		expect(isWorkersRehearsalIsolated(evaluation, "binding")).toBe(false)
+		expect(isWorkersRehearsalIsolated({ ...rehearsal, R2_BUCKET_NAME: "live" }, "binding")).toBe(
+			false
+		)
+		expect(
+			isWorkersRehearsalIsolated(
+				{ ...rehearsal, FASTT_ENABLE_LIVE_MONEY_MOVEMENT: "true" },
+				"binding"
+			)
+		).toBe(false)
+	})
+
+	it("allows MFA verification and starts closed to writes unrelated to authentication", () => {
+		expect(isWorkersRehearsalRoute("POST", "/api/auth/mfa/verify")).toBe(true)
+		expect(isWorkersRehearsalRoute("POST", "/api/booking/confirm")).toBe(false)
+		expect(isWorkersRehearsalRoute("GET", "/api/cron/compliance-case-reconciliation")).toBe(false)
 	})
 })

@@ -1,0 +1,22 @@
+{
+	"name": "fastt-workers-rehearsal",
+	"main": "@astrojs/cloudflare/entrypoints/server",
+	"compatibility_date": "2026-12-22",
+	"compatibility_flags": ["nodejs_compat"],
+	"workers_dev": true,
+	"preview_urls": false,
+	"placement": { "region": "aws:sa-east-1" },
+	"hyperdrive": [{ "binding": "FASTT_PREVIEW_DB", "id": "2ede235cedae47e9a97d4ef1d6fd8340" }],
+	"vars": {
+		"FASTT_DATA_ENV": "staging",
+		"FASTT_WORKERS_PROFILE": "rehearsal",
+		"FASTT_HOSTING_EVALUATION_READ_ONLY": "false",
+		"R2_BUCKET_NAME": "fastt-preview-images",
+		"SUPABASE_URL": "https://ftgpfxmwpaqrlltdzsei.supabase.co",
+		"EMAIL_PROVIDER": "log",
+		"FASTT_DOCUMENT_PIPELINE_ENABLED": "false",
+		"FASTT_BOOKING_NOTIFICATIONS_ENABLED": "false",
+		"FASTT_BOOKING_NOTIFICATION_SCHEDULER_ENABLED": "false"
+	},
+	"observability": { "enabled": true }
+}

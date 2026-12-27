@@ -8,7 +8,8 @@ export function isPrivateHostingEvaluation(): boolean {
 }
 
 export function hostingEvaluationAccessResponse(request: Request): Response | null {
-	if (!isPrivateHostingEvaluation()) return null
+	if (!isPrivateHostingEvaluation() && process.env.FASTT_WORKERS_PROFILE !== "rehearsal")
+		return null
 	const password = process.env.FASTT_HOSTING_EVALUATION_PASSWORD ?? ""
 	const headers = { "Cache-Control": "private, no-store" }
 	if (password.length < 32) return new Response("Evaluation unavailable", { status: 503, headers })

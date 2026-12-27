@@ -51,9 +51,13 @@ export function createPostgresDb(options: PostgresClientOptions = {}) {
 	return drizzle(createPostgresSqlClient(options), { schema })
 }
 
+const workerRequestDatabase = new AsyncLocalStorage<ReturnType<typeof createPostgresDb>>()
+
 let runtimeDb: ReturnType<typeof createPostgresDb> | null = null
 
 export function getRuntimePostgresDb() {
+	const workerDb = workerRequestDatabase.getStore()
+	if (workerDb) return workerDb
 	runtimeDb ??= createPostgresDb({ mode: "runtime" })
 	return runtimeDb
 }
@@ -61,6 +65,20 @@ export function getRuntimePostgresDb() {
 type RuntimeDb = ReturnType<typeof createPostgresDb>
 type TransactionContext = { executor: RuntimeDb; afterCommit: Array<() => Promise<void>> }
 const transactionContext = new AsyncLocalStorage<TransactionContext>()
+
+// Keep each Workers connection within its request. Application transactions
+// still commit independently and run their normal after-commit effects.
+export async function withWorkerRequestDatabase<T>(
+	connectionString: string,
+	work: () => Promise<T>
+): Promise<T> {
+	const client = postgres(connectionString, { max: 4, prepare: true, connect_timeout: 10 })
+	try {
+		return await workerRequestDatabase.run(drizzle(client, { schema }), work)
+	} finally {
+		await client.end({ timeout: 1 })
+	}
+}
 
 // Evaluation only: every Worker request owns its client, and the database
 // rejects writes even if an SSR read accidentally invokes a mutation.

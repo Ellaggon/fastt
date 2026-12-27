@@ -11,11 +11,24 @@ export default {
 			alias: [
 				{
 					find: /^\.\/lib\/platform\/workers-runtime$/,
-					replacement: fileURLToPath(new URL("./src/lib/platform/workers-runtime.cloudflare.ts", import.meta.url)),
+					replacement: fileURLToPath(
+						new URL("./src/lib/platform/workers-runtime.cloudflare.ts", import.meta.url)
+					),
 				},
-				...Object.entries(base.vite?.resolve?.alias ?? {}).map(([find, replacement]) => ({ find, replacement })),
+				...Object.entries(base.vite?.resolve?.alias ?? {}).map(([find, replacement]) => ({
+					find,
+					replacement,
+				})),
 			],
 		},
 	},
-	adapter: cloudflare({ prerenderEnvironment: "node", inspectorPort: false, imageService: "passthrough" }),
+	adapter: cloudflare({
+		configPath:
+			process.env.FASTT_WORKERS_BUILD_PROFILE === "rehearsal"
+				? "wrangler.rehearsal.jsonc"
+				: "wrangler.jsonc",
+		prerenderEnvironment: "node",
+		inspectorPort: false,
+		imageService: "passthrough",
+	}),
 }
