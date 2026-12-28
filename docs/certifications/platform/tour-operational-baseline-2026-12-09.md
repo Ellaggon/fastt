@@ -342,3 +342,14 @@ exigido y se hizo después de liberar una retención vencida exclusivamente
 de esa salida mediante el servicio de inventario. Evidencia limitada al
 escenario sintético de reserva. La carga de imágenes desde FAST y la primera
 ejecución automática del cron de ensayo quedan pendientes.
+
+### Carga y lectura privada de imágenes en Cloudflare Workers
+
+El 28/12/2026, en la revisión `779298d3`, LibreWolf con sesión de proveedor
+cargó un PNG sintético desde FAST a `fastt-preview-images`. FAST completó la
+carga mediante su registro habitual y abrió la imagen mediante una URL
+firmada desde el Worker protegido. PostgreSQL Preview confirmó una única
+carga completada, asociada al producto sintético. El bucket siguió privado
+y la autorización CORS se limitó al origen de ensayo, conservando la regla
+existente. Revalidar si cambian el origen, el bucket, la firma o el control
+de acceso al producto.
