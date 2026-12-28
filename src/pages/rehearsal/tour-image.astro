@@ -1,0 +1,82 @@
+---
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
+import { getProviderIdFromRequest } from "@/lib/auth/getProviderIdFromRequest"
+import {
+	isWorkersTourRehearsal,
+	previewTourUploadAllowed,
+} from "@/lib/tours/preview-booking-rehearsal"
+
+if (!isWorkersTourRehearsal(Astro.request)) return new Response(null, { status: 404 })
+const user = await getUserFromRequest(Astro.request)
+const providerId = user?.email ? await getProviderIdFromRequest(Astro.request) : null
+const productId = process.env.FASTT_WORKERS_REHEARSAL_PRODUCT ?? ""
+if (
+	!user?.email ||
+	!providerId ||
+	!(await previewTourUploadAllowed({
+		request: Astro.request,
+		email: user.email,
+		providerId,
+		productId,
+	}))
+)
+	return new Response(null, { status: 404 })
+Astro.response.headers.set("Cache-Control", "private, no-store")
+---
+
+<html lang="es">
+	<head><meta charset="utf-8" /><title>Ensayo de imagen de FAST</title></head>
+	<body>
+		<main>
+			<h1>Ensayo de imagen de FAST</h1>
+			<button class="fastt-button" id="upload" type="button" data-product={productId}
+				>Subir imagen sintética</button
+			>
+			<p id="upload-result" role="status"></p>
+			<img id="uploaded-image" alt="Imagen sintética de ensayo" hidden />
+		</main>
+		<script>
+			const upload = document.querySelector<HTMLButtonElement>("#upload")!
+			const status = document.querySelector("#upload-result")!
+			const image = document.querySelector<HTMLImageElement>("#uploaded-image")!
+			async function send(path: string, form: FormData) {
+				const response = await fetch(path, { method: "POST", body: form })
+				if (!response.ok) throw new Error(`${path}: ${response.status}`)
+				return response.json()
+			}
+			upload.addEventListener("click", async () => {
+				upload.disabled = true
+				try {
+					const canvas = document.createElement("canvas")
+					canvas.width = canvas.height = 64
+					const context = canvas.getContext("2d")!
+					context.fillStyle = "#14532d"
+					context.fillRect(0, 0, 64, 64)
+					const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve))
+					if (!blob) throw new Error("No se pudo crear la imagen de ensayo")
+					const init = new FormData()
+					init.set("productId", upload.dataset.product ?? "")
+					init.set("file", blob, "fastt-rehearsal.png")
+					const pending = await send("/api/uploads/init", init)
+					const put = await fetch(pending.signedUrl, {
+						method: "PUT",
+						headers: { "Content-Type": "image/png" },
+						body: blob,
+					})
+					if (!put.ok) throw new Error(`R2: ${put.status}`)
+					const complete = new FormData()
+					complete.set("productId", upload.dataset.product ?? "")
+					complete.set("imageId", pending.imageId)
+					complete.set("objectKey", pending.objectKey)
+					await send("/api/uploads/complete", complete)
+					image.src = pending.publicUrl
+					await image.decode()
+					image.hidden = false
+					status.textContent = "Imagen guardada y leída desde R2."
+				} catch (error) {
+					status.textContent = error instanceof Error ? error.message : "Falló la carga"
+				}
+			})
+		</script>
+	</body>
+</html>

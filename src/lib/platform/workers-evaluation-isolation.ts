@@ -34,11 +34,13 @@ export const workersRehearsalHost = "fastt-workers-rehearsal.ellaggon.workers.de
 
 export function isWorkersRehearsalRoute(method: string, path: string) {
 	if (method === "GET" || method === "HEAD") {
+		if (method === "GET" && path.startsWith("/rehearsal/images/products/")) return true
 		return [
 			"/",
 			"/dashboard",
 			"/catalog/tours",
 			"/rehearsal/tour-booking",
+			"/rehearsal/tour-image",
 			"/SignInPage",
 			"/auth/mfa",
 			"/api/auth/mfa/factors",

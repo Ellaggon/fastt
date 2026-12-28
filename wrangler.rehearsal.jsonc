@@ -12,6 +12,7 @@
 		"FASTT_WORKERS_PROFILE": "rehearsal",
 		"FASTT_HOSTING_EVALUATION_READ_ONLY": "false",
 		"R2_BUCKET_NAME": "fastt-preview-images",
+		"R2_PUBLIC_BASE_URL": "https://fastt-workers-rehearsal.ellaggon.workers.dev/rehearsal/images",
 		"SUPABASE_URL": "https://ftgpfxmwpaqrlltdzsei.supabase.co",
 		"EMAIL_PROVIDER": "log",
 		"FASTT_DOCUMENT_PIPELINE_ENABLED": "false",
