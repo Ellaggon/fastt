@@ -353,3 +353,25 @@ carga completada, asociada al producto sintético. El bucket siguió privado
 y la autorización CORS se limitó al origen de ensayo, conservando la regla
 existente. Revalidar si cambian el origen, el bucket, la firma o el control
 de acceso al producto.
+
+### Admisión de La Paz en Cloudflare Preview
+
+El 28/12/2026, el Worker protegido `e5dd7ee2-0121-4f1a-89d9-9988634499d9`
+evaluó el estado del emisor para el producto sintético asignado. Pasaron
+12 pruebas dirigidas, el control de tipos y la compilación. Se reutilizó
+la salida certificada del 30/12 y se amplió de tres a cuatro plazas,
+conservando las tres reservas previas.
+
+LibreWolf obtuvo una retención HTTP 200 y usó la misma cotización en
+las tres confirmaciones reales:
+
+| Estado sintético del guía asignado | Confirmación |
+| --- | --- |
+| Suspendido con credencial verificada | HTTP 423, política comercial bloqueada |
+| Restituido con credencial pendiente | HTTP 423, política comercial bloqueada |
+| Restituido con credencial verificada | HTTP 200, reserva confirmada |
+
+Los eventos de ensayo quedaron en la auditoría de Supabase Preview.
+El guía terminó activo y la credencial quedó verificada. PostgreSQL
+confirmó una sola reserva nueva y cero transacciones de pago. Revalidar
+si cambian el alcance del Worker, el evaluador o la confirmación.
