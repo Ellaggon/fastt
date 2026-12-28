@@ -330,3 +330,15 @@ y mostró las 10:00 de La Paz. PostgreSQL confirmó las 10:00 en la reserva
 y el voucher, con cero transacciones de pago. El comprobante anterior
 conserva su hora histórica. Revalidar al cambiar la lectura de la salida
 o la creación del comprobante.
+
+### Confirmación sintética en Cloudflare Workers
+
+El 28/12/2026, en el Worker protegido fastt-workers-rehearsal, revisión
+`a117d558`, LibreWolf obtuvo una retención y confirmó la reserva sintética de
+La Paz con respuestas HTTP 200. PostgreSQL Preview confirmó estado
+`confirmed`, importe de 100 BOB, un comprobante y cero transacciones de pago.
+Se reutilizó la salida ya certificada. El reintento envió el nombre sintético
+exigido y se hizo después de liberar una retención vencida exclusivamente
+de esa salida mediante el servicio de inventario. Evidencia limitada al
+escenario sintético de reserva. La carga de imágenes desde FAST y la primera
+ejecución automática del cron de ensayo quedan pendientes.
