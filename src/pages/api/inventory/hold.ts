@@ -1,3 +1,8 @@
+import {
+	isWorkersTourRehearsal,
+	previewTourBookingRehearsal,
+	previewTourBookingFixtureEligibility,
+} from "@/lib/tours/preview-booking-rehearsal"
 import { experienceFormatSnapshot } from "@/shared/domain/experience-format"
 import { commercialAgreementRollout } from "@/modules/financial/commercial-agreement-rollout"
 import {
@@ -143,6 +148,7 @@ async function resolveHoldabilityFromView(params: {
 	occupancyDetail: { adults: number; children: number; infants: number }
 	requestedRooms: number
 	checkTourClosure: boolean
+	previewRehearsal?: boolean
 }): Promise<HoldabilityResult> {
 	const stayDates = enumerateStayDates(params.checkIn, params.checkOut)
 	if (!stayDates.length) {
@@ -223,8 +229,9 @@ async function resolveHoldabilityFromView(params: {
 		.where(
 			and(
 				...predicates,
-				publicCatalogProductEligibility(),
-				eq(Product.publicationState, "published")
+				params.previewRehearsal
+					? previewTourBookingFixtureEligibility()
+					: and(publicCatalogProductEligibility(), eq(Product.publicationState, "published"))
 			)
 		)
 
@@ -588,9 +595,29 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 					providerId,
 					subject: { providerId, host: requestHost },
 				}
+				const previewRehearsal =
+					isTourSlot &&
+					previewTourBookingRehearsal({
+						request,
+						user,
+						providerId,
+						productId: variant.productId,
+						variantId: parsed.variantId,
+						departureDate: parsed.dateRange.from,
+					}) &&
+					parsed.rooms === 1 &&
+					parsed.occupancyDetail.adults === 1 &&
+					parsed.occupancyDetail.children === 0 &&
+					parsed.occupancyDetail.infants === 0 &&
+					parsed.dateRange.to === process.env.FASTT_WORKERS_REHEARSAL_RETURN &&
+					parsed.ratePlanId === process.env.FASTT_WORKERS_REHEARSAL_RATE &&
+					Boolean(process.env.FASTT_WORKERS_REHEARSAL_RATE)
+				if (isWorkersTourRehearsal(request) && !previewRehearsal)
+					throw new Error("preview_rehearsal_not_allowed")
 				// Env-only kill-switch + canary (staging → allowlist → % → general).
 				if (
 					isTourSlot &&
+					!previewRehearsal &&
 					!toursCheckoutEnabled({
 						providerId,
 						host: requestHost,
@@ -618,6 +645,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 					occupancyDetail: parsed.occupancyDetail,
 					requestedRooms: parsed.rooms,
 					checkTourClosure: isTourSlot,
+					previewRehearsal,
 				})
 				if (!holdability.holdable) {
 					if (
@@ -876,6 +904,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 			}
 		)
 	} catch (e) {
+		if (e instanceof Error && e.message === "preview_rehearsal_not_allowed")
+			return Response.json({ error: e.message }, { status: 403 })
 		if (e instanceof ZodError) {
 			return new Response(JSON.stringify({ error: "validation_error", details: e.issues }), {
 				status: 400,

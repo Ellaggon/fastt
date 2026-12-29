@@ -121,6 +121,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@astrojs/cloudflare": "13.1.0",
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "1.59.1",
     "@tailwindcss/vite": "^4.2.4",
@@ -148,12 +149,14 @@
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.5"
+    "vitest": "^4.1.5",
+    "wrangler": "4.83.0"
   },
   "pnpm": {
     "overrides": {
       "path-to-regexp": "6.3.0",
-      "@vercel/routing-utils>path-to-regexp": "6.3.0"
+      "@vercel/routing-utils>path-to-regexp": "6.3.0",
+      "@astrojs/cloudflare>@cloudflare/vite-plugin": "1.25.6"
     },
     "patchedDependencies": {
       "astro@6.1.9": "patches/astro@6.1.9.patch"

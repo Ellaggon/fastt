@@ -1,5 +1,5 @@
 import { first, and, db, eq, Provider, ProviderUser } from "@/shared/infrastructure/db/compat"
-import { isNetlifyHostingEvaluation } from "@/lib/platform/hosting-evaluation"
+import { isLightweightHostingEvaluation } from "@/lib/platform/hosting-evaluation"
 import { cacheKeys } from "@/lib/cache/cacheKeys"
 import * as persistentCache from "@/lib/cache/persistentCache"
 import { providerRepository } from "@/container"
@@ -152,7 +152,7 @@ export async function getProviderSessionSurfaceFromRequest(
 
 	const user = preloadedUser ?? (await getUserFromRequest(request))
 	if (!user?.id) return null
-	if (isNetlifyHostingEvaluation(request)) {
+	if (isLightweightHostingEvaluation(request)) {
 		const membership = await db
 			.select({
 				providerId: ProviderUser.providerId,
@@ -170,7 +170,10 @@ export async function getProviderSessionSurfaceFromRequest(
 			userId: user.id,
 			providerId: String(membership.providerId),
 			role,
-			permissions: resolveProviderPermissions({ role, permissionsJson: membership.permissionsJson }),
+			permissions: resolveProviderPermissions({
+				role,
+				permissionsJson: membership.permissionsJson,
+			}),
 		}
 	}
 	const sessionId = getSessionIdFromRequest(request)

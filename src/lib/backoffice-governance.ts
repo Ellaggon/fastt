@@ -996,6 +996,13 @@ export const backofficeRouteClassifications: BackofficeRouteClassification[] = [
 			"Degraded-mode page when transient database connectivity prevents rendering the requested marketplace route.",
 	},
 	{
+		pattern: "/rehearsal/**",
+		status: "internal-only",
+		context: "internal-ops",
+		owner: "Platform Reliability",
+		rationale: "Protected Cloudflare rehearsal surfaces for synthetic booking and private images.",
+	},
+	{
 		pattern: "/SignInPage",
 		status: "public",
 		context: "public-marketplace",

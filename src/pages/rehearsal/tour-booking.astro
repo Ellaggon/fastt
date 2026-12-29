@@ -1,0 +1,92 @@
+---
+import { getUserFromRequest } from "@/lib/auth/getUserFromRequest"
+import { previewTourBookingRehearsal } from "@/lib/tours/preview-booking-rehearsal"
+
+const fixture = {
+	providerId: process.env.FASTT_WORKERS_REHEARSAL_PROVIDER,
+	productId: process.env.FASTT_WORKERS_REHEARSAL_PRODUCT,
+	variantId: process.env.FASTT_WORKERS_REHEARSAL_VARIANT,
+	ratePlanId: process.env.FASTT_WORKERS_REHEARSAL_RATE,
+	departureDate: process.env.FASTT_WORKERS_REHEARSAL_DEPARTURE,
+	returnDate: process.env.FASTT_WORKERS_REHEARSAL_RETURN,
+}
+const user = await getUserFromRequest(Astro.request)
+if (!previewTourBookingRehearsal({ request: Astro.request, user, ...fixture }))
+	return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } })
+Astro.response.headers.set("Cache-Control", "private, no-store")
+---
+
+<!doctype html>
+<html lang="es">
+	<head><meta charset="utf-8" /><title>Ensayo de reserva de tours</title></head>
+	<body>
+		<main>
+			<h1>Ensayo de reserva de tours</h1>
+			<p>Salida sintética de La Paz. Un adulto. Sin cobro real.</p>
+			<button
+				id="hold"
+				type="button"
+				data-variant={fixture.variantId}
+				data-rate={fixture.ratePlanId}
+				data-date={fixture.departureDate}
+				data-return-date={fixture.returnDate}>Solicitar retención de ensayo</button
+			>
+			<button id="confirm" type="button" disabled>Confirmar reserva de ensayo</button>
+			<pre id="result" role="status"></pre>
+		</main>
+		<script>
+			const hold = document.querySelector<HTMLButtonElement>("#hold")!
+			const confirm = document.querySelector<HTMLButtonElement>("#confirm")!
+			const result = document.querySelector("#result")!
+			let held: { holdId: string; priceQuoteId: string } | null = null
+			async function submit(path: string, payload: object) {
+				const response = await fetch(path, {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(payload),
+				})
+				const body = await response.json()
+				result.textContent = JSON.stringify({ http: response.status, ...body }, null, 2)
+				return { response, body }
+			}
+			hold.addEventListener("click", async () => {
+				held = null
+				hold.disabled = true
+				confirm.disabled = true
+				try {
+					const { response, body } = await submit("/api/inventory/hold", {
+						variantId: hold.dataset.variant,
+						ratePlanId: hold.dataset.rate,
+						dateRange: { from: hold.dataset.date, to: hold.dataset.returnDate },
+						rooms: 1,
+						sessionId: crypto.randomUUID(),
+						occupancyDetail: { adults: 1, children: 0, infants: 0 },
+					})
+					if (response.ok && body.holdId && body.priceQuote?.quoteId) {
+						held = { holdId: body.holdId, priceQuoteId: body.priceQuote.quoteId }
+						confirm.disabled = false
+					}
+				} catch {
+					result.textContent = "FAST no pudo obtener la respuesta de retención."
+				} finally {
+					hold.disabled = false
+				}
+			})
+			confirm.addEventListener("click", async () => {
+				if (!held) return
+				confirm.disabled = true
+				try {
+					const { response } = await submit("/api/booking/confirm", {
+						...held,
+						leadName: "Viajero de ensayo FAST",
+					})
+					if (response.ok) held = null
+				} catch {
+					result.textContent = "FAST no pudo obtener la respuesta de confirmación."
+				} finally {
+					confirm.disabled = !held
+				}
+			})
+		</script>
+	</body>
+</html>

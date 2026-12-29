@@ -330,3 +330,57 @@ y mostró las 10:00 de La Paz. PostgreSQL confirmó las 10:00 en la reserva
 y el voucher, con cero transacciones de pago. El comprobante anterior
 conserva su hora histórica. Revalidar al cambiar la lectura de la salida
 o la creación del comprobante.
+
+### Confirmación sintética en Cloudflare Workers
+
+El 28/12/2026, en el Worker protegido fastt-workers-rehearsal, revisión
+`a117d558`, LibreWolf obtuvo una retención y confirmó la reserva sintética de
+La Paz con respuestas HTTP 200. PostgreSQL Preview confirmó estado
+`confirmed`, importe de 100 BOB, un comprobante y cero transacciones de pago.
+Se reutilizó la salida ya certificada. El reintento envió el nombre sintético
+exigido y se hizo después de liberar una retención vencida exclusivamente
+de esa salida mediante el servicio de inventario. Evidencia limitada al
+escenario sintético de reserva. La carga de imágenes desde FAST y la primera
+ejecución automática del cron de ensayo quedan pendientes.
+
+### Carga y lectura privada de imágenes en Cloudflare Workers
+
+El 28/12/2026, en la revisión `779298d3`, LibreWolf con sesión de proveedor
+cargó un PNG sintético desde FAST a `fastt-preview-images`. FAST completó la
+carga mediante su registro habitual y abrió la imagen mediante una URL
+firmada desde el Worker protegido. PostgreSQL Preview confirmó una única
+carga completada, asociada al producto sintético. El bucket siguió privado
+y la autorización CORS se limitó al origen de ensayo, conservando la regla
+existente. Revalidar si cambian el origen, el bucket, la firma o el control
+de acceso al producto.
+
+### Admisión de La Paz en Cloudflare Preview
+
+El 28/12/2026, el Worker protegido `e5dd7ee2-0121-4f1a-89d9-9988634499d9`
+evaluó el estado del emisor para el producto sintético asignado. Pasaron
+12 pruebas dirigidas, el control de tipos y la compilación. Se reutilizó
+la salida certificada del 30/12 y se amplió de tres a cuatro plazas,
+conservando las tres reservas previas.
+
+LibreWolf obtuvo una retención HTTP 200 y usó la misma cotización en
+las tres confirmaciones reales:
+
+| Estado sintético del guía asignado | Confirmación |
+| --- | --- |
+| Suspendido con credencial verificada | HTTP 423, política comercial bloqueada |
+| Restituido con credencial pendiente | HTTP 423, política comercial bloqueada |
+| Restituido con credencial verificada | HTTP 200, reserva confirmada |
+
+Los eventos de ensayo quedaron en la auditoría de Supabase Preview.
+El guía terminó activo y la credencial quedó verificada. PostgreSQL
+confirmó una sola reserva nueva y cero transacciones de pago. Revalidar
+si cambian el alcance del Worker, el evaluador o la confirmación.
+
+### Primera ejecución automática del cron de Cloudflare
+
+El 29/12/2026 a las 10:00 UTC, Cloudflare registró una invocación
+programada exitosa y su mensaje de aplicación con el mismo identificador.
+R2 conservó un registro para esa ventana con dos documentos sintéticos
+y cero correos. La prueba local previa de reintento devolvió un registro
+creado y un duplicado omitido. La comprobación alojada observó una
+ejecución automática y un único registro, sin disparar una repetición.

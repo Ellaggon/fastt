@@ -1,3 +1,7 @@
+import {
+	applyPreviewGuideStanding,
+	usesRehearsalIssuerStanding,
+} from "@/lib/verification/tour-standing-store"
 import { normalizeContextSelector, parsePolicyRequirement } from "./contract-parser"
 import { commercialReadOnce } from "./read-scope"
 import {
@@ -191,13 +195,20 @@ async function diagnoseMeasuredCommercialPolicy(
 				)
 		}
 	}
+	const now = params.now ?? new Date()
+	const evidence =
+		params.context.vertical === "tour" &&
+		usesRehearsalIssuerStanding(params.context.productId) &&
+		params.evidence
+			? await timing.time("issuerStanding", () => applyPreviewGuideStanding(params.evidence!, now))
+			: params.evidence
 	const cpuStartedAt = performance.now()
 	const result = evaluateCommercialPolicy({
-		now: params.now,
+		now,
 		context: { ...params.context, territoryAncestors },
 		versions,
 		verifiedEvidence: params.verifiedEvidence,
-		evidence: params.evidence,
+		evidence,
 	})
 	timing.add("decisionCpu", performance.now() - cpuStartedAt)
 	return result

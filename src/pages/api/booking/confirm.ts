@@ -1,3 +1,7 @@
+import {
+	isWorkersTourRehearsal,
+	previewTourBookingRehearsal,
+} from "@/lib/tours/preview-booking-rehearsal"
 import type { APIRoute } from "astro"
 import { publishBookingNotifications } from "@/lib/email/bookingNotifications"
 import { z, ZodError } from "zod"
@@ -122,6 +126,8 @@ async function findHoldMeta(holdId: string): Promise<{
 	variantId: string | null
 	departureDate: string | null
 	isTourSlot: boolean
+	isFixture: boolean
+	ratePlanId: string | null
 	policySnapshotJson: unknown
 	priceQuoteId: string | null
 	commercialSnapshotJson: unknown
@@ -133,6 +139,8 @@ async function findHoldMeta(holdId: string): Promise<{
 			variantId: InventoryLock.variantId,
 			variantKind: Variant.kind,
 			productType: Product.productType,
+			dataClass: Product.dataClass,
+			ratePlanId: Hold.ratePlanId,
 			policySnapshotJson: Hold.policySnapshotJson,
 			priceQuoteId: Hold.priceQuoteId,
 			commercialSnapshotJson: Hold.commercialSnapshotJson,
@@ -151,6 +159,8 @@ async function findHoldMeta(holdId: string): Promise<{
 		productId: String((row as any)?.productId ?? "").trim() || null,
 		variantId: String(row?.variantId ?? "").trim() || null,
 		departureDate: String(row?.departureDate ?? "").trim() || null,
+		isFixture: row?.dataClass === "fixture",
+		ratePlanId: row?.ratePlanId ?? null,
 		isTourSlot: variantKind === "tour_slot" || productType === "tour",
 		policySnapshotJson: row?.policySnapshotJson ?? null,
 		priceQuoteId: String(row?.priceQuoteId ?? "").trim() || null,
@@ -240,6 +250,20 @@ export const POST: APIRoute = async ({ request }) => {
 				headers: { "Content-Type": "application/json" },
 			})
 		}
+		const previewRehearsal =
+			holdMeta.isFixture &&
+			Boolean(process.env.FASTT_WORKERS_REHEARSAL_RATE) &&
+			holdMeta.ratePlanId === process.env.FASTT_WORKERS_REHEARSAL_RATE &&
+			previewTourBookingRehearsal({
+				request,
+				user,
+				providerId: providerIdForHold,
+				productId: holdMeta.productId,
+				variantId: holdMeta.variantId,
+				departureDate: holdMeta.departureDate,
+			})
+		if (isWorkersTourRehearsal(request) && (!holdMeta.isTourSlot || !previewRehearsal))
+			return Response.json({ error: "preview_rehearsal_not_allowed" }, { status: 403 })
 		const confirmHost = (() => {
 			try {
 				return new URL(request.url).host
@@ -253,6 +277,7 @@ export const POST: APIRoute = async ({ request }) => {
 		}
 		if (
 			holdMeta.isTourSlot &&
+			!previewRehearsal &&
 			!toursCheckoutEnabled({
 				providerId: providerIdForHold,
 				host: confirmHost,
