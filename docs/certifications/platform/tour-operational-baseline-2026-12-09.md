@@ -375,3 +375,12 @@ Los eventos de ensayo quedaron en la auditoría de Supabase Preview.
 El guía terminó activo y la credencial quedó verificada. PostgreSQL
 confirmó una sola reserva nueva y cero transacciones de pago. Revalidar
 si cambian el alcance del Worker, el evaluador o la confirmación.
+
+### Primera ejecución automática del cron de Cloudflare
+
+El 29/12/2026 a las 10:00 UTC, Cloudflare registró una invocación
+programada exitosa y su mensaje de aplicación con el mismo identificador.
+R2 conservó un registro para esa ventana con dos documentos sintéticos
+y cero correos. La prueba local previa de reintento devolvió un registro
+creado y un duplicado omitido. La comprobación alojada observó una
+ejecución automática y un único registro, sin disparar una repetición.
